@@ -1,10 +1,8 @@
-
 * {
     box-sizing: border-box;
 }
 
-html,
-body {
+html, body {
     margin: 0;
     padding: 0;
     width: 100%;
@@ -21,20 +19,28 @@ body {
 }
 
 #game-container {
+    width: 100%;
+    height: 100%;
+
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 100%;
-    height: 100%;
 }
 
 canvas {
     display: block;
-    width: min(100vw, 100vh, 900px);
-    height: auto;
+
+    /* 优先使用浏览器可用高度 */
+    height: min(100vh, 800px);
+    width: auto;
+
+    /* 固定3:2比例 */
+    aspect-ratio: 3 / 2;
+
     background: #080f20;
     border: 1px solid #263b5c;
     box-shadow: 0 0 30px rgba(20,100,255,0.15);
+
     touch-action: none;
     user-select: none;
 }
