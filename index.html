@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Game Center</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #101522;
+    color: #fff;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+/* 顶部 */
+header {
+    padding: 24px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #293144;
+}
+
+.logo {
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.logo span {
+    color: #60a5fa;
+}
+
+.header-tag {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+/* 主标题 */
+.hero {
+    text-align: center;
+    padding: 65px 20px 45px;
+}
+
+.hero h1 {
+    font-size: clamp(30px, 5vw, 48px);
+    margin: 0 0 15px;
+    letter-spacing: 1px;
+}
+
+.hero h1 span {
+    color: #60a5fa;
+}
+
+.hero p {
+    color: #94a3b8;
+    font-size: 15px;
+    margin: 0;
+}
+
+/* 游戏区域 */
+.container {
+    width: 86%;
+    max-width: 1100px;
+    margin: auto;
+}
+
+.section-title {
+    font-size: 19px;
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.section-title::before {
+    content: "";
+    width: 4px;
+    height: 20px;
+    background: #60a5fa;
+    border-radius: 4px;
+}
+
+/* 卡片网格 */
+.game-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+}
+
+.game-card {
+    background: #1b2435;
+    border: 1px solid #2b374b;
+    border-radius: 16px;
+    overflow: hidden;
+    transition: 0.25s;
+}
+
+.game-card:hover {
+    transform: translateY(-6px);
+    border-color: #60a5fa;
+    box-shadow: 0 12px 30px #0005;
+}
+
+.game-cover {
+    height: 155px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 75px;
+    position: relative;
+}
+
+.blue {
+    background: linear-gradient(135deg, #172e59, #2563a5);
+}
+
+.purple {
+    background: linear-gradient(135deg, #38245e, #7548a8);
+}
+
+.green {
+    background: linear-gradient(135deg, #174b42, #25846a);
+}
+
+.orange {
+    background: linear-gradient(135deg, #57351c, #b66c2e);
+}
+
+.red {
+    background: linear-gradient(135deg, #542333, #a43e57);
+}
+
+.game-info {
+    padding: 18px;
+}
+
+.game-info h3 {
+    margin: 0 0 8px;
+    font-size: 19px;
+}
+
+.game-info p {
+    color: #94a3b8;
+    font-size: 13px;
+    margin: 0 0 18px;
+}
+
+.play-btn {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    background: #3478db;
+    color: white;
+    padding: 11px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+.play-btn:hover {
+    background: #5598f5;
+}
+
+.coming {
+    background: #394254;
+    color: #aab4c5;
+    cursor: default;
+}
+
+.coming:hover {
+    background: #394254;
+}
+
+/* 底部 */
+footer {
+    text-align: center;
+    padding: 55px 20px 25px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* 手机适配 */
+@media (max-width: 750px) {
+    header {
+        padding: 20px 5%;
+    }
+
+    .logo {
+        font-size: 19px;
+    }
+
+    .hero {
+        padding: 48px 15px 35px;
+    }
+
+    .container {
+        width: 92%;
+    }
+
+    .game-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 13px;
+    }
+
+    .game-cover {
+        height: 115px;
+        font-size: 55px;
+    }
+
+    .game-info {
+        padding: 13px;
+    }
+
+    .game-info h3 {
+        font-size: 16px;
+    }
+
+    .game-info p {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 360px) {
+    .game-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">🎮 MY <span>GAME CENTER</span></div>
+    <div class="header-tag">MY GAME COLLECTION</div>
+</header>
+
+<section class="hero">
+    <h1>欢迎来到 <span>游戏大厅</span></h1>
+    <p>选择一款游戏，开始你的冒险。</p>
+</section>
+
+<main class="container">
+
+    <div class="section-title">全部游戏</div>
+
+    
+<div class="game-grid">
+
+    <!-- 五子棋 -->
+    <div class="game-card">
+        <div class="game-cover green">⚫</div>
+        <div class="game-info">
+            <h3>五子棋</h3>
+            <p>Gomoku · 策略棋类</p>
+            <a class="play-btn" href="./gomoku/">开始游戏 →</a>
+        </div>
+    </div>
+
+    <!-- 数织 -->
+    <div class="game-card">
+        <div class="game-cover blue">🔢</div>
+        <div class="game-info">
+            <h3>数织</h3>
+            <p>Nonogram · 逻辑益智</p>
+            <a class="play-btn" href="./nonogram/">开始游戏 →</a>
+        </div>
+    </div>
+
+    <!-- 连连看 -->
+    <div class="game-card">
+        <div class="game-cover purple">🪐</div>
+        <div class="game-info">
+            <h3>连连看</h3>
+            <p>Matching · 休闲消除</p>
+            <a class="play-btn" href="./matching/">开始游戏 →</a>
+        </div>
+    </div>
+
+</div>
+
+</main>
+
+<footer>
+    <p>MY GAME CENTER © 2026</p>
+    <p>Made with ❤️ and imagination</p>
+</footer>
+
+</body>
+</html>

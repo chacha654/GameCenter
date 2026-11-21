@@ -1,0 +1,567 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>数织 · Nonogram</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101827;
+      --panel: #182438;
+      --panel2: #202f46;
+      --line: #34445d;
+      --text: #edf3fb;
+      --muted: #9eacc0;
+      --accent: #72d6bd;
+      --accent2: #f4c66a;
+      --danger: #ff8585;
+      --cell: min(8.4vw, 43px);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(
+        ellipse at top,
+        #1b2a40 0%,
+        var(--bg) 60%
+      );
+      font-family: Inter, "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(100% - 28px, 920px);
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(25px, 5vw, 34px);
+      letter-spacing: 2px;
+    }
+
+    .brand p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .pill {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(24, 36, 56, .92);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 17px;
+      box-shadow: 0 16px 40px #0002;
+    }
+
+    .side h2,
+    .play h2 {
+      margin: 0 0 13px;
+      font-size: 15px;
+    }
+
+    .level-list {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      max-height: 490px;
+      overflow: auto;
+      padding-right: 3px;
+    }
+
+    .level-btn {
+      min-height: 39px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--muted);
+      background: var(--panel2);
+    }
+
+    .level-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #10221f;
+      font-weight: 800;
+    }
+
+    .level-btn.done::after {
+      content: " ✓";
+      font-size: 10px;
+    }
+
+    .progress {
+      margin-top: 14px;
+      height: 6px;
+      border-radius: 8px;
+      background: #0e1725;
+      overflow: hidden;
+    }
+
+    .progress > div {
+      height: 100%;
+      background: var(--accent);
+      width: 0;
+      transition: width .2s;
+    }
+
+    .progress-label {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .game-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .game-title h2 {
+      font-size: 20px;
+      margin: 0;
+    }
+
+    .game-title p {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 5px 0 0;
+    }
+
+    .stats {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat b {
+      color: var(--text);
+      margin-left: 4px;
+    }
+
+    .board-wrap {
+      overflow-x: auto;
+      padding: 8px 0 10px;
+    }
+
+    .board {
+      --cols: 5;
+      --rows: 5;
+      display: grid;
+      width: max-content;
+      margin: 0 auto;
+      gap: 2px;
+      user-select: none;
+      touch-action: pan-y;
+    }
+
+    .corner {
+      background: transparent;
+    }
+
+    .clue {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #aebbd0;
+      font-size: clamp(9px, 2.2vw, 12px);
+      font-weight: 650;
+    }
+
+    .clue.top {
+      flex-direction: column;
+      align-self: end;
+      min-height: calc(var(--cell) * .95);
+      padding-bottom: 3px;
+    }
+
+    .clue.left {
+      justify-content: flex-end;
+      padding-right: 7px;
+      min-width: 36px;
+    }
+
+    .clue span {
+      display: block;
+      line-height: 1;
+    }
+
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      border: 1px solid #40516a;
+      border-radius: 4px;
+      background: #26364d;
+      color: #8fa0b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(13px, 3vw, 19px);
+      font-weight: 800;
+      padding: 0;
+      transition: background .08s, transform .08s;
+    }
+
+    .cell.filled {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #10221f;
+    }
+
+    .cell.marked {
+      background: #202e43;
+      color: #a5b5c9;
+    }
+
+    .cell:active {
+      transform: scale(.94);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .action {
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 10px 14px;
+      background: var(--panel2);
+      color: var(--text);
+    }
+
+    .action.primary {
+      background: var(--accent);
+      color: #10221f;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+
+    .action.gold {
+      border-color: #8e7541;
+      color: var(--accent2);
+    }
+
+    .action:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .message {
+      min-height: 24px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .message.success {
+      color: var(--accent);
+    }
+
+    .message.error {
+      color: var(--danger);
+    }
+
+    .help {
+      margin-top: 15px;
+      border-top: 1px solid var(--line);
+      padding-top: 13px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sample {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      display: inline-block;
+      background: var(--accent);
+    }
+
+    .sample.x {
+      background: #26364d;
+      border: 1px solid #64758c;
+      position: relative;
+    }
+
+    .sample.x::after {
+      content: "×";
+      position: absolute;
+      inset: -4px 0 0;
+      text-align: center;
+      color: #a5b5c9;
+      font-size: 14px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: #07101dcc;
+      z-index: 5;
+    }
+
+    .overlay.show {
+      display: grid;
+    }
+
+    .modal {
+      width: min(100%, 390px);
+      text-align: center;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 26px;
+      box-shadow: 0 20px 70px #0008;
+    }
+
+    .modal .emoji {
+      font-size: 42px;
+    }
+
+    .modal h2 {
+      margin: 10px 0 7px;
+    }
+
+    .modal p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 700px) {
+      .app {
+        width: min(100% - 20px, 560px);
+        padding-top: 18px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .side {
+        order: 2;
+      }
+
+      .level-list {
+        grid-template-columns: repeat(10, 1fr);
+        max-height: none;
+      }
+
+      .level-btn {
+        min-height: 34px;
+        font-size: 12px;
+      }
+
+      .side h2 {
+        margin-bottom: 10px;
+      }
+
+      .panel {
+        padding: 14px;
+      }
+
+      :root {
+        --cell: min(8.5vw, 38px);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+
+    <header>
+      <div class="brand">
+        <h1>数织 <span style="color:var(--accent)">NONOGRAM</span></h1>
+        <p>根据数字线索，填出隐藏图案。</p>
+      </div>
+      <div class="pill">20 个原创入门关卡</div>
+    </header>
+
+    <div class="layout">
+
+      <aside class="panel side">
+        <h2>关卡选择</h2>
+
+        <div class="level-list" id="levelList"></div>
+
+        <div class="progress">
+          <div id="progressBar"></div>
+        </div>
+
+        <div class="progress-label" id="progressLabel">
+          已完成 0 / 20
+        </div>
+      </aside>
+
+      <section class="panel play">
+
+        <div class="game-top">
+          <div class="game-title">
+            <h2 id="levelName">第 1 关 · 小方块</h2>
+            <p id="levelMeta">5 × 5 · 入门</p>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              用时<b id="timer">00:00</b>
+            </div>
+            <div class="stat">
+              错误<b id="mistakes">0</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <div class="board" id="board" aria-label="数织棋盘"></div>
+        </div>
+
+        <div class="controls">
+          <button class="action primary" id="checkBtn">
+            检查答案
+          </button>
+
+          <button class="action" id="undoBtn">
+            撤销
+          </button>
+
+          <button class="action" id="resetBtn">
+            重置本关
+          </button>
+
+          <button class="action gold" id="hintBtn">
+            提示（−1）
+          </button>
+        </div>
+
+        <p class="message" id="message">
+          左键填格，右键标记空格。根据行列数字推理图案。
+        </p>
+
+        <div class="help">
+          <b style="color:var(--text)">玩法说明</b><br>
+
+          每组数字表示该行或该列连续填满的格子数量，
+          数字之间至少隔一个空格。
+
+          例如「3 1」代表先连续填 3 格，
+          再隔开至少 1 格，填 1 格。
+
+          <div class="legend">
+            <span>
+              <i class="sample"></i>
+              已填充
+            </span>
+
+            <span>
+              <i class="sample x"></i>
+              标记为空
+            </span>
+
+            <span>
+              空白格 = 未确定
+            </span>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <div class="overlay" id="winOverlay">
+    <div class="modal">
+
+      <div class="emoji">🎉</div>
+
+      <h2>解题成功！</h2>
+
+      <p id="winText">
+        你完成了这一关。
+      </p>
+
+      <div class="controls" style="justify-content:center">
+        <button class="action" id="replayBtn">
+          再玩一次
+        </button>
+
+        <button class="action primary" id="nextBtn">
+          下一关 →
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
