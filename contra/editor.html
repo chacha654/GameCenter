@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CONTRA LEVEL STUDIO - 魂斗罗独立关卡编辑器 (1200x800)</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background: #060913;
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 12px;
+        }
+
+        .studio-frame {
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 10px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+            max-width: 100%;
+            overflow: hidden;
+        }
+
+        /* 顶部主菜单栏 */
+        .header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .studio-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 14px;
+            color: #38bdf8;
+        }
+
+        .studio-logo span {
+            background: #1e3a8a;
+            color: #93c5fd;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            border-radius: 5px;
+            padding: 6px 12px;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+
+        .btn:hover {
+            background: #334155;
+            border-color: #94a3b8;
+        }
+
+        .btn-primary {
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: #991b1b;
+            border-color: #ef4444;
+            color: #fff;
+        }
+
+        input[type="text"], input[type="number"] {
+            background: #020617;
+            border: 1px solid #475569;
+            color: #f8fafc;
+            border-radius: 4px;
+            padding: 5px 8px;
+            font-family: inherit;
+            font-size: 12px;
+        }
+
+        /* 笔刷调色板栏 */
+        .palette-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            background: #0b1120;
+            border-bottom: 1px solid #1e293b;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .brush-list {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .brush-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 5px;
+            background: #1e293b;
+            border: 2px solid #334155;
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .brush-item.active {
+            border-color: #fbbf24;
+            background: #27272a;
+            color: #fde047;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+
+        /* 1200x800 编辑器主画布 */
+        .viewport {
+            position: relative;
+            width: 1200px;
+            height: 800px;
+            max-width: calc(100vw - 28px);
+            aspect-ratio: 1200 / 800;
+            height: auto;
+            background: #020617;
+            cursor: crosshair;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 底部卷轴与状态栏 */
+        .status-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            background: #090d16;
+            border-top: 1px solid #1e293b;
+            font-size: 12px;
+            color: #94a3b8;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .scroll-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            width: 320px;
+            accent-color: #38bdf8;
+        }
+
+        /* JSON 导出/导入弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+        }
+
+        .modal.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #0f172a;
+            border: 2px solid #38bdf8;
+            border-radius: 8px;
+            width: 720px;
+            max-width: 100%;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .modal-card textarea {
+            width: 100%;
+            height: 280px;
+            background: #020617;
+            color: #4ade80;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 12px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+
+<div class="studio-frame">
+    <!-- 顶部栏 -->
+    <div class="header-bar">
+        <div class="studio-logo">
+            CONTRA LEVEL STUDIO <span>独立关卡编辑器 1200×800</span>
+        </div>
+        <div class="header-controls">
+            <label style="font-size:12px;">关卡名: <input id="inp-stage-name" type="text" value="STAGE 1 - JUNGLE & BASE WALL" style="width:210px;"></label>
+            <label style="font-size:12px;">列数: <input id="inp-cols" type="number" min="40" max="400" value="150" style="width:68px;"></label>
+            <button id="btn-resize-cols" class="btn">应用长度</button>
+            <button id="btn-undo" class="btn">撤销 (Ctrl+Z)</button>
+            <button id="btn-load-template" class="btn">载入默认第一关模板</button>
+            <button id="btn-clear-all" class="btn btn-danger">清空画布</button>
+            <button id="btn-export-json" class="btn btn-primary">导出 / 导入 JSON</button>
+        </div>
+    </div>
+
+    <!-- 笔刷选择栏 -->
+    <div class="palette-bar">
+        <div class="brush-list" id="brush-list">
+            <div class="brush-item active" data-tool="solid"><span class="dot" style="background:#65a30d"></span>1. 实心岩石地面</div>
+            <div class="brush-item" data-tool="oneway"><span class="dot" style="background:#facc15"></span>2. 单向跳跃高台</div>
+            <div class="brush-item" data-tool="water"><span class="dot" style="background:#0284c7"></span>3. 丛林水域</div>
+            <div class="brush-item" data-tool="runner"><span class="dot" style="background:#ef4444"></span>4. 冲锋步兵</div>
+            <div class="brush-item" data-tool="sniper"><span class="dot" style="background:#f97316"></span>5. 狙击手</div>
+            <div class="brush-item" data-tool="turret"><span class="dot" style="background:#a855f7"></span>6. 旋转炮台</div>
+            <div class="brush-item" data-tool="capsule_S"><span class="dot" style="background:#fde047"></span>7. 散弹胶囊(S)</div>
+            <div class="brush-item" data-tool="capsule_M"><span class="dot" style="background:#38bdf8"></span>8. 机枪胶囊(M)</div>
+            <div class="brush-item" data-tool="capsule_L"><span class="dot" style="background:#f43f5e"></span>9. 激光胶囊(L)</div>
+            <div class="brush-item" data-tool="boss"><span class="dot" style="background:#dc2626"></span>0. 关底Boss</div>
+            <div class="brush-item" data-tool="erase"><span class="dot" style="background:#64748b"></span>橡皮擦 (右键)</div>
+        </div>
+    </div>
+
+    <!-- 1200x800 画布 -->
+    <div class="viewport">
+        <canvas id="editorCanvas" width="1200" height="800"></canvas>
+    </div>
+
+    <!-- 底部卷轴导航与坐标状态 -->
+    <div class="status-footer">
+        <div>
+            <b style="color:#38bdf8;">左键拖动</b> 绘制 &nbsp;|&nbsp; <b style="color:#f87171;">右键拖动</b> 擦除 &nbsp;|&nbsp; <b style="color:#fbbf24;">A / D 或 ← / →</b> 左右平移视口 &nbsp;|&nbsp; <b style="color:#4ade80;">顶部小地图</b> 点击快速跳转
+        </div>
+        <div class="scroll-box">
+            <span id="coord-readout">COL: 0, ROW: 0</span>
+            <input id="scroll-slider" type="range" min="0" max="4800" value="0">
+            <span id="scroll-readout">0 / 4800 px</span>
+        </div>
+    </div>
+</div>
+
+<!-- JSON 导出导入窗口 -->
+<div id="json-modal" class="modal">
+    <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#38bdf8;">关卡 JSON 数据（复制后在 contra_game.html 点击“加载编辑器关卡 JSON”即可游玩）</strong>
+            <span id="modal-msg" style="color:#4ade80; font-size:12px;"></span>
+        </div>
+        <textarea id="json-box" spellcheck="false"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button id="btn-copy" class="btn">一键复制 JSON</button>
+            <button id="btn-import" class="btn btn-primary">从 JSON 导入到编辑器</button>
+            <button id="btn-close" class="btn">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * CONTRA LEVEL STUDIO - 独立可视化关卡编辑器 (1200x800)
+ * ============================================================================
+ */
+const W = 1200;
+const H = 800;
+const TILE = 40;
+const ROWS = 20;
+
+function buildDefaultLevel() {
+    const cols = 150;
+    const grid = Array.from({ length: ROWS }, () => Array(cols).fill(0));
+
+    for (let c = 0; c < cols; c++) {
+        if ((c >= 24 && c <= 34) || (c >= 62 && c <= 72)) {
+            grid[17][c] = 3;
+            grid[18][c] = 3;
+            grid[19][c] = 1;
+        } else if (c >= 44 && c <= 47) {
+            // 深渊缺口
+        } else {
+            grid[17][c] = 1;
+            grid[18][c] = 1;
+            grid[19][c] = 1;
+        }
+    }
+
+    const addPlat = (c1, c2, r) => {
+        for (let c = c1; c <= c2; c++) grid[r][c] = 2;
+    };
+
+    addPlat(6, 14, 13);
+    addPlat(11, 20, 9);
+    addPlat(17, 23, 13);
+    addPlat(25, 33, 13);
+    addPlat(36, 43, 12);
+    addPlat(49, 58, 13);
+    addPlat(52, 60, 9);
+    addPlat(63, 71, 13);
+    addPlat(75, 86, 13);
+    addPlat(79, 90, 9);
+    addPlat(93, 104, 12);
+    addPlat(107, 118, 13);
+    addPlat(111, 122, 9);
+    addPlat(128, 135, 13);
+    addPlat(130, 136, 9);
+
+    const spawns = [
+        { type: 'capsule_S', col: 10, row: 7 },
+        { type: 'runner',    col: 18, row: 16 },
+        { type: 'sniper',    col: 21, row: 12 },
+        { type: 'runner',    col: 29, row: 12 },
+        { type: 'turret',    col: 38, row: 16 },
+        { type: 'capsule_M', col: 42, row: 7 },
+        { type: 'sniper',    col: 55, row: 8 },
+        { type: 'runner',    col: 60, row: 16 },
+        { type: 'turret',    col: 67, row: 12 },
+        { type: 'capsule_L', col: 78, row: 6 },
+        { type: 'sniper',    col: 84, row: 8 },
+        { type: 'runner',    col: 92, row: 16 },
+        { type: 'turret',    col: 98, row: 11 },
+        { type: 'capsule_S', col: 110, row: 6 },
+        { type: 'sniper',    col: 116, row: 8 },
+        { type: 'runner',    col: 124, row: 16 },
+        { type: 'boss',      col: 143, row: 16 }
+    ];
+
+    return {
+        name: "STAGE 1 - JUNGLE & BASE WALL",
+        cols,
+        grid,
+        spawns
+    };
+}
+
+class ContraLevelEditor {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.level = buildDefaultLevel();
+        this.undoStack = [];
+
+        this.cameraX = 0;
+        this.selectedTool = 'solid';
+        this.isDrawing = false;
+        this.drawBtn = 0;
+        this.hoverCell = { col: 0, row: 0, active: false };
+        this.keys = {};
+
+        this.bindEvents();
+        this.syncUI();
+    }
+
+    pushUndo() {
+        const snapshot = JSON.stringify(this.level);
+        if (this.undoStack.length > 0 && this.undoStack[this.undoStack.length - 1] === snapshot) return;
+        this.undoStack.push(snapshot);
+        if (this.undoStack.length > 30) this.undoStack.shift();
+    }
+
+    undo() {
+        if (this.undoStack.length === 0) return;
+        const prev = JSON.parse(this.undoStack.pop());
+        this.level = prev;
+        this.syncUI();
+    }
+
+    syncUI() {
+        document.getElementById('inp-stage-name').value = this.level.name || 'CUSTOM STAGE';
+        document.getElementById('inp-cols').value = this.level.cols;
+        const maxScroll = Math.max(0, this.level.cols * TILE - W);
+        const slider = document.getElementById('scroll-slider');
+        slider.max = maxScroll;
+        this.cameraX = Math.max(0, Math.min(maxScroll, this.cameraX));
+        slider.value = Math.round(this.cameraX);
+        document.getElementById('scroll-readout').textContent = `${Math.round(this.cameraX)} / ${maxScroll} px`;
+    }
+
+    bindEvents() {
+        // 笔刷点击切换
+        document.querySelectorAll('#brush-list .brush-item').forEach(el => {
+            el.addEventListener('click', () => {
+                document.querySelectorAll('#brush-list .brush-item').forEach(x => x.classList.remove('active'));
+                el.classList.add('active');
+                this.selectedTool = el.dataset.tool;
+            });
+        });
+
+        // 关卡名称输入
+        document.getElementById('inp-stage-name').addEventListener('input', (e) => {
+            this.level.name = e.target.value;
+        });
+
+        // 调整关卡总列数
+        document.getElementById('btn-resize-cols').addEventListener('click', () => {
+            const newCols = Math.max(40, Math.min(400, parseInt(document.getElementById('inp-cols').value, 10) || 150));
+            this.pushUndo();
+            for (let r = 0; r < ROWS; r++) {
+                const row = this.level.grid[r];
+                if (newCols > row.length) {
+                    const extra = Array(newCols - row.length).fill(r >= 17 ? 1 : 0);
+                    this.level.grid[r] = row.concat(extra);
+                } else {
+                    this.level.grid[r] = row.slice(0, newCols);
+                }
+            }
+            this.level.cols = newCols;
+            this.level.spawns = this.level.spawns.filter(s => s.col < newCols);
+            this.syncUI();
+        });
+
+        document.getElementById('btn-undo').addEventListener('click', () => this.undo());
+
+        document.getElementById('btn-load-template').addEventListener('click', () => {
+            this.pushUndo();
+            this.level = buildDefaultLevel();
+            this.cameraX = 0;
+            this.syncUI();
+        });
+
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+            this.pushUndo();
+            const cols = this.level.cols;
+            this.level.grid = Array.from({ length: ROWS }, () => Array(cols).fill(0));
+            this.level.spawns = [];
+        });
+
+        // 水平卷轴条
+        const slider = document.getElementById('scroll-slider');
+        slider.addEventListener('input', () => {
+            this.cameraX = Number(slider.value);
+            document.getElementById('scroll-readout').textContent = `${Math.round(this.cameraX)} / ${slider.max} px`;
+        });
+
+        // 键盘平移与撤销
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+            this.keys[e.code] = true;
+            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+                e.preventDefault();
+                this.undo();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+        });
+
+        // 画布鼠标操作（含顶部小地图点击跳转 + 网格绘制）
+        this.canvas.addEventListener('mousemove', (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const cx = (e.clientX - rect.left) * (W / rect.width);
+            const cy = (e.clientY - rect.top) * (H / rect.height);
+
+            const col = Math.floor((cx + this.cameraX) / TILE);
+            const row = Math.floor(cy / TILE);
+            this.hoverCell = { col, row, active: cy > 44 };
+            document.getElementById('coord-readout').textContent = `COL: ${col}, ROW: ${row}`;
+
+            if (this.isDrawing && cy > 44) {
+                this.paintCell(col, row, this.drawBtn === 2);
+            }
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const cx = (e.clientX - rect.left) * (W / rect.width);
+            const cy = (e.clientY - rect.top) * (H / rect.height);
+
+            // 点击顶部 44px 全景小地图直接跳转视口
+            if (cy <= 44) {
+                const ratio = Math.max(0, Math.min(1, cx / W));
+                const maxScroll = Math.max(0, this.level.cols * TILE - W);
+                this.cameraX = ratio * maxScroll;
+                this.syncUI();
+                return;
+            }
+
+            this.pushUndo();
+            this.isDrawing = true;
+            this.drawBtn = e.button;
+            this.paintCell(this.hoverCell.col, this.hoverCell.row, e.button === 2);
+        });
+
+        window.addEventListener('mouseup', () => {
+            this.isDrawing = false;
+        });
+
+        this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // JSON 导出/导入弹窗
+        const modal = document.getElementById('json-modal');
+        const box = document.getElementById('json-box');
+        const msg = document.getElementById('modal-msg');
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+            box.value = JSON.stringify(this.level);
+            msg.textContent = '';
+            modal.classList.add('open');
+        });
+
+        document.getElementById('btn-close').addEventListener('click', () => {
+            modal.classList.remove('open');
+        });
+
+        document.getElementById('btn-copy').addEventListener('click', () => {
+            box.select();
+            document.execCommand('copy');
+            msg.textContent = '已复制到剪贴板！可直接粘贴进游戏本体加载';
+        });
+
+        document.getElementById('btn-import').addEventListener('click', () => {
+            try {
+                const data = JSON.parse(box.value);
+                if (!data || !Array.isArray(data.grid) || !Array.isArray(data.spawns)) {
+                    throw new Error('Invalid');
+                }
+                this.pushUndo();
+                this.level = data;
+                this.syncUI();
+                msg.textContent = '导入成功！';
+                setTimeout(() => modal.classList.remove('open'), 500);
+            } catch (err) {
+                msg.textContent = 'JSON 格式错误，请检查！';
+            }
+        });
+    }
+
+    paintCell(col, row, isErase) {
+        if (col < 0 || col >= this.level.cols || row < 0 || row >= ROWS) return;
+        const tool = isErase ? 'erase' : this.selectedTool;
+
+        const clearSpawn = () => {
+            this.level.spawns = this.level.spawns.filter(s => !(s.col === col && s.row === row));
+        };
+
+        if (tool === 'erase') {
+            this.level.grid[row][col] = 0;
+            clearSpawn();
+        } else if (tool === 'solid') {
+            this.level.grid[row][col] = 1;
+            clearSpawn();
+        } else if (tool === 'oneway') {
+            this.level.grid[row][col] = 2;
+            clearSpawn();
+        } else if (tool === 'water') {
+            this.level.grid[row][col] = 3;
+            clearSpawn();
+        } else {
+            clearSpawn();
+            if (tool === 'boss') {
+                this.level.spawns = this.level.spawns.filter(s => s.type !== 'boss');
+            }
+            this.level.spawns.push({ type: tool, col, row });
+        }
+    }
+
+    update(dt) {
+        const spd = 880;
+        if (this.keys['ArrowLeft'] || this.keys['KeyA']) {
+            this.cameraX = Math.max(0, this.cameraX - spd * dt);
+            this.syncUI();
+        }
+        if (this.keys['ArrowRight'] || this.keys['KeyD']) {
+            const maxScroll = Math.max(0, this.level.cols * TILE - W);
+            this.cameraX = Math.min(maxScroll, this.cameraX + spd * dt);
+            this.syncUI();
+        }
+    }
+
+    render() {
+        const ctx = this.ctx;
+        ctx.fillStyle = '#050b18';
+        ctx.fillRect(0, 0, W, H);
+
+        const startCol = Math.max(0, Math.floor(this.cameraX / TILE));
+        const endCol = Math.min(this.level.cols - 1, Math.ceil((this.cameraX + W) / TILE));
+
+        // 1. 渲染地形
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = startCol; c <= endCol; c++) {
+                const t = this.level.grid[r][c];
+                if (t === 0) continue;
+                const sx = Math.floor(c * TILE - this.cameraX);
+                const sy = r * TILE;
+
+                if (t === 1) {
+                    ctx.fillStyle = '#3f6212';
+                    ctx.fillRect(sx, sy, TILE, TILE);
+                    ctx.fillStyle = '#65a30d';
+                    ctx.fillRect(sx, sy, TILE, 7);
+                    ctx.strokeStyle = '#1a2e05';
+                    ctx.strokeRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
+                } else if (t === 2) {
+                    ctx.fillStyle = '#b45309';
+                    ctx.fillRect(sx, sy, TILE, 14);
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(sx, sy, TILE, 4);
+                } else if (t === 3) {
+                    ctx.fillStyle = 'rgba(2, 132, 199, 0.78)';
+                    ctx.fillRect(sx, sy + 6, TILE, TILE - 6);
+                    ctx.fillStyle = '#7dd3fc';
+                    ctx.fillRect(sx, sy + 6, TILE, 3);
+                }
+            }
+        }
+
+        // 2. 渲染参考网格线与玩家初始出生点标识
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        for (let c = startCol; c <= endCol + 1; c++) {
+            const x = Math.floor(c * TILE - this.cameraX);
+            ctx.beginPath();
+            ctx.moveTo(x, 44);
+            ctx.lineTo(x, H);
+            ctx.stroke();
+        }
+        for (let r = 1; r <= ROWS; r++) {
+            ctx.beginPath();
+            ctx.moveTo(0, r * TILE);
+            ctx.lineTo(W, r * TILE);
+            ctx.stroke();
+        }
+
+        // 玩家起始出生点参考框 (x=140, y=520)
+        const spawnPx = 140 - this.cameraX;
+        if (spawnPx > -40 && spawnPx < W + 40) {
+            ctx.strokeStyle = '#4ade80';
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(spawnPx - 14, 520 - 64, 28, 64);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#4ade80';
+            ctx.font = 'bold 11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('P1 START', spawnPx, 448);
+        }
+
+        // 3. 渲染所有刷怪点与 Boss
+        const badges = {
+            runner:    { bg: '#ef4444', label: '步兵' },
+            sniper:    { bg: '#f97316', label: '狙击' },
+            turret:    { bg: '#a855f7', label: '炮台' },
+            capsule_S: { bg: '#facc15', label: 'S弹' },
+            capsule_M: { bg: '#38bdf8', label: 'M弹' },
+            capsule_L: { bg: '#f43f5e', label: 'L弹' },
+            boss:      { bg: '#dc2626', label: 'BOSS' }
+        };
+
+        for (const sp of this.level.spawns) {
+            const sx = sp.col * TILE - this.cameraX;
+            const sy = sp.row * TILE;
+            if (sx < -160 || sx > W + 160) continue;
+
+            const b = badges[sp.type] || { bg: '#fff', label: '?' };
+            if (sp.type === 'boss') {
+                ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+                ctx.fillRect(sx, sy - 240, 140, 280);
+                ctx.strokeStyle = '#f87171';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(sx, sy - 240, 140, 280);
+            }
+            ctx.fillStyle = b.bg;
+            ctx.fillRect(sx + 3, sy + 3, TILE - 6, TILE - 6);
+            ctx.fillStyle = '#020617';
+            ctx.font = 'bold 12px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.label, sx + TILE / 2, sy + 24);
+        }
+
+        // 4. 鼠标悬停格子高亮
+        if (this.hoverCell.active) {
+            const hx = this.hoverCell.col * TILE - this.cameraX;
+            const hy = this.hoverCell.row * TILE;
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(hx + 1, hy + 1, TILE - 2, TILE - 2);
+        }
+
+        // 5. 顶部 44px 整关全景缩略小地图 (Minimap)
+        this.renderMinimap(ctx);
+    }
+
+    renderMinimap(ctx) {
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, W, 44);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, 0, W, 44);
+
+        const scaleX = W / this.level.cols;
+        const scaleY = 44 / ROWS;
+
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < this.level.cols; c++) {
+                const t = this.level.grid[r][c];
+                if (t === 0) continue;
+                ctx.fillStyle = t === 1 ? '#65a30d' : t === 2 ? '#facc15' : '#0284c7';
+                ctx.fillRect(c * scaleX, r * scaleY, Math.ceil(scaleX), Math.ceil(scaleY));
+            }
+        }
+
+        for (const sp of this.level.spawns) {
+            ctx.fillStyle = sp.type === 'boss' ? '#ef4444' : '#ffffff';
+            ctx.fillRect(sp.col * scaleX, sp.row * scaleY, Math.max(3, scaleX), Math.max(3, scaleY));
+        }
+
+        // 当前 1200px 视口白框指示器
+        const viewX = (this.cameraX / (this.level.cols * TILE)) * W;
+        const viewW = (W / (this.level.cols * TILE)) * W;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(viewX, 1, viewW, 42);
+    }
+}
+
+window.onload = function () {
+    const canvas = document.getElementById('editorCanvas');
+    const editor = new ContraLevelEditor(canvas);
+
+    let last = performance.now();
+    function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        editor.update(dt);
+        editor.render();
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+};
+</script>
+</body>
+</html>

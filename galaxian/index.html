@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GALAXIAN - 经典街机版 (1200x800)</title>
+    <!-- 引入复古街机像素字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* 全局深空背景与居中布局 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #030408;
+            background-image: 
+                radial-gradient(circle at 50% 50%, #0d1226 0%, #020306 100%);
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding: 16px;
+        }
+
+        /* 街机外框容器 */
+        .arcade-cabinet {
+            position: relative;
+            padding: 14px;
+            background: linear-gradient(145deg, #161b2e, #0a0d17);
+            border: 3px solid #2b3863;
+            border-radius: 16px;
+            box-shadow: 
+                0 0 40px rgba(0, 170, 255, 0.25),
+                0 0 80px rgba(255, 40, 100, 0.12),
+                inset 0 0 20px rgba(0, 0, 0, 0.9);
+            max-width: 100%;
+        }
+
+        /* 顶部快捷控制栏（音效/CRT滤镜/触控开关） */
+        .arcade-top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 6px;
+            font-size: 11px;
+            color: #8fa3d9;
+        }
+
+        .brand-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 1px;
+        }
+
+        .brand-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff2a55;
+            box-shadow: 0 0 8px #ff2a55;
+            animation: pulseDot 1.5s infinite alternate;
+        }
+
+        @keyframes pulseDot {
+            from { opacity: 0.5; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1.1); }
+        }
+
+        .controls-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .arcade-btn {
+            background: #13192b;
+            color: #d0dcff;
+            border: 2px solid #394b82;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 3px 0 #090c14;
+        }
+
+        .arcade-btn:hover {
+            background: #1e2845;
+            border-color: #5b78cf;
+            color: #ffffff;
+        }
+
+        .arcade-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #090c14;
+        }
+
+        .arcade-btn.active {
+            background: #1c3b5e;
+            border-color: #00d2ff;
+            color: #00f0ff;
+            box-shadow: 0 0 10px rgba(0, 210, 255, 0.35), 0 3px 0 #090c14;
+        }
+
+        /* 屏幕包装层：支持小屏幕等比缩放同时保持内部逻辑 1200x800 */
+        .screen-bezel {
+            position: relative;
+            width: 1200px;
+            height: 800px;
+            max-width: calc(100vw - 44px);
+            aspect-ratio: 1200 / 800;
+            height: auto;
+            background: #000000;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 4px solid #070910;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 1);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            cursor: crosshair;
+        }
+
+        /* 可选的复古 CRT 扫描线与微曲面反光滤镜 */
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: 
+                linear-gradient(
+                    rgba(18, 16, 16, 0) 50%, 
+                    rgba(0, 0, 0, 0.28) 50%
+                ),
+                linear-gradient(
+                    90deg,
+                    rgba(255, 0, 0, 0.03),
+                    rgba(0, 255, 0, 0.01),
+                    rgba(0, 0, 255, 0.03)
+                );
+            background-size: 100% 4px, 6px 100%;
+            box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.65);
+            z-index: 10;
+            transition: opacity 0.25s ease;
+        }
+
+        .crt-overlay.hidden {
+            opacity: 0;
+        }
+
+        /* 底部提示栏 */
+        .arcade-footer {
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 8px;
+            font-size: 10px;
+            color: #6b7ba8;
+        }
+
+        .key-hint span {
+            color: #ffd700;
+        }
+
+        /* 移动端/触摸辅助控制条（仅在窄屏或手动开启时显示） */
+        .touch-pad {
+            display: none;
+            margin-top: 12px;
+            width: 100%;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        @media (max-width: 900px) {
+            .touch-pad {
+                display: flex;
+            }
+            .arcade-footer {
+                display: none;
+            }
+        }
+
+        .touch-dir-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .touch-btn {
+            background: rgba(28, 38, 68, 0.9);
+            border: 2px solid #4e69b5;
+            border-radius: 12px;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 14px;
+            padding: 16px 24px;
+            touch-action: manipulation;
+        }
+
+        .touch-btn.fire {
+            background: rgba(168, 24, 52, 0.9);
+            border-color: #ff4d6d;
+            padding: 16px 32px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="arcade-cabinet">
+        <!-- 顶部街机控制条 -->
+        <div class="arcade-top-bar">
+            <div class="brand-badge">
+                <div class="brand-dot"></div>
+                <span>NAMCO 1979 TRIBUTE // 1200×800 ARCADE</span>
+            </div>
+            <div class="controls-group">
+                <button id="btn-mouse" class="arcade-btn active" title="允许鼠标移动与点击射击">MOUSE: ON</button>
+                <button id="btn-crt" class="arcade-btn active" title="切换复古CRT扫描线效果">CRT: ON</button>
+                <button id="btn-sound" class="arcade-btn active" title="开启或静音8-bit合成音效">SOUND: ON</button>
+                <button id="btn-pause" class="arcade-btn" title="暂停/继续游戏 (P)">PAUSE</button>
+            </div>
+        </div>
+
+        <!-- 主屏幕容器 (逻辑分辨率 1200x800) -->
+        <div class="screen-bezel">
+            <canvas id="gameCanvas" width="1200" height="800"></canvas>
+            <div id="crtOverlay" class="crt-overlay"></div>
+        </div>
+
+        <!-- 底部操作提示 -->
+        <div class="arcade-footer">
+            <div class="key-hint">MOVE: <span>← →</span> / <span>A D</span> / <span>MOUSE</span></div>
+            <div class="key-hint">FIRE: <span>SPACE</span> / <span>Z</span> / <span>CLICK</span></div>
+            <div class="key-hint">PAUSE: <span>P</span></div>
+        </div>
+
+        <!-- 移动端触摸虚拟按键 -->
+        <div class="touch-pad">
+            <div class="touch-dir-group">
+                <button id="touch-left" class="touch-btn">◀</button>
+                <button id="touch-right" class="touch-btn">▶</button>
+            </div>
+            <button id="touch-fire" class="touch-btn fire">FIRE</button>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * GALAXIAN 经典街机版 (1200x800)
+     * 纯原生 HTML5 Canvas + Web Audio API 8-Bit 合成音效 + 像素矩阵精灵渲染
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. Web Audio API 复古 8-Bit 音效合成器 (无外部音频依赖)
+    // ============================================================================
+    class RetroSoundEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.bgBeatTimer = 0;
+            this.bgNoteIndex = 0;
+            // 经典 Galaxian 背景低音脉动频率序列（模拟心跳压迫感）
+            this.bgNotes = [110, 98, 92.5, 82.4]; 
+        }
+
+        // 首次用户交互时初始化 AudioContext
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this.ctx = new AudioCtx();
+                }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        toggleMute() {
+            this.muted = !this.muted;
+            return this.muted;
+        }
+
+        // 玩家单发激光发射音效 (高频迅速向下扫频方波)
+        playLaser() {
+            if (this.muted || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1400, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.14);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } catch (e) {}
+        }
+
+        // 敌机脱离编队俯冲警报啸叫声 (经典正弦波滑音颤音)
+        playDiveSiren() {
+            if (this.muted || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(920, now);
+                osc.frequency.linearRampToValueAtTime(1180, now + 0.08);
+                osc.frequency.exponentialRampToValueAtTime(340, now + 0.45);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.47);
+            } catch (e) {}
+        }
+
+        // 敌机被击毁爆炸音效 (白噪声 + 低通滤波衰减)
+        playEnemyExplosion(isFlagship = false) {
+            if (this.muted || !this.ctx) return;
+            try {
+                const duration = isFlagship ? 0.45 : 0.25;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(isFlagship ? 1200 : 900, now);
+                filter.frequency.exponentialRampToValueAtTime(120, now + duration);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isFlagship ? 0.24 : 0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            } catch (e) {}
+        }
+
+        // 玩家战机被摧毁长爆炸音效
+        playPlayerExplosion() {
+            if (this.muted || !this.ctx) return;
+            try {
+                const duration = 0.85;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(750, now);
+                filter.frequency.exponentialRampToValueAtTime(60, now + duration);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            } catch (e) {}
+        }
+
+        // 背景脉动心跳低音 (随敌机数量减少而加速)
+        updateBackgroundPulse(dt, activeEnemiesRatio, isPlaying) {
+            if (this.muted || !this.ctx || !isPlaying) return;
+            // 敌机越少，节拍间隔越短（从 0.55s 加快到 0.16s）
+            const interval = 0.16 + activeEnemiesRatio * 0.42;
+            this.bgBeatTimer += dt;
+            if (this.bgBeatTimer >= interval) {
+                this.bgBeatTimer = 0;
+                const freq = this.bgNotes[this.bgNoteIndex % this.bgNotes.length];
+                this.bgNoteIndex++;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.09);
+
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } catch (e) {}
+            }
+        }
+
+        // 过关 / 奖命 / 开始提示音序列
+        playFanfare(type = 'start') {
+            if (this.muted || !this.ctx) return;
+            try {
+                const sequences = {
+                    start: [
+                        { f: 523.25, d: 0.1, t: 0 },
+                        { f: 659.25, d: 0.1, t: 0.11 },
+                        { f: 783.99, d: 0.1, t: 0.22 },
+                        { f: 1046.5, d: 0.25, t: 0.33 }
+                    ],
+                    stageClear: [
+                        { f: 440, d: 0.09, t: 0 },
+                        { f: 554.37, d: 0.09, t: 0.1 },
+                        { f: 659.25, d: 0.09, t: 0.2 },
+                        { f: 880, d: 0.28, t: 0.3 }
+                    ],
+                    extraLife: [
+                        { f: 659.25, d: 0.08, t: 0 },
+                        { f: 783.99, d: 0.08, t: 0.09 },
+                        { f: 1318.5, d: 0.08, t: 0.18 },
+                        { f: 1046.5, d: 0.08, t: 0.27 },
+                        { f: 1174.66, d: 0.08, t: 0.36 },
+                        { f: 1567.98, d: 0.22, t: 0.45 }
+                    ]
+                };
+
+                const notes = sequences[type] || sequences.start;
+                const now = this.ctx.currentTime;
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.11, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.01);
+                });
+            } catch (e) {}
+        }
+    }
+
+    // ============================================================================
+    // 2. 像素矩阵精灵定义与预渲染缓存系统 (无需外部图片，边缘锐利)
+    // ============================================================================
+    const PALETTE = {
+        '.': null,
+        'W': '#FFFFFF', // 纯白装甲
+        'R': '#FF2442', // 街机亮红
+        'B': '#1E90FF', // 经典深蓝
+        'C': '#00F0FF', // 荧光青蓝
+        'Y': '#FFD700', // 旗舰金黄
+        'P': '#D946EF', // 突击紫红
+        'O': '#FF7B00', // 引擎橙焰
+        'G': '#39FF14'  // 辅助亮绿
+    };
+
+    // 精灵像素图谱 (对称设计，每个字符代表一个像素点)
+    const SPRITE_MAPS = {
+        // 玩家 Galaxip 主体 (不含顶部导弹，导弹根据是否已发射动态绘制)
+        playerBody: [
+            ".......W.......",
+            ".......W.......",
+            "......WWW......",
+            "......WWW......",
+            ".....WWBWW.....",
+            "..R..WWBWW..R..",
+            "..R..WWWWW..R..",
+            "..W.RWWWWWR.W..",
+            "..W.RWWWWWR.W..",
+            "W.W.RRRRRRR.W.W",
+            "W.WWWWWWWWWWW.W",
+            "WWWWWWWRWWWWWWW",
+            "WWWW.WWRWW.WWWW",
+            "WW...R.R.R...WW",
+            "W......O......W"
+        ],
+        // 玩家顶部装填的子弹弹头 (未发射时显示在机头)
+        playerTipLoaded: [
+            ".......R.......",
+            ".......R.......",
+            ".......Y......."
+        ],
+        // 旗舰 Galboss (黄色与红色相间，帧1与帧2)
+        flagship_0: [
+            "....Y.....Y....",
+            ".....Y...Y.....",
+            "...YYYYYYYYY...",
+            "..YYRYYYYYRYY..",
+            ".YYYYYYYYYYYYY.",
+            "YYYYRYYYYYRYYYY",
+            "YY.YYYYYYYYY.YY",
+            "YY..YY.Y.YY..YY",
+            ".....Y...Y.....",
+            "....R.....R...."
+        ],
+        flagship_1: [
+            "...Y.......Y...",
+            "....Y.....Y....",
+            "...YYYYYYYYY...",
+            "..YYRYYYYYRYY..",
+            ".YYYYYYYYYYYYY.",
+            "YYYYRYYYYYRYYYY",
+            ".Y..YYYYYYY..Y.",
+            "....YY.Y.YY....",
+            "...Y.......Y...",
+            "..R.........R.."
+        ],
+        // 红色护卫机 (Red Escorts)
+        red_0: [
+            "....R.....R....",
+            ".....R...R.....",
+            "...RRRRRRRRR...",
+            "..RRYRRRRRYRR..",
+            ".RRRRRRRRRRRRR.",
+            "RRRR.RRRRR.RRRR",
+            "RR...RRRRR...RR",
+            ".....R...R.....",
+            "....Y.....Y...."
+        ],
+        red_1: [
+            "...R.......R...",
+            "....R.....R....",
+            "...RRRRRRRRR...",
+            "..RRYRRRRRYRR..",
+            ".RRRRRRRRRRRRR.",
+            ".RRR.RRRRR.RRR.",
+            "..R..RRRRR..R..",
+            "....R.....R....",
+            "...Y.......Y..."
+        ],
+        // 紫色突击机 (Purple Raiders)
+        purple_0: [
+            "....P.....P....",
+            ".....P...P.....",
+            "...PPPPPPPPP...",
+            "..PPYPPPPPYPP..",
+            ".PPPPPPPPPPPPP.",
+            "PPPP.PPPPP.PPPP",
+            "PP...PPPPP...PP",
+            ".....P...P.....",
+            "....C.....C...."
+        ],
+        purple_1: [
+            "...P.......P...",
+            "....P.....P....",
+            "...PPPPPPPPP...",
+            "..PPYPPPPPYPP..",
+            ".PPPPPPPPPPPPP.",
+            ".PPP.PPPPP.PPP.",
+            "..P..PPPPP..P..",
+            "....P.....P....",
+            "...C.......C..."
+        ],
+        // 蓝色/青色工蜂 (Blue/Cyan Drones)
+        blue_0: [
+            "....C.....C....",
+            ".....B...B.....",
+            "...BBBBBBBBB...",
+            "..BBYBBBBBYBB..",
+            ".BBBBBBBBBBBBB.",
+            "BBBB.BBBBB.BBBB",
+            "BB...BBBBB...BB",
+            ".....C...C.....",
+            "....C.....C...."
+        ],
+        blue_1: [
+            "...C.......C...",
+            "....B.....B....",
+            "...BBBBBBBBB...",
+            "..BBYBBBBBYBB..",
+            ".BBBBBBBBBBBBB.",
+            ".BBB.BBBBB.BBB.",
+            "..B..BBBBB..B..",
+            "....C.....C....",
+            "...C.......C..."
+        ],
+        // 关卡小旗帜 (1关小旗)
+        flagSmall: [
+            "RWWWW",
+            "RRRRR",
+            "RRRRR",
+            "R....",
+            "R....",
+            "R...."
+        ],
+        // 关卡大旗帜 (10关大旗)
+        flagLarge: [
+            "YRRRRRR",
+            "YRRRRRR",
+            "YRRRRRR",
+            "YRRRRRR",
+            "Y......",
+            "Y......",
+            "Y......"
+        ]
+    };
+
+    // 将像素矩阵离屏预渲染为高清晰 Canvas 贴图以提升渲染性能
+    const SpriteCache = {};
+    function buildSpriteCache() {
+        for (const [key, matrix] of Object.entries(SPRITE_MAPS)) {
+            const scale = (key === 'flagSmall' || key === 'flagLarge') ? 3 : 3.2;
+            const rows = matrix.length;
+            const cols = matrix[0].length;
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = Math.ceil(cols * scale);
+            offCanvas.height = Math.ceil(rows * scale);
+            const octx = offCanvas.getContext('2d');
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const ch = matrix[r][c];
+                    const color = PALETTE[ch];
+                    if (color) {
+                        octx.fillStyle = color;
+                        octx.fillRect(
+                            Math.floor(c * scale),
+                            Math.floor(r * scale),
+                            Math.ceil(scale),
+                            Math.ceil(scale)
+                        );
+                    }
+                }
+            }
+            SpriteCache[key] = offCanvas;
+        }
+    }
+
+    // ============================================================================
+    // 3. 游戏核心配置与状态管理
+    // ============================================================================
+    const CANVAS_W = 1200;
+    const CANVAS_H = 800;
+
+    // 编队配置：严格遵循 6 行经典阵型
+    // 第1行: 2架旗舰 | 第2行: 6架红护卫 | 第3行: 8架紫突击 | 第4-6行: 每行10架蓝工蜂
+    const FORMATION_ROWS = [
+        { type: 'flagship', count: 2,  baseScore: 60, diveScore: 150, yOffset: 0 },
+        { type: 'red',      count: 6,  baseScore: 40, diveScore: 80,  yOffset: 46 },
+        { type: 'purple',   count: 8,  baseScore: 30, diveScore: 60,  yOffset: 92 },
+        { type: 'blue',     count: 10, baseScore: 30, diveScore: 60,  yOffset: 138 },
+        { type: 'blue',     count: 10, baseScore: 30, diveScore: 60,  yOffset: 184 },
+        { type: 'blue',     count: 10, baseScore: 30, diveScore: 60,  yOffset: 230 }
+    ];
+
+    class GalaxianGame {
+        constructor(canvas) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext('2d');
+            this.sound = new RetroSoundEngine();
+
+            // 持久化最高分
+            this.highScore = parseInt(localStorage.getItem('galaxian_1200_highscore') || '5000', 10);
+            this.score = 0;
+            this.extraLifeAwarded = false;
+
+            // 游戏状态机: 'TITLE' | 'STAGE_INTRO' | 'PLAYING' | 'PLAYER_DEAD' | 'GAME_OVER'
+            this.state = 'TITLE';
+            this.stateTimer = 0;
+            this.paused = false;
+
+            // 关卡与生命
+            this.stage = 1;
+            this.lives = 3;
+
+            // 输入控制状态
+            this.keys = { left: false, right: false, fire: false };
+            this.mouseEnabled = true;
+            this.mouseTargetX = null;
+
+            // 星空背景粒子 (三层视差，模拟经典街机深空闪烁星点)
+            this.stars = [];
+            this.initStars();
+
+            // 玩家实体
+            this.player = {
+                x: CANVAS_W / 2,
+                y: CANVAS_H - 54,
+                width: 48,
+                height: 48,
+                speed: 480,
+                alive: true,
+                invulnTimer: 0
+            };
+
+            // 单发子弹限制：屏幕同时只能存在1发玩家子弹！
+            this.playerBullet = null;
+
+            // 敌机列表 & 敌方子弹
+            this.enemies = [];
+            this.enemyBullets = [];
+
+            // 编队全局运动参数
+            this.formation = {
+                centerX: CANVAS_W / 2,
+                topY: 118,
+                dir: 1,
+                speed: 85,
+                colSpacing: 74,
+                animTimer: 0,
+                animFrame: 0
+            };
+
+            // 俯冲攻击调度器
+            this.diveScheduler = {
+                timer: 1.5,
+                interval: 2.4
+            };
+
+            // 特效：爆炸粒子与得分浮动文字
+            this.particles = [];
+            this.floatingTexts = [];
+
+            // 绑定事件
+            this.bindEvents();
+        }
+
+        initStars() {
+            const starColors = ['#FFFFFF', '#FF4D6D', '#4CC9F0', '#FFD166', '#B5179E', '#80FFDB'];
+            this.stars = [];
+            for (let i = 0; i < 110; i++) {
+                const layer = (i % 3) + 1;
+                this.stars.push({
+                    x: Math.random() * CANVAS_W,
+                    y: Math.random() * CANVAS_H,
+                    size: layer === 3 ? 3 : 2,
+                    speed: layer * 42,
+                    color: starColors[i % starColors.length],
+                    blinkOffset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        bindEvents() {
+            window.addEventListener('keydown', (e) => {
+                this.sound.init();
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) {
+                    e.preventDefault();
+                }
+
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    this.keys.left = true;
+                    this.mouseTargetX = null; // 键盘操作优先覆盖鼠标目标
+                }
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    this.keys.right = true;
+                    this.mouseTargetX = null;
+                }
+                if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'ArrowUp') {
+                    if (this.state === 'TITLE' || this.state === 'GAME_OVER') {
+                        this.startNewGame();
+                    } else if (this.state === 'PLAYING' && !this.paused) {
+                        this.tryFirePlayerBullet();
+                    }
+                }
+                if (e.code === 'KeyP') {
+                    this.togglePause();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') this.keys.right = false;
+            });
+
+            // 鼠标移动与点击控制
+            this.canvas.addEventListener('mousemove', (e) => {
+                if (!this.mouseEnabled) return;
+                const rect = this.canvas.getBoundingClientRect();
+                const scaleX = CANVAS_W / rect.width;
+                this.mouseTargetX = (e.clientX - rect.left) * scaleX;
+            });
+
+            this.canvas.addEventListener('mousedown', (e) => {
+                this.sound.init();
+                if (this.state === 'TITLE' || this.state === 'GAME_OVER') {
+                    this.startNewGame();
+                } else if (this.state === 'PLAYING' && !this.paused && this.mouseEnabled) {
+                    this.tryFirePlayerBullet();
+                }
+            });
+        }
+
+        togglePause() {
+            if (this.state === 'PLAYING' || this.state === 'STAGE_INTRO') {
+                this.paused = !this.paused;
+                const btn = document.getElementById('btn-pause');
+                if (btn) btn.classList.toggle('active', this.paused);
+            }
+        }
+
+        // 开始新游戏
+        startNewGame() {
+            this.sound.init();
+            this.score = 0;
+            this.stage = 1;
+            this.lives = 3;
+            this.extraLifeAwarded = false;
+            this.paused = false;
+            this.player.x = CANVAS_W / 2;
+            this.player.alive = true;
+            this.player.invulnTimer = 0;
+            this.playerBullet = null;
+            this.enemyBullets = [];
+            this.particles = [];
+            this.floatingTexts = [];
+
+            this.setupStage(this.stage);
+            this.state = 'STAGE_INTRO';
+            this.stateTimer = 1.6;
+            this.sound.playFanfare('start');
+        }
+
+        // 构建当前关卡的6行敌机编队与难度曲线
+        setupStage(stageNum) {
+            this.enemies = [];
+            this.enemyBullets = [];
+            this.playerBullet = null;
+
+            this.formation.centerX = CANVAS_W / 2;
+            this.formation.topY = 118;
+            this.formation.dir = 1;
+            // 编队左右移动速度随关卡递增
+            this.formation.speed = Math.min(210, 82 + (stageNum - 1) * 14);
+
+            // 俯冲频率随关卡加快
+            this.diveScheduler.interval = Math.max(0.85, 2.35 - (stageNum - 1) * 0.18);
+            this.diveScheduler.timer = 1.0;
+
+            let idCounter = 1;
+            FORMATION_ROWS.forEach((rowCfg, rowIndex) => {
+                const totalWidth = (rowCfg.count - 1) * this.formation.colSpacing;
+                const startOffsetX = -totalWidth / 2;
+
+                for (let i = 0; i < rowCfg.count; i++) {
+                    const homeOffsetX = startOffsetX + i * this.formation.colSpacing;
+                    const homeOffsetY = rowCfg.yOffset;
+
+                    this.enemies.push({
+                        id: idCounter++,
+                        row: rowIndex,
+                        col: i,
+                        type: rowCfg.type,
+                        baseScore: rowCfg.baseScore,
+                        diveScore: rowCfg.diveScore,
+                        homeOffsetX,
+                        homeOffsetY,
+                        x: this.formation.centerX + homeOffsetX,
+                        y: this.formation.topY + homeOffsetY,
+                        angle: 0, // 0 = 朝上（编队待机姿态），Math.PI = 朝下
+                        state: 'FORMATION', // 'FORMATION' | 'DIVING' | 'RETURNING'
+                        diveData: null,
+                        alive: true,
+                        escortGroupId: null,
+                        escortCountAtLaunch: 0
+                    });
+                }
+            });
+        }
+
+        // 添加分数并检查 10,000 分奖命机制
+        addScore(pts, popupX = null, popupY = null, highlight = false) {
+            this.score += pts;
+            if (this.score > this.highScore) {
+                this.highScore = this.score;
+                localStorage.setItem('galaxian_1200_highscore', String(this.highScore));
+            }
+            if (!this.extraLifeAwarded && this.score >= 10000) {
+                this.extraLifeAwarded = true;
+                this.lives = Math.min(5, this.lives + 1);
+                this.sound.playFanfare('extraLife');
+                this.floatingTexts.push({
+                    x: this.player.x,
+                    y: this.player.y - 40,
+                    text: '1UP!',
+                    color: '#39FF14',
+                    timer: 1.4
+                });
+            }
+            if (popupX !== null && popupY !== null) {
+                this.floatingTexts.push({
+                    x: popupX,
+                    y: popupY,
+                    text: String(pts),
+                    color: highlight ? '#FFD700' : '#00F0FF',
+                    timer: 0.95
+                });
+            }
+        }
+
+        // 玩家发射子弹（严格遵循单发机制：屏幕中只能存在1发）
+        tryFirePlayerBullet() {
+            if (!this.player.alive) return;
+            if (this.playerBullet !== null) return; // 未命中或未飞出屏幕，无法发射下一发
+
+            this.playerBullet = {
+                x: this.player.x,
+                y: this.player.y - 26,
+                width: 4,
+                height: 16,
+                speed: 880
+            };
+            this.sound.playLaser();
+        }
+
+        // 发起一次经典贝塞尔曲线俯冲攻击（含旗舰护卫协同机制）
+        triggerDiveAttack() {
+            const available = this.enemies.filter(e => e.alive && e.state === 'FORMATION');
+            if (available.length === 0) return;
+
+            // 随机挑选主攻手（优先边缘或随机挑选）
+            const leader = available[Math.floor(Math.random() * available.length)];
+            const group = [leader];
+
+            // 若选中的是顶层旗舰 (Flagship)，则召唤相邻的 1~2 架红色护卫机协同俯冲！
+            let escortCount = 0;
+            if (leader.type === 'flagship') {
+                const redCandidates = available.filter(e => e.type === 'red');
+                // 按与旗舰的水平距离排序，挑选最近的 1~2 架红机
+                redCandidates.sort((a, b) => Math.abs(a.x - leader.x) - Math.abs(b.x - leader.x));
+                const maxEscorts = Math.min(2, redCandidates.length);
+                for (let i = 0; i < maxEscorts; i++) {
+                    group.push(redCandidates[i]);
+                    escortCount++;
+                }
+            }
+
+            const groupId = Date.now() + Math.random();
+            // 决定向左侧还是右侧做优雅的侧上方 U-turn 翻转
+            const turnDir = leader.x < CANVAS_W / 2 ? -1 : 1;
+            const targetPlayerX = this.player.alive ? this.player.x : CANVAS_W / 2;
+
+            // 旗舰协同俯冲加分表：带0护卫=150，带1护卫=300，带2护卫全灭=800
+            let flagshipBonus = 150;
+            if (leader.type === 'flagship') {
+                if (escortCount === 1) flagshipBonus = 300;
+                if (escortCount === 2) flagshipBonus = 800;
+            }
+
+            group.forEach((enemy, idx) => {
+                const offsetX = enemy.x - leader.x;
+                const offsetY = enemy.y - leader.y;
+
+                // 三次贝塞尔曲线控制点，模拟 Galaxian 经典的先向上外侧弧形翻滚、再直扑玩家
+                const p0 = { x: enemy.x, y: enemy.y };
+                const p1 = {
+                    x: enemy.x + turnDir * 145,
+                    y: enemy.y - 85
+                };
+                const p2 = {
+                    x: Math.max(80, Math.min(CANVAS_W - 80, targetPlayerX + offsetX * 0.8 + turnDir * 90)),
+                    y: CANVAS_H * 0.56 + offsetY
+                };
+                const p3 = {
+                    x: Math.max(60, Math.min(CANVAS_W - 60, targetPlayerX + offsetX * 0.9 + (Math.random() - 0.5) * 120)),
+                    y: CANVAS_H + 55
+                };
+
+                const diveDuration = Math.max(2.1, 3.15 - (this.stage - 1) * 0.12);
+
+                enemy.state = 'DIVING';
+                enemy.escortGroupId = groupId;
+                enemy.escortCountAtLaunch = escortCount;
+                if (enemy.type === 'flagship') {
+                    enemy.currentDiveBonus = flagshipBonus;
+                }
+
+                // 设定俯冲途中的连续开火时间点（通常2~3发）
+                const fireSchedule = [0.34, 0.52];
+                if (this.stage >= 2 || enemy.type === 'flagship') {
+                    fireSchedule.push(0.68);
+                }
+
+                enemy.diveData = {
+                    t: 0,
+                    duration: diveDuration,
+                    p0, p1, p2, p3,
+                    fireSchedule,
+                    firedCount: 0
+                };
+            });
+
+            this.sound.playDiveSiren();
+        }
+
+        // 三次贝塞尔曲线求值
+        evalCubicBezier(p0, p1, p2, p3, t) {
+            const u = 1 - t;
+            const tt = t * t;
+            const uu = u * u;
+            const uuu = uu * u;
+            const ttt = tt * t;
+
+            return {
+                x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+                y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+            };
+        }
+
+        // 敌机发射激光弹
+        spawnEnemyBullet(enemy) {
+            if (!this.player.alive && this.state !== 'PLAYING') return;
+            const bulletSpeed = Math.min(540, 310 + (this.stage - 1) * 28);
+            // 带有轻微追踪玩家方向的横向分量（还原街机敌弹略微斜射的特性）
+            const dx = (this.player.x - enemy.x);
+            const vx = Math.max(-135, Math.min(135, dx * 0.35));
+
+            this.enemyBullets.push({
+                x: enemy.x,
+                y: enemy.y + 18,
+                vx: vx,
+                vy: bulletSpeed,
+                width: 4,
+                height: 14
+            });
+        }
+
+        // 生成像素爆炸粒子群
+        createExplosion(x, y, colors, count = 26) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 50 + Math.random() * 260;
+                this.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: Math.random() < 0.5 ? 4 : 6,
+                    color: colors[i % colors.length],
+                    life: 0.35 + Math.random() * 0.45,
+                    maxLife: 0.8
+                });
+            }
+        }
+
+        // ========================================================================
+        // 4. 主逻辑更新循环 (Fixed/Delta Time)
+        // ========================================================================
+        update(dt) {
+            if (this.paused) return;
+
+            // 1. 更新星空滚动
+            this.stars.forEach(s => {
+                s.y += s.speed * dt;
+                if (s.y > CANVAS_H) {
+                    s.y = 0;
+                    s.x = Math.random() * CANVAS_W;
+                }
+            });
+
+            // 2. 更新粒子与浮动得分
+            for (let i = this.particles.length - 1; i >= 0; i--) {
+                const p = this.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                if (p.life <= 0) this.particles.splice(i, 1);
+            }
+
+            for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = this.floatingTexts[i];
+                ft.y -= 38 * dt;
+                ft.timer -= dt;
+                if (ft.timer <= 0) this.floatingTexts.splice(i, 1);
+            }
+
+            // 标题界面仅维持背景动画
+            if (this.state === 'TITLE' || this.state === 'GAME_OVER') {
+                return;
+            }
+
+            // 关卡开场提示倒计时
+            if (this.state === 'STAGE_INTRO') {
+                this.stateTimer -= dt;
+                this.updateFormationMotion(dt);
+                if (this.stateTimer <= 0) {
+                    this.state = 'PLAYING';
+                }
+                return;
+            }
+
+            // 玩家被击毁后的重生等待期
+            if (this.state === 'PLAYER_DEAD') {
+                this.stateTimer -= dt;
+                this.updateFormationMotion(dt);
+                this.updateEnemies(dt, false); // 俯冲中的敌机继续完成俯冲归队，但不再发起新俯冲
+                this.updateEnemyBullets(dt);
+
+                if (this.stateTimer <= 0) {
+                    if (this.lives > 0) {
+                        this.player.alive = true;
+                        this.player.x = CANVAS_W / 2;
+                        this.player.invulnTimer = 2.0; // 重生后2秒无敌闪烁保护
+                        this.enemyBullets = [];
+                        this.state = 'PLAYING';
+                    } else {
+                        this.state = 'GAME_OVER';
+                    }
+                }
+                return;
+            }
+
+            // ================= PLAYING 正式战斗状态 =================
+            const aliveEnemies = this.enemies.filter(e => e.alive);
+            // 检查是否全灭过关
+            if (aliveEnemies.length === 0) {
+                this.stage++;
+                this.setupStage(this.stage);
+                this.state = 'STAGE_INTRO';
+                this.stateTimer = 1.6;
+                this.sound.playFanfare('stageClear');
+                return;
+            }
+
+            // 更新背景心跳低音节奏
+            this.sound.updateBackgroundPulse(dt, aliveEnemies.length / 46, true);
+
+            // 更新玩家移动
+            this.updatePlayer(dt);
+
+            // 更新玩家单发子弹
+            this.updatePlayerBullet(dt);
+
+            // 更新敌机编队左右摆动与翅膀扇动
+            this.updateFormationMotion(dt);
+
+            // 调度新的俯冲攻击
+            this.diveScheduler.timer -= dt;
+            if (this.diveScheduler.timer <= 0) {
+                const maxConcurrentDivers = Math.min(7, 3 + Math.floor(this.stage * 0.8));
+                const currentDivers = aliveEnemies.filter(e => e.state !== 'FORMATION').length;
+                if (currentDivers < maxConcurrentDivers) {
+                    this.triggerDiveAttack();
+                }
+                this.diveScheduler.timer = this.diveScheduler.interval * (0.8 + Math.random() * 0.4);
+            }
+
+            // 更新所有敌机状态
+            this.updateEnemies(dt, true);
+
+            // 更新敌方子弹与碰撞检测
+            this.updateEnemyBullets(dt);
+        }
+
+        updatePlayer(dt) {
+            if (!this.player.alive) return;
+            if (this.player.invulnTimer > 0) {
+                this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
+            }
+
+            const minX = 56;
+            const maxX = CANVAS_W - 56;
+
+            if (this.keys.left) {
+                this.player.x -= this.player.speed * dt;
+            } else if (this.keys.right) {
+                this.player.x += this.player.speed * dt;
+            } else if (this.mouseEnabled && this.mouseTargetX !== null) {
+                const diff = this.mouseTargetX - this.player.x;
+                const maxStep = this.player.speed * 1.45 * dt;
+                if (Math.abs(diff) <= maxStep) {
+                    this.player.x = this.mouseTargetX;
+                } else {
+                    this.player.x += Math.sign(diff) * maxStep;
+                }
+            }
+
+            this.player.x = Math.max(minX, Math.min(maxX, this.player.x));
+        }
+
+        updatePlayerBullet(dt) {
+            if (!this.playerBullet) return;
+            this.playerBullet.y -= this.playerBullet.speed * dt;
+
+            // 飞出顶部边界则销毁，允许玩家发射下一发
+            if (this.playerBullet.y < 52) {
+                this.playerBullet = null;
+                return;
+            }
+
+            // 检测与敌机碰撞
+            for (const enemy of this.enemies) {
+                if (!enemy.alive) continue;
+                const dx = Math.abs(this.playerBullet.x - enemy.x);
+                const dy = Math.abs(this.playerBullet.y - enemy.y);
+
+                if (dx < 22 && dy < 20) {
+                    // 命中敌机！
+                    enemy.alive = false;
+                    this.playerBullet = null;
+
+                    // 计算得分：编队内基础分 vs 俯冲双倍/旗舰协同高分
+                    let earned = enemy.baseScore;
+                    let isHigh = false;
+                    if (enemy.state !== 'FORMATION') {
+                        isHigh = true;
+                        if (enemy.type === 'flagship') {
+                            earned = enemy.currentDiveBonus || 150;
+                        } else {
+                            earned = enemy.diveScore;
+                        }
+                    }
+
+                    this.addScore(earned, enemy.x, enemy.y, isHigh);
+                    this.sound.playEnemyExplosion(enemy.type === 'flagship');
+
+                    const boomColors = enemy.type === 'flagship'
+                        ? ['#FFD700', '#FF2442', '#FFFFFF']
+                        : enemy.type === 'red'
+                        ? ['#FF2442', '#FFD700', '#FFFFFF']
+                        : ['#00F0FF', '#D946EF', '#FFFFFF'];
+
+                    this.createExplosion(enemy.x, enemy.y, boomColors, enemy.type === 'flagship' ? 36 : 24);
+                    break;
+                }
+            }
+        }
+
+        updateFormationMotion(dt) {
+            // 翅膀两帧律动动画
+            this.formation.animTimer += dt;
+            if (this.formation.animTimer >= 0.32) {
+                this.formation.animTimer = 0;
+                this.formation.animFrame = 1 - this.formation.animFrame;
+            }
+
+            // 编队整体左右平移
+            this.formation.centerX += this.formation.dir * this.formation.speed * dt;
+            const halfSpan = (9 * this.formation.colSpacing) / 2 + 54;
+            if (this.formation.centerX + halfSpan > CANVAS_W - 24) {
+                this.formation.centerX = CANVAS_W - 24 - halfSpan;
+                this.formation.dir = -1;
+            } else if (this.formation.centerX - halfSpan < 24) {
+                this.formation.centerX = 24 + halfSpan;
+                this.formation.dir = 1;
+            }
+        }
+
+        updateEnemies(dt, canShoot) {
+            for (const enemy of this.enemies) {
+                if (!enemy.alive) continue;
+
+                const targetHomeX = this.formation.centerX + enemy.homeOffsetX;
+                const targetHomeY = this.formation.topY + enemy.homeOffsetY;
+
+                if (enemy.state === 'FORMATION') {
+                    enemy.x = targetHomeX;
+                    enemy.y = targetHomeY;
+                    enemy.angle = 0;
+                } else if (enemy.state === 'DIVING') {
+                    const d = enemy.diveData;
+                    const prevX = enemy.x;
+                    const prevY = enemy.y;
+
+                    d.t += dt / d.duration;
+                    const clampedT = Math.min(1, d.t);
+                    const pos = this.evalCubicBezier(d.p0, d.p1, d.p2, d.p3, clampedT);
+                    enemy.x = pos.x;
+                    enemy.y = pos.y;
+
+                    // 计算切线方向让敌机机头平滑朝向飞行方向
+                    const vx = enemy.x - prevX;
+                    const vy = enemy.y - prevY;
+                    if (Math.hypot(vx, vy) > 0.01) {
+                        // 默认精灵朝上(angle=0)，atan2(vy, vx) + PI/2 将朝向对齐速度矢量
+                        enemy.angle = Math.atan2(vy, vx) + Math.PI / 2;
+                    }
+
+                    // 俯冲途中发射激光弹
+                    if (canShoot && d.firedCount < d.fireSchedule.length) {
+                        if (clampedT >= d.fireSchedule[d.firedCount]) {
+                            d.firedCount++;
+                            this.spawnEnemyBullet(enemy);
+                        }
+                    }
+
+                    // 检测敌机与玩家机体直接撞击
+                    if (this.player.alive && this.player.invulnTimer <= 0) {
+                        if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < 34) {
+                            enemy.alive = false;
+                            this.createExplosion(enemy.x, enemy.y, ['#FF2442', '#FFD700', '#FFFFFF'], 24);
+                            this.killPlayer();
+                            continue;
+                        }
+                    }
+
+                    // 俯冲穿过屏幕底部后，从顶部重新出现并平滑归队
+                    if (d.t >= 1 || enemy.y > CANVAS_H + 35) {
+                        enemy.state = 'RETURNING';
+                        enemy.y = 56;
+                        enemy.x = targetHomeX + (Math.random() - 0.5) * 60;
+                    }
+                } else if (enemy.state === 'RETURNING') {
+                    const dx = targetHomeX - enemy.x;
+                    const dy = targetHomeY - enemy.y;
+                    const dist = Math.hypot(dx, dy);
+                    const returnSpeed = 320;
+
+                    if (dist < 10) {
+                        enemy.state = 'FORMATION';
+                        enemy.x = targetHomeX;
+                        enemy.y = targetHomeY;
+                        enemy.angle = 0;
+                    } else {
+                        enemy.x += (dx / dist) * returnSpeed * dt;
+                        enemy.y += (dy / dist) * returnSpeed * dt;
+                        enemy.angle = Math.atan2(dy, dx) + Math.PI / 2;
+                    }
+                }
+            }
+        }
+
+        updateEnemyBullets(dt) {
+            for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
+                const b = this.enemyBullets[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+
+                if (b.y > CANVAS_H + 20 || b.x < 0 || b.x > CANVAS_W) {
+                    this.enemyBullets.splice(i, 1);
+                    continue;
+                }
+
+                // 命中玩家判定
+                if (this.player.alive && this.player.invulnTimer <= 0) {
+                    if (Math.abs(b.x - this.player.x) < 18 && Math.abs(b.y - this.player.y) < 20) {
+                        this.enemyBullets.splice(i, 1);
+                        this.killPlayer();
+                        break;
+                    }
+                }
+            }
+        }
+
+        killPlayer() {
+            this.player.alive = false;
+            this.playerBullet = null;
+            this.lives--;
+            this.sound.playPlayerExplosion();
+            this.createExplosion(this.player.x, this.player.y, ['#FFFFFF', '#FF2442', '#FFD700', '#00F0FF'], 55);
+            this.state = 'PLAYER_DEAD';
+            this.stateTimer = 2.0;
+        }
+
+        // ========================================================================
+        // 5. 高清像素矩阵渲染管线 (1200x800)
+        // ========================================================================
+        render() {
+            const ctx = this.ctx;
+            ctx.imageSmoothingEnabled = false;
+
+            // 1. 纯黑宇宙深空背景
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // 2. 闪烁三层深空星点
+            const nowSec = performance.now() / 1000;
+            for (const s of this.stars) {
+                const blink = Math.sin(nowSec * 6 + s.blinkOffset);
+                if (blink > -0.55) {
+                    ctx.fillStyle = s.color;
+                    ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
+                }
+            }
+
+            // 3. 顶部经典街机 HUD 状态栏 (1UP / HIGH SCORE / 生命战机图标 / 关卡旗帜)
+            this.renderHUD(ctx);
+
+            // 4. 分状态画面绘制
+            if (this.state === 'TITLE') {
+                this.renderTitleScreen(ctx, nowSec);
+                return;
+            }
+
+            // 5. 绘制编队与俯冲敌机
+            for (const enemy of this.enemies) {
+                if (!enemy.alive) continue;
+                const spriteKey = `${enemy.type}_${this.formation.animFrame}`;
+                const sprite = SpriteCache[spriteKey];
+                if (!sprite) continue;
+
+                ctx.save();
+                ctx.translate(Math.round(enemy.x), Math.round(enemy.y));
+                ctx.rotate(enemy.angle);
+                ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+                ctx.restore();
+            }
+
+            // 6. 绘制玩家战机 Galaxip (含单发装填状态视觉还原)
+            if (this.player.alive) {
+                const blinkHide = this.player.invulnTimer > 0 && Math.floor(nowSec * 16) % 2 === 0;
+                if (!blinkHide) {
+                    const shipSprite = SpriteCache.playerBody;
+                    const px = Math.round(this.player.x - shipSprite.width / 2);
+                    const py = Math.round(this.player.y - shipSprite.height / 2);
+                    ctx.drawImage(shipSprite, px, py);
+
+                    // 经典细节：只有当屏幕中没有玩家子弹时，机头顶部才显示装填好的红色导弹头！
+                    if (this.playerBullet === null) {
+                        const tipSprite = SpriteCache.playerTipLoaded;
+                        ctx.drawImage(
+                            tipSprite,
+                            Math.round(this.player.x - tipSprite.width / 2),
+                            py - tipSprite.height + 2
+                        );
+                    }
+                }
+            }
+
+            // 7. 绘制玩家子弹与敌方激光弹
+            if (this.playerBullet) {
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(
+                    Math.round(this.playerBullet.x - 2),
+                    Math.round(this.playerBullet.y - 10),
+                    4,
+                    18
+                );
+                ctx.fillStyle = '#FF2442';
+                ctx.fillRect(
+                    Math.round(this.playerBullet.x - 2),
+                    Math.round(this.playerBullet.y - 14),
+                    4,
+                    5
+                );
+            }
+
+            for (const b of this.enemyBullets) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(Math.round(b.x - 2), Math.round(b.y - 7), 4, 14);
+                ctx.fillStyle = '#00F0FF';
+                ctx.fillRect(Math.round(b.x - 2), Math.round(b.y + 3), 4, 5);
+            }
+
+            // 8. 绘制像素爆炸粒子与得分浮动数字
+            for (const p of this.particles) {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+            }
+
+            ctx.font = '14px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            for (const ft of this.floatingTexts) {
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+            }
+
+            // 9. 关卡开场提示 / 暂停 / GAME OVER 覆盖提示
+            if (this.state === 'STAGE_INTRO') {
+                ctx.fillStyle = '#00F0FF';
+                ctx.font = '24px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(`PLAYER 1`, CANVAS_W / 2, CANVAS_H / 2 + 20);
+                ctx.fillStyle = '#FFD700';
+                ctx.fillText(`STAGE ${this.stage}`, CANVAS_W / 2, CANVAS_H / 2 + 64);
+            } else if (this.state === 'PLAYER_DEAD' && this.lives > 0) {
+                ctx.fillStyle = '#FF2442';
+                ctx.font = '22px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('READY', CANVAS_W / 2, CANVAS_H / 2 + 40);
+            } else if (this.state === 'GAME_OVER') {
+                this.renderGameOverOverlay(ctx, nowSec);
+            }
+
+            if (this.paused) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+                ctx.fillStyle = '#FFD700';
+                ctx.font = '32px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('PAUSED', CANVAS_W / 2, CANVAS_H / 2);
+            }
+        }
+
+        // 渲染顶部经典街机信息栏
+        renderHUD(ctx) {
+            ctx.font = '18px "Press Start 2P", monospace';
+
+            // 1UP 分数 (左上)
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FF2442';
+            ctx.fillText('1UP', 48, 32);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(String(this.score).padStart(6, '0'), 48, 58);
+
+            // HIGH SCORE 最高分 (中上)
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FF2442';
+            ctx.fillText('HIGH SCORE', CANVAS_W / 2, 32);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(String(this.highScore).padStart(6, '0'), CANVAS_W / 2, 58);
+
+            // 右上角：剩余战机生命图标 + 关卡旗帜指示器
+            if (this.state !== 'TITLE') {
+                // 绘制剩余备用战机图标
+                const miniShip = SpriteCache.playerBody;
+                const displayLives = Math.max(0, this.lives - 1);
+                for (let i = 0; i < displayLives; i++) {
+                    ctx.drawImage(
+                        miniShip,
+                        CANVAS_W - 290 - i * 34,
+                        22,
+                        26,
+                        26
+                    );
+                }
+
+                // 绘制关卡旗帜 (10关为1面大红旗，1关为1面小旗)
+                const largeFlags = Math.floor(this.stage / 10);
+                const smallFlags = this.stage % 10;
+                let flagX = CANVAS_W - 56;
+                for (let i = 0; i < largeFlags; i++) {
+                    const lf = SpriteCache.flagLarge;
+                    ctx.drawImage(lf, flagX - lf.width, 24);
+                    flagX -= (lf.width + 8);
+                }
+                for (let i = 0; i < smallFlags; i++) {
+                    const sf = SpriteCache.flagSmall;
+                    ctx.drawImage(sf, flagX - sf.width, 27);
+                    flagX -= (sf.width + 6);
+                }
+            }
+        }
+
+        // 渲染经典街机开场界面 (Logo + 敌机分值表 + 操作提示)
+        renderTitleScreen(ctx, nowSec) {
+            ctx.textAlign = 'center';
+
+            // 主标题 GALAXIAN
+            ctx.fillStyle = '#FF2442';
+            ctx.font = '56px "Press Start 2P", monospace';
+            ctx.fillText('GALAXIAN', CANVAS_W / 2, 175);
+
+            ctx.fillStyle = '#00F0FF';
+            ctx.font = '16px "Press Start 2P", monospace';
+            ctx.fillText('WE ARE THE GALAXIANS', CANVAS_W / 2, 225);
+            ctx.fillStyle = '#FFD700';
+            ctx.fillText('MISSION: DESTROY ALIENS', CANVAS_W / 2, 255);
+
+            // 经典分值对照表 (SCORE ADVANCE TABLE)
+            const tableTop = 315;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '16px "Press Start 2P", monospace';
+            ctx.fillText('--- SCORE ADVANCE TABLE ---', CANVAS_W / 2, tableTop);
+
+            ctx.fillStyle = '#8FA3D9';
+            ctx.font = '13px "Press Start 2P", monospace';
+            ctx.fillText('CONVOY       CHARGING', CANVAS_W / 2 + 85, tableTop + 38);
+
+            const animIdx = Math.floor(nowSec * 3) % 2;
+            const castRows = [
+                { sprite: SpriteCache[`flagship_${animIdx}`], label: 'FLAGSHIP', convoy: '60 PTS', dive: '150-800 PTS', color: '#FFD700' },
+                { sprite: SpriteCache[`red_${animIdx}`],      label: 'ESCORT  ', convoy: '40 PTS', dive: '80 PTS',      color: '#FF2442' },
+                { sprite: SpriteCache[`purple_${animIdx}`],   label: 'RAIDER  ', convoy: '30 PTS', dive: '60 PTS',      color: '#D946EF' },
+                { sprite: SpriteCache[`blue_${animIdx}`],     label: 'DRONE   ', convoy: '30 PTS', dive: '60 PTS',      color: '#00F0FF' }
+            ];
+
+            castRows.forEach((row, idx) => {
+                const y = tableTop + 82 + idx * 54;
+                ctx.drawImage(row.sprite, CANVAS_W / 2 - 260, y - 22);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = row.color;
+                ctx.font = '15px "Press Start 2P", monospace';
+                ctx.fillText(row.label, CANVAS_W / 2 - 190, y);
+
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(row.convoy, CANVAS_W / 2 - 20, y);
+                ctx.fillStyle = '#FFD700';
+                ctx.fillText(row.dive, CANVAS_W / 2 + 125, y);
+            });
+
+            // 奖命说明与单发机制提示
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#39FF14';
+            ctx.font = '13px "Press Start 2P", monospace';
+            ctx.fillText('BONUS GALAXIP AT 10,000 PTS', CANVAS_W / 2, 625);
+
+            // 闪烁开始提示
+            if (Math.floor(nowSec * 2.5) % 2 === 0) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '20px "Press Start 2P", monospace';
+                ctx.fillText('PRESS SPACE OR CLICK TO START', CANVAS_W / 2, 695);
+            }
+
+            ctx.fillStyle = '#8FA3D9';
+            ctx.font = '12px "Press Start 2P", monospace';
+            ctx.fillText('1 PLAYER  //  SINGLE-SHOT LASER SYSTEM', CANVAS_W / 2, 745);
+        }
+
+        // 渲染游戏结束界面
+        renderGameOverOverlay(ctx, nowSec) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            ctx.fillRect(0, 80, CANVAS_W, CANVAS_H - 80);
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FF2442';
+            ctx.font = '44px "Press Start 2P", monospace';
+            ctx.fillText('GAME OVER', CANVAS_W / 2, 310);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '20px "Press Start 2P", monospace';
+            ctx.fillText(`FINAL SCORE: ${this.score}`, CANVAS_W / 2, 390);
+
+            ctx.fillStyle = '#00F0FF';
+            ctx.fillText(`STAGE REACHED: ${this.stage}`, CANVAS_W / 2, 440);
+
+            if (this.score > 0 && this.score >= this.highScore) {
+                ctx.fillStyle = '#FFD700';
+                ctx.font = '18px "Press Start 2P", monospace';
+                ctx.fillText('NEW HIGH SCORE RECORD!', CANVAS_W / 2, 495);
+            }
+
+            if (Math.floor(nowSec * 2.5) % 2 === 0) {
+                ctx.fillStyle = '#39FF14';
+                ctx.font = '18px "Press Start 2P", monospace';
+                ctx.fillText('PRESS SPACE OR CLICK TO PLAY AGAIN', CANVAS_W / 2, 585);
+            }
+        }
+    }
+
+    // ============================================================================
+    // 6. 页面初始化与主循环启动
+    // ============================================================================
+    window.onload = function () {
+        buildSpriteCache();
+
+        const canvas = document.getElementById('gameCanvas');
+        const game = new GalaxianGame(canvas);
+
+        // 顶部 UI 按钮绑定
+        const btnSound = document.getElementById('btn-sound');
+        btnSound.addEventListener('click', () => {
+            game.sound.init();
+            const muted = game.sound.toggleMute();
+            btnSound.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+            btnSound.classList.toggle('active', !muted);
+        });
+
+        const btnCrt = document.getElementById('btn-crt');
+        const crtOverlay = document.getElementById('crtOverlay');
+        btnCrt.addEventListener('click', () => {
+            const hidden = crtOverlay.classList.toggle('hidden');
+            btnCrt.textContent = hidden ? 'CRT: OFF' : 'CRT: ON';
+            btnCrt.classList.toggle('active', !hidden);
+        });
+
+        const btnMouse = document.getElementById('btn-mouse');
+        btnMouse.addEventListener('click', () => {
+            game.mouseEnabled = !game.mouseEnabled;
+            btnMouse.textContent = game.mouseEnabled ? 'MOUSE: ON' : 'MOUSE: OFF';
+            btnMouse.classList.toggle('active', game.mouseEnabled);
+        });
+
+        const btnPause = document.getElementById('btn-pause');
+        btnPause.addEventListener('click', () => {
+            game.togglePause();
+        });
+
+        // 移动端虚拟按钮事件绑定
+        const touchLeft = document.getElementById('touch-left');
+        const touchRight = document.getElementById('touch-right');
+        const touchFire = document.getElementById('touch-fire');
+
+        const bindHold = (el, keyName) => {
+            el.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                game.sound.init();
+                game.keys[keyName] = true;
+            });
+            el.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                game.keys[keyName] = false;
+            });
+        };
+        bindHold(touchLeft, 'left');
+        bindHold(touchRight, 'right');
+
+        touchFire.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            game.sound.init();
+            if (game.state === 'TITLE' || game.state === 'GAME_OVER') {
+                game.startNewGame();
+            } else if (game.state === 'PLAYING' && !game.paused) {
+                game.tryFirePlayerBullet();
+            }
+        });
+
+        // 高精度动画主循环
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            game.update(dt);
+            game.render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
+    };
+    </script>
+</body>
+</html>
