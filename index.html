@@ -21,7 +21,7 @@ body {
 
 /* 顶部 */
 header {
-    padding: 24px 7%;
+    padding: 12px 6%;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -29,7 +29,7 @@ header {
 }
 
 .logo {
-    font-size: 23px;
+    font-size: 16px;
     font-weight: 800;
     letter-spacing: 1px;
 }
@@ -40,18 +40,18 @@ header {
 
 .header-tag {
     color: #94a3b8;
-    font-size: 13px;
+    font-size: 11px;
 }
 
 /* 主标题 */
 .hero {
     text-align: center;
-    padding: 65px 20px 45px;
+    padding: 28px 16px 18px;
 }
 
 .hero h1 {
-    font-size: clamp(30px, 5vw, 48px);
-    margin: 0 0 15px;
+    font-size: clamp(22px, 3.2vw, 30px);
+    margin: 0 0 8px;
     letter-spacing: 1px;
 }
 
@@ -61,29 +61,29 @@ header {
 
 .hero p {
     color: #94a3b8;
-    font-size: 15px;
+    font-size: 13px;
     margin: 0;
 }
 
 /* 游戏区域 */
 .container {
     width: 86%;
-    max-width: 1100px;
+    max-width: 820px;
     margin: auto;
 }
 
 .section-title {
-    font-size: 19px;
-    margin-bottom: 22px;
+    font-size: 14px;
+    margin-bottom: 12px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
 .section-title::before {
     content: "";
-    width: 4px;
-    height: 20px;
+    width: 3px;
+    height: 14px;
     background: #60a5fa;
     border-radius: 4px;
 }
@@ -92,13 +92,13 @@ header {
 .game-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 22px;
+    gap: 12px;
 }
 
 .game-card {
     background: #1b2435;
     border: 1px solid #2b374b;
-    border-radius: 16px;
+    border-radius: 12px;
     overflow: hidden;
     transition: 0.25s;
 }
@@ -110,11 +110,11 @@ header {
 }
 
 .game-cover {
-    height: 155px;
+    height: 88px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 75px;
+    font-size: 40px;
     position: relative;
 }
 
@@ -138,19 +138,23 @@ header {
     background: linear-gradient(135deg, #542333, #a43e57);
 }
 
+.cyan {
+    background: linear-gradient(135deg, #123a52, #1d8a9a);
+}
+
 .game-info {
-    padding: 18px;
+    padding: 10px 12px 12px;
 }
 
 .game-info h3 {
-    margin: 0 0 8px;
-    font-size: 19px;
+    margin: 0 0 4px;
+    font-size: 15px;
 }
 
 .game-info p {
     color: #94a3b8;
-    font-size: 13px;
-    margin: 0 0 18px;
+    font-size: 11px;
+    margin: 0 0 10px;
 }
 
 .play-btn {
@@ -159,9 +163,9 @@ header {
     text-decoration: none;
     background: #3478db;
     color: white;
-    padding: 11px;
-    border-radius: 9px;
-    font-size: 14px;
+    padding: 6px;
+    border-radius: 7px;
+    font-size: 12px;
     font-weight: 600;
     transition: 0.2s;
 }
@@ -183,23 +187,23 @@ header {
 /* 底部 */
 footer {
     text-align: center;
-    padding: 55px 20px 25px;
+    padding: 28px 16px 16px;
     color: #64748b;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 /* 手机适配 */
 @media (max-width: 750px) {
     header {
-        padding: 20px 5%;
+        padding: 10px 5%;
     }
 
     .logo {
-        font-size: 19px;
+        font-size: 15px;
     }
 
     .hero {
-        padding: 48px 15px 35px;
+        padding: 22px 12px 14px;
     }
 
     .container {
@@ -212,20 +216,20 @@ footer {
     }
 
     .game-cover {
-        height: 115px;
-        font-size: 55px;
+        height: 72px;
+        font-size: 32px;
     }
 
     .game-info {
-        padding: 13px;
+        padding: 8px 10px 10px;
     }
 
     .game-info h3 {
-        font-size: 16px;
+        font-size: 14px;
     }
 
     .game-info p {
-        font-size: 12px;
+        font-size: 11px;
     }
 }
 
@@ -283,6 +287,36 @@ footer {
             <h3>连连看</h3>
             <p>Matching · 休闲消除</p>
             <a class="play-btn" href="./matching/">开始游戏 →</a>
+        </div>
+    </div>
+
+    <!-- 魂斗罗 -->
+    <div class="game-card">
+        <div class="game-cover red">🔫</div>
+        <div class="game-info">
+            <h3>魂斗罗</h3>
+            <p>Contra · 横版射击</p>
+            <a class="play-btn" href="./contra/">开始游戏 →</a>
+        </div>
+    </div>
+
+    <!-- 小蜜蜂 -->
+    <div class="game-card">
+        <div class="game-cover cyan">👾</div>
+        <div class="game-info">
+            <h3>小蜜蜂</h3>
+            <p>Galaxian · 街机射击</p>
+            <a class="play-btn" href="./galaxian/">开始游戏 →</a>
+        </div>
+    </div>
+
+    <!-- 弹球 -->
+    <div class="game-card">
+        <div class="game-cover orange">🎱</div>
+        <div class="game-info">
+            <h3>弹球</h3>
+            <p>Pinball · 街机弹球</p>
+            <a class="play-btn" href="./pinball/">开始游戏 →</a>
         </div>
     </div>
 
