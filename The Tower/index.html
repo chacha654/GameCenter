@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>勇者之剑：五塔群英录</title>
+<style>
+  :root {
+    --bg-dark: #0f111a;
+    --panel-bg: #181c2b;
+    --border-color: #2d344e;
+    --accent-gold: #f5b942;
+    --accent-blue: #4da6ff;
+    --accent-red: #ff5252;
+    --accent-green: #4caf50;
+    --text-main: #e6e8f0;
+    --text-dim: #8c96b5;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* === 选关与选英雄大厅 === */
+  #tower-select-screen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at top, #1d2236 0%, #0b0d14 100%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .hub-header {
+    text-align: center;
+    margin-bottom: 10px;
+    max-width: 1060px;
+    width: 100%;
+  }
+  .hub-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--accent-gold);
+    letter-spacing: 2px;
+    text-shadow: 0 4px 18px rgba(245, 185, 66, 0.35);
+  }
+  .hub-subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+  .section-bar {
+    max-width: 1060px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-gold);
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 1060px;
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .hero-card {
+    background: rgba(24, 28, 43, 0.92);
+    border: 1.5px solid var(--border-color);
+    border-radius: 10px;
+    padding: 11px 13px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .hero-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(245, 185, 66, 0.65);
+  }
+  .hero-card.selected {
+    border-color: var(--accent-gold);
+    background: rgba(245, 185, 66, 0.13);
+    box-shadow: 0 0 18px rgba(245, 185, 66, 0.22);
+  }
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hero-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+  }
+  .hero-role {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.08);
+    color: var(--accent-gold);
+  }
+  .hero-stats {
+    font-size: 11.5px;
+    color: #cbd5e1;
+    font-family: monospace;
+  }
+  .hero-perk {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.4;
+  }
+  .tower-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 1060px;
+    width: 100%;
+    padding-bottom: 24px;
+  }
+  .tower-card {
+    background: rgba(24, 28, 43, 0.94);
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+    position: relative;
+    overflow: hidden;
+  }
+  .tower-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-gold);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+  }
+  .tower-badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    margin-bottom: 6px;
+    width: fit-content;
+  }
+  .badge-easy { background: rgba(46, 204, 113, 0.18); color: #55efc4; border: 1px solid #2ecc71; }
+  .badge-mid { background: rgba(77, 166, 255, 0.18); color: #74b9ff; border: 1px solid #4da6ff; }
+  .badge-hard { background: rgba(255, 82, 82, 0.18); color: #ff7675; border: 1px solid #ff5252; }
+  .tower-name {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+  .tower-meta {
+    font-size: 11.5px;
+    color: var(--accent-gold);
+    font-weight: 600;
+    margin-bottom: 7px;
+  }
+  .tower-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.48;
+    margin-bottom: 10px;
+    flex: 1;
+  }
+  .tower-features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 11px;
+  }
+  .feat-chip {
+    font-size: 10.5px;
+    background: rgba(15, 17, 26, 0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #cbd5e1;
+  }
+  .tower-clear-mark {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #f5b942;
+    background: rgba(245, 185, 66, 0.15);
+    border: 1px solid var(--accent-gold);
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+
+  /* === 游戏主界面 === */
+  #top-hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border-color);
+    padding: 6px 10px;
+    flex-shrink: 0;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+    font-weight: 600;
+  }
+  .key-pill {
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: bold;
+  }
+  .key-y { background: rgba(245, 185, 66, 0.2); color: #ffd54f; border: 1px solid #f5b942; }
+  .key-b { background: rgba(77, 166, 255, 0.2); color: #64b5f6; border: 1px solid #4da6ff; }
+  .key-r { background: rgba(255, 82, 82, 0.2); color: #ff8a80; border: 1px solid #ff5252; }
+
+  #main-area {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+  #side-panel {
+    width: 280px;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border-color);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .panel-card {
+    background: rgba(15, 17, 26, 0.6);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .panel-title {
+    font-size: 12px;
+    color: var(--accent-gold);
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
+  .stat-row:last-child { margin-bottom: 0; }
+  .stat-val { font-weight: 700; font-family: monospace; font-size: 14px; }
+
+  #board-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 6px;
+    background: radial-gradient(circle at center, #161a29 0%, #0b0d14 100%);
+    overflow: hidden;
+  }
+  canvas#gameCanvas {
+    border: 2px solid #3a4366;
+    border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    background: #141722;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  #mobile-preview-bar {
+    display: none;
+    background: rgba(24, 28, 43, 0.96);
+    border-top: 1px solid var(--border-color);
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  #bottom-controls {
+    background: var(--panel-bg);
+    border-top: 1px solid var(--border-color);
+    padding: 7px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: #252b42;
+    color: var(--text-main);
+    border: 1px solid #3c466b;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.1s;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sword {
+    background: linear-gradient(135deg, #3b2d12, #614514);
+    border-color: var(--accent-gold);
+    color: #ffe082;
+  }
+  .btn-sword.ready {
+    background: linear-gradient(135deg, #d97706, #f59e0b);
+    color: #0f111a;
+    box-shadow: 0 0 12px rgba(245, 185, 66, 0.55);
+  }
+  .btn-sword.active {
+    background: linear-gradient(135deg, #dc2626, #ef4444);
+    border-color: #fca5a5;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.75);
+  }
+
+  #dpad-overlay {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    display: none;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(3, 46px);
+    gap: 4px;
+    z-index: 20;
+    opacity: 0.84;
+  }
+  .dpad-btn {
+    background: rgba(37, 43, 66, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 8px;
+    color: #fff;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .dpad-btn:active { background: var(--accent-gold); color: #000; }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 250;
+    padding: 14px;
+  }
+  .modal-box {
+    background: var(--panel-bg);
+    border: 1px solid var(--accent-gold);
+    border-radius: 10px;
+    max-width: 460px;
+    width: 100%;
+    max-height: 84dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.85);
+  }
+  .modal-header {
+    padding: 11px 15px;
+    background: rgba(0,0,0,0.35);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    color: var(--accent-gold);
+  }
+  .modal-body {
+    padding: 13px 15px;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .shop-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 10px;
+    background: rgba(0,0,0,0.28);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+  .monster-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 4px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .tag-magic { background: rgba(155, 89, 182, 0.25); color: #d29bfd; border: 1px solid #9b59b6; }
+  .tag-first { background: rgba(241, 196, 15, 0.2); color: #f1c40f; border: 1px solid #f1c40f; }
+  .tag-multi { background: rgba(231, 76, 60, 0.25); color: #ff7675; border: 1px solid #e74c3c; }
+  .tag-poison { background: rgba(46, 204, 113, 0.2); color: #55efc4; border: 1px solid #2ecc71; }
+  .tag-boss { background: rgba(232, 67, 147, 0.3); color: #fd79a8; border: 1px solid #e84393; }
+
+  #toast {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 17, 26, 0.95);
+    border: 1px solid var(--accent-gold);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 260;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 850px) {
+    .hero-grid, .tower-grid { grid-template-columns: 1fr; }
+    .hub-title { font-size: 21px; }
+    #side-panel { display: none; }
+    #mobile-preview-bar { display: flex; }
+    #top-hud { padding: 5px 7px; font-size: 11.5px; gap: 4px; }
+    .hud-group { gap: 4px; }
+    .stat-pill { padding: 2px 5px; font-size: 11px; }
+    .btn { padding: 6px 7px; font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="tower-select-screen">
+  <div class="hub-header">
+    <div class="hub-title">勇者之剑：五塔群英录</div>
+    <div class="hub-subtitle">53 张全独立 11×11 魔塔地图 · 5 / 7 / 10 / 13 / 18 层逐塔不重样</div>
+  </div>
+
+  <div class="section-bar">
+    <span>① 选择出征英雄</span>
+    <span id="selected-hero-banner" style="color:#ffeaa7;font-size:12px;">当前：圣剑勇者</span>
+  </div>
+  <div class="hero-grid" id="hero-cards-container"></div>
+
+  <div class="section-bar">
+    <span>② 选择目标魔塔（每层均为独立结构）</span>
+    <span style="color:var(--text-dim);font-size:11.5px;font-weight:normal;">每座塔独立记录通关与存档</span>
+  </div>
+  <div class="tower-grid" id="tower-cards-container"></div>
+</div>
+
+<div id="top-hud">
+  <div class="hud-group">
+    <button class="btn" id="btn-hub" style="padding:3px 7px;font-size:11.5px;border-color:var(--accent-gold);color:#ffe082;">选关</button>
+    <span class="stat-pill" style="color:var(--accent-gold)"><span id="hud-tower-short">晨曦塔</span> 第<b id="hud-floor">1</b>/<b id="hud-max-floor">5</b>层</span>
+    <span class="stat-pill" style="color:#ff7675">生命 <b id="hud-hp">550</b></span>
+    <span class="stat-pill" style="color:#74b9ff">攻 <b id="hud-atk">15</b></span>
+    <span class="stat-pill" style="color:#55efc4">防 <b id="hud-def">10</b></span>
+    <span class="stat-pill" style="color:#ffeaa7">金 <b id="hud-gold">10</b></span>
+  </div>
+  <div class="hud-group">
+    <span class="key-pill key-y">黄 <b id="hud-ky">1</b></span>
+    <span class="key-pill key-b">蓝 <b id="hud-kb">0</b></span>
+    <span class="key-pill key-r">红 <b id="hud-kr">0</b></span>
+    <span id="hud-status-badge" style="display:none;background:#2ecc71;color:#0f111a;padding:2px 5px;border-radius:4px;font-size:11px;font-weight:bold;">剧毒</span>
+    <button class="btn" id="btn-toggle-dpad" style="padding:3px 6px;font-size:11px;">十字键</button>
+  </div>
+</div>
+
+<div id="main-area">
+  <aside id="side-panel">
+    <div class="panel-card">
+      <div class="panel-title"><span id="sp-tower-name">壹 · 晨曦微光塔</span><span id="sp-hero-tag" style="color:#74b9ff;">圣剑勇者</span></div>
+      <div class="stat-row"><span>主手圣剑</span><span class="stat-val" id="weapon-name" style="color:#74b9ff">生锈铁剑</span></div>
+      <div class="stat-row"><span>副手护盾</span><span class="stat-val" id="shield-name" style="color:#55efc4">破旧木盾</span></div>
+      <div class="stat-row"><span>生命值 (HP)</span><span class="stat-val" id="sp-hp" style="color:#ff7675">550</span></div>
+      <div class="stat-row"><span>攻击力 (ATK)</span><span class="stat-val" id="sp-atk" style="color:#74b9ff">15</span></div>
+      <div class="stat-row"><span>防御力 (DEF)</span><span class="stat-val" id="sp-def" style="color:#55efc4">10</span></div>
+      <div class="stat-row"><span>金币 (GOLD)</span><span class="stat-val" id="sp-gold" style="color:#ffeaa7">10</span></div>
+      <div class="stat-row"><span>剑魂能量</span><span class="stat-val" id="sp-soul" style="color:#f5b942">0 / 100</span></div>
+      <div class="stat-row" id="sp-poison-row" style="display:none;"><span>异常状态</span><span class="stat-val" style="color:#2ecc71">中毒(每步-12HP)</span></div>
+    </div>
+
+    <div class="panel-card" style="flex:1;">
+      <div class="panel-title">圣剑洞察 (悬停/点击目标)</div>
+      <div id="insight-box" style="font-size:12px;color:var(--text-dim);line-height:1.6;">
+        点击或移动光标至地图上的怪物、地形机关或道具，可查看特性与精确战损。<br><br>
+        • <b>回合交锋</b>：接触怪物时双方轮流攻击并触发受击特效。<br>
+        • <b>空间罗盘 (F)</b>：随时往返已探索楼层。
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">操作快捷键</div>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.55;">
+        • <b>方向键 / WASD / 点击地图</b>：移动<br>
+        • <b>Space</b>：激活/取消【圣剑破甲斩】<br>
+        • <b>F</b>：打开楼层传送器 | <b>Z</b>：撤销
+      </div>
+    </div>
+  </aside>
+
+  <div id="board-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div id="dpad-overlay">
+      <div></div>
+      <div class="dpad-btn" data-dir="up">▲</div>
+      <div></div>
+      <div class="dpad-btn" data-dir="left">◀</div>
+      <div></div>
+      <div class="dpad-btn" data-dir="right">▶</div>
+      <div></div>
+      <div class="dpad-btn" data-dir="down">▼</div>
+      <div></div>
+    </div>
+  </div>
+</div>
+
+<div id="mobile-preview-bar">
+  <span id="mobile-insight" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">点击格子自动寻路，点击怪物看战损</span>
+  <span id="mobile-equip" style="color:var(--accent-gold);font-weight:bold;flex-shrink:0;">铁剑/木盾</span>
+</div>
+
+<div id="bottom-controls">
+  <button class="btn btn-sword" id="btn-skill">破甲(<span id="skill-pct">0</span>%)</button>
+  <button class="btn" id="btn-book">图鉴</button>
+  <button class="btn" id="btn-jump">跃迁</button>
+  <button class="btn" id="btn-undo">撤销</button>
+  <button class="btn" id="btn-save">存档</button>
+  <button class="btn" id="btn-load">读档</button>
+</div>
+
+<div id="toast"></div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="modal-title">标题</span>
+      <button class="btn" id="modal-close" style="padding:2px 8px;">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script src="tower.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
