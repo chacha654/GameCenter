@@ -2,216 +2,379 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Pinball: Space Cadet - 三维弹球：太空军校生 (1200x800)</title>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>太空弹球：战术护盾与充能摇晃版 (3D Pinball Space Cadet)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --bg-dark: #070913;
+            --panel-bg: #111629;
+            --border-bevel-light: #3b4a7a;
+            --border-bevel-dark: #05070e;
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff007f;
+            --neon-amber: #ffaa00;
+            --neon-green: #00ff66;
+        }
+
         * {
             box-sizing: border-box;
-            margin: 0;
-            padding: 0;
             user-select: none;
             -webkit-user-select: none;
         }
 
         body {
-            background: radial-gradient(circle at 50% 45%, #162038 0%, #070a12 100%);
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(20, 35, 90, 0.4) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(70, 15, 60, 0.3) 0%, transparent 50%);
             color: #e2e8f0;
-            font-family: 'Orbitron', 'Segoe UI', sans-serif;
+            font-family: 'Orbitron', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 100vh;
-            padding: 12px;
-            overflow-x: hidden;
         }
 
-        /* 经典 Windows XP / 街机外壳边框 */
-        .winxp-window {
-            background: linear-gradient(180deg, #0058e6 0%, #0044b8 100%);
-            border: 3px solid #003399;
-            border-radius: 10px 10px 6px 6px;
-            box-shadow: 
-                0 20px 60px rgba(0, 0, 0, 0.85),
-                0 0 35px rgba(0, 120, 255, 0.25),
-                inset 0 1px 0 rgba(255, 255, 255, 0.45);
-            max-width: 100%;
+        /* 经典 Windows 95/XP 立体金属框风格 */
+        .retro-window {
+            background: #1a2035;
+            border-top: 3px solid #4c5d94;
+            border-left: 3px solid #4c5d94;
+            border-right: 3px solid #090c16;
+            border-bottom: 3px solid #090c16;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 25px rgba(0, 243, 255, 0.15);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            max-width: 1000px;
+            width: 98vw;
+            height: 96vh;
+            max-height: 860px;
             overflow: hidden;
         }
 
-        .winxp-titlebar {
+        .retro-titlebar {
+            background: linear-gradient(90deg, #0a1956 0%, #1e429f 50%, #0d2461 100%);
+            padding: 6px 12px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 6px 12px;
-            background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #003dd7 100%);
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, sans-serif;
-            font-size: 13px;
-            font-weight: 700;
-            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
-            border-bottom: 2px solid #002b80;
+            border-bottom: 2px solid #070a14;
+            flex-shrink: 0;
         }
 
-        .titlebar-left {
+        .lcd-display {
+            background: #040806;
+            border-top: 2px solid #020302;
+            border-left: 2px solid #020302;
+            border-right: 2px solid #2a3958;
+            border-bottom: 2px solid #2a3958;
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--neon-green);
+            text-shadow: 0 0 8px rgba(0, 255, 102, 0.7);
+            box-shadow: inset 0 0 15px rgba(0, 255, 102, 0.12);
+        }
+
+        .lcd-amber {
+            color: var(--neon-amber);
+            text-shadow: 0 0 8px rgba(255, 170, 0, 0.7);
+        }
+
+        .lcd-cyan {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.7);
+        }
+
+        .game-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            padding: 8px;
+            gap: 8px;
+            position: relative;
+        }
+
+        .canvas-wrapper {
+            flex: 1;
+            position: relative;
+            background: #060914;
+            border-top: 3px solid #05070e;
+            border-left: 3px solid #05070e;
+            border-right: 3px solid #3a4978;
+            border-bottom: 3px solid #3a4978;
+            border-radius: 6px;
+            overflow: hidden;
             display: flex;
             align-items: center;
-            gap: 8px;
-        }
-
-        .titlebar-icon {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 35% 35%, #ffffff, #88aaff 45%, #113388 100%);
-            border: 1px solid #fff;
-            box-shadow: 0 0 6px #00f0ff;
-        }
-
-        .titlebar-controls {
-            display: flex;
-            gap: 6px;
-        }
-
-        .xp-btn {
-            background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
-            color: #0f172a;
-            border: 1px solid #1e293b;
-            border-radius: 4px;
-            padding: 3px 10px;
-            font-family: 'Segoe UI', Tahoma, sans-serif;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: inset 0 1px 0 #fff;
-            transition: filter 0.12s;
-        }
-
-        .xp-btn:hover {
-            filter: brightness(1.08);
-        }
-
-        .xp-btn:active {
-            filter: brightness(0.92);
-            transform: translateY(1px);
-        }
-
-        .xp-btn.active-state {
-            background: linear-gradient(180deg, #bef264 0%, #65a30d 100%);
-            color: #052e16;
-        }
-
-        /* 1200x800 逻辑分辨率画布容器 (小屏自适应等比缩放) */
-        .canvas-stage {
-            position: relative;
-            width: 1200px;
-            height: 800px;
-            max-width: calc(100vw - 30px);
-            aspect-ratio: 1200 / 800;
-            height: auto;
-            background: #05070e;
-            border-top: 2px solid #1e293b;
+            justify-content: center;
         }
 
         canvas {
             display: block;
             width: 100%;
             height: 100%;
+            touch-action: none;
         }
 
-        /* 底部触控/鼠标辅助操控栏 */
-        .touch-controls-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 14px;
-            background: #0b101d;
-            border-top: 2px solid #1e293b;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .ctrl-group {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-
-        .pin-btn {
-            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-            color: #38bdf8;
-            border: 1px solid #334155;
+        /* 侧边复古仪表盘 */
+        .dashboard {
+            width: 270px;
+            background: linear-gradient(180deg, #151b30 0%, #0d1120 100%);
+            border-top: 2px solid #394875;
+            border-left: 2px solid #394875;
+            border-right: 2px solid #060811;
+            border-bottom: 2px solid #060811;
             border-radius: 6px;
-            padding: 7px 14px;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: 0 2px 0 #020617;
-            touch-action: manipulation;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
         }
 
-        .pin-btn:active, .pin-btn.pressed {
-            background: #0284c7;
-            color: #ffffff;
-            transform: translateY(2px);
-        }
-
-        .pin-btn.plunger-btn {
-            color: #fbbf24;
-            border-color: #78350f;
-        }
-
-        .pin-btn.plunger-btn:active, .pin-btn.plunger-btn.pressed {
-            background: #d97706;
+        /* 复古街机按钮 */
+        .arcade-btn {
+            background: linear-gradient(180deg, #2b3863 0%, #192240 100%);
+            border-top: 2px solid #5970b8;
+            border-left: 2px solid #5970b8;
+            border-right: 2px solid #0c1021;
+            border-bottom: 2px solid #0c1021;
             color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            border-radius: 6px;
+            transition: transform 0.06s, filter 0.1s;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
         }
 
-        .hint-strip {
-            font-family: 'Share Tech Mono', monospace;
-            font-size: 12px;
-            color: #94a3b8;
+        .arcade-btn:active, .arcade-btn.active {
+            transform: translateY(2px);
+            border-top: 2px solid #0c1021;
+            border-left: 2px solid #0c1021;
+            border-right: 2px solid #5970b8;
+            border-bottom: 2px solid #5970b8;
+            filter: brightness(1.25);
         }
 
-        .hint-strip b {
-            color: #38bdf8;
+        .btn-nudge {
+            background: linear-gradient(180deg, #8a1c54 0%, #4d0d2e 100%);
+            border-top-color: #ff4da6;
+            border-left-color: #ff4da6;
+        }
+
+        .btn-launch {
+            background: linear-gradient(180deg, #0d6e4e 0%, #063b29 100%);
+            border-top-color: #00ffaa;
+            border-left-color: #00ffaa;
+        }
+
+        /* 移动端及小屏适配 */
+        @media (max-width: 768px) {
+            .retro-window {
+                width: 100vw;
+                height: 100vh;
+                max-height: none;
+                border-radius: 0;
+                border: none;
+            }
+            .game-container {
+                flex-direction: column;
+                padding: 4px;
+                gap: 4px;
+            }
+            .dashboard {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                padding: 6px;
+                gap: 6px;
+                height: auto;
+            }
+            .desktop-only {
+                display: none !important;
+            }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-fast {
+            animation: pulseGlow 0.8s infinite;
         }
     </style>
 </head>
 <body>
 
-<div class="winxp-window">
-    <!-- Windows XP 经典标题栏 -->
-    <div class="winxp-titlebar">
-        <div class="titlebar-left">
-            <div class="titlebar-icon"></div>
-            <span>3D Pinball for Windows - Space Cadet (三维弹球：太空军校生)</span>
+<div class="retro-window">
+    <!-- 顶部经典标题栏 -->
+    <div class="retro-titlebar">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f3ff]"></span>
+            <h1 class="text-xs sm:text-sm font-black tracking-wider text-white">
+                3D PINBALL: SPACE CADET <span class="text-cyan-300 text-[10px] sm:text-xs ml-1">[零死角·复活护盾·充能摇晃版]</span>
+            </h1>
         </div>
-        <div class="titlebar-controls">
-            <button id="btn-new-game" class="xp-btn">New Game (F2)</button>
-            <button id="btn-sound" class="xp-btn active-state">Sound: ON</button>
-            <button id="btn-pause" class="xp-btn">Pause (P)</button>
+        <div class="flex items-center gap-2">
+            <button id="soundToggleBtn" class="arcade-btn px-2 py-1 text-[10px] sm:text-xs flex items-center gap-1" title="切换音效">
+                <span id="soundIcon">🔊</span> <span class="hidden sm:inline">音效开启</span>
+            </button>
+            <button id="resetGameBtn" class="arcade-btn px-2 py-1 text-[10px] sm:text-xs text-amber-300" title="重新开始游戏">
+                重置球台
+            </button>
         </div>
     </div>
 
-    <!-- 主游戏画布 (锁定 1200x800 内部坐标系) -->
-    <div class="canvas-stage">
-        <canvas id="pinballCanvas" width="1200" height="800"></canvas>
-    </div>
+    <!-- 主游戏区域 -->
+    <div class="game-container">
+        <!-- 弹球台画布容器 -->
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <canvas id="pinballCanvas"></canvas>
+            
+            <!-- 浮层状态提示（充能摇晃、防卡死脉冲、护盾状态等） -->
+            <div id="hudOverlay" class="pointer-events-none absolute top-3 left-3 right-3 flex justify-between items-start z-10">
+                <div id="nudgeBadge" class="opacity-0 transition-opacity duration-150 bg-pink-950/90 border border-pink-400 text-pink-200 px-3 py-1 rounded text-xs font-bold shadow-[0_0_15px_rgba(255,0,127,0.6)]">
+                    ⚡ 摇晃球台 NUDGE! (-1 充能)
+                </div>
+                <div id="antiStuckBadge" class="opacity-0 transition-opacity duration-150 bg-cyan-950/90 border border-cyan-400 text-cyan-200 px-3 py-1 rounded text-xs font-bold shadow-[0_0_15px_rgba(0,243,255,0.6)]">
+                    🚀 自动防卡死磁力推进!
+                </div>
+            </div>
 
-    <!-- 快捷按钮与键盘说明栏 -->
-    <div class="touch-controls-bar">
-        <div class="ctrl-group">
-            <button id="ui-left-flipper" class="pin-btn">◀ LEFT FLIPPER [Z / ←]</button>
-            <button id="ui-nudge" class="pin-btn">NUDGE [X / ↑]</button>
+            <!-- 开始/游戏结束遮罩 -->
+            <div id="gameOverlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
+                <div class="max-w-md bg-slate-900/95 border-2 border-cyan-400/70 rounded-xl p-5 shadow-[0_0_30px_rgba(0,243,255,0.3)]">
+                    <div class="text-cyan-400 text-xs font-bold tracking-widest mb-1">SPACE CADET TACTICAL EDITION</div>
+                    <h2 id="overlayTitle" class="text-2xl sm:text-3xl font-black text-white mb-3 tracking-wide">太空弹球：战术护盾版</h2>
+                    <div class="text-left text-xs text-slate-300 space-y-2 mb-4 bg-slate-950/80 p-3 rounded-lg border border-slate-800">
+                        <p class="flex items-start gap-2"><span class="text-emerald-400 font-bold">✔ 1. 两侧复活挡板：</span>左右落球通道已开启，各有1块能量挡板，救球后消失并在 <span class="text-emerald-300 font-bold">20秒</span> 后复活！</p>
+                        <p class="flex items-start gap-2"><span class="text-cyan-400 font-bold">✔ 2. 零死角 & 随时再发射：</span>全图零死角自动防卡死；球掉回右侧发射道可随时按 <kbd class="bg-slate-800 px-1 rounded text-emerald-300 border border-slate-600">↓ / S</kbd> 重新发射！</p>
+                        <p class="flex items-start gap-2"><span class="text-pink-400 font-bold">✔ 3. 充能摇晃 (CD 10秒)：</span>初始 <span class="text-pink-300 font-bold">3次充能</span>，按 <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-pink-300 border border-slate-600">Space 空格</kbd> 摇晃球台，每10秒自动恢复1次！</p>
+                    </div>
+                    <div id="finalScoreBox" class="hidden mb-4 p-2 rounded bg-black border border-amber-500/50">
+                        <div class="text-[11px] text-amber-400">最终得分 FINAL SCORE</div>
+                        <div id="finalScoreText" class="text-2xl font-mono font-bold text-amber-300">0</div>
+                    </div>
+                    <button id="startBtn" class="arcade-btn btn-launch w-full py-3 text-base tracking-wider uppercase">
+                        立即发射弹球 (START)
+                    </button>
+                </div>
+            </div>
         </div>
-        <div class="hint-strip">
-            <b>Z/←</b> 左挡板 &nbsp;|&nbsp; <b>/ 或 →</b> 右挡板 &nbsp;|&nbsp; <b>长按 SPACE/↓</b> 拉弹簧发射 &nbsp;|&nbsp; <b>X/↑</b> 震动台面
-        </div>
-        <div class="ctrl-group">
-            <button id="ui-plunger" class="pin-btn plunger-btn">LAUNCH [SPACE]</button>
-            <button id="ui-right-flipper" class="pin-btn">RIGHT FLIPPER [/ / →] ▶</button>
+
+        <!-- 右侧/底部复古 LCD 仪表盘与控制区 -->
+        <div class="dashboard">
+            <!-- 分数与残球 LCD 面板 -->
+            <div class="flex-1 sm:flex-none space-y-2">
+                <div class="lcd-display p-2.5 rounded">
+                    <div class="flex justify-between items-center text-[10px] text-emerald-400/80 mb-0.5">
+                        <span>SCORE 得分</span>
+                        <span id="multiplierText" class="lcd-cyan font-bold">1X 倍率</span>
+                    </div>
+                    <div id="scoreDisplay" class="text-2xl sm:text-3xl font-bold tracking-wider text-right truncate">
+                        000,000,000
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="lcd-display p-2 rounded">
+                        <div class="text-[10px] text-amber-400/80">BALL 残球</div>
+                        <div id="ballsDisplay" class="lcd-amber text-lg sm:text-xl font-bold text-right">3</div>
+                    </div>
+                    <div class="lcd-display p-2 rounded flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[10px] text-pink-400">
+                            <span>NUDGE 充能</span>
+                            <span id="nudgeCdText" class="text-[10px] text-cyan-300">MAX</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-1 mt-1" id="nudgePips">
+                            <div class="h-2.5 flex-1 rounded-sm bg-pink-500 shadow-[0_0_8px_#ff007f]"></div>
+                            <div class="h-2.5 flex-1 rounded-sm bg-pink-500 shadow-[0_0_8px_#ff007f]"></div>
+                            <div class="h-2.5 flex-1 rounded-sm bg-pink-500 shadow-[0_0_8px_#ff007f]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 任务状态指示灯 -->
+                <div class="desktop-only lcd-display p-2.5 rounded space-y-1.5">
+                    <div class="text-[10px] text-emerald-400/80 border-b border-emerald-900/60 pb-1 flex justify-between">
+                        <span>MISSION TELEMETRY</span>
+                        <span id="rankText" class="text-amber-400">CADET 学员</span>
+                    </div>
+                    <div id="missionLog" class="text-xs text-emerald-300 h-10 overflow-hidden leading-tight">
+                        系统就绪：两侧20秒复活护盾已激活，摇晃充能3/3准备就绪。
+                    </div>
+                    <!-- 左右复活护盾状态 -->
+                    <div class="pt-1 border-t border-emerald-950">
+                        <div class="flex justify-between text-[10px] text-cyan-300 mb-1">
+                            <span>SIDE GATES 两侧复活挡板</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+                            <div id="leftGateStatus" class="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-center">
+                                左护盾: 就绪
+                            </div>
+                            <div id="rightGateStatus" class="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-center">
+                                右护盾: 就绪
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 定制特性状态灯 -->
+            <div class="desktop-only bg-slate-900/90 border border-slate-700/80 rounded p-2.5 text-[11px] space-y-1.5">
+                <div class="font-bold text-cyan-300 border-b border-slate-800 pb-1">球台战术系统参数</div>
+                <div class="flex items-center justify-between text-slate-300">
+                    <span>侧边复活挡板</span>
+                    <span class="text-emerald-400 font-bold">碰后消失 / 20s复活</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-300">
+                    <span>发射道回落保护</span>
+                    <span class="text-cyan-400 font-bold">随时可二次发射</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-300">
+                    <span>摇晃充能冷却</span>
+                    <span class="text-pink-400 font-bold">上限3次 / CD 10秒</span>
+                </div>
+            </div>
+
+            <!-- 操作说明与实体触控按钮 -->
+            <div class="w-full space-y-2">
+                <div class="desktop-only text-[10px] text-slate-400 bg-slate-950/70 p-2 rounded border border-slate-800/80 leading-relaxed">
+                    <div><span class="text-cyan-300 font-bold">[← / A]</span> 左挡板 &nbsp;|&nbsp; <span class="text-cyan-300 font-bold">[→ / D]</span> 右挡板</div>
+                    <div><span class="text-emerald-300 font-bold">[↓ / S / Enter]</span> 蓄力发射(含回落再发射)</div>
+                    <div><span class="text-pink-400 font-bold">[Space 空格 / W]</span> 摇晃球台 (3充能/10sCD)</div>
+                </div>
+
+                <!-- 触控/鼠标控制按键组 -->
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button id="btnLeftFlipper" class="arcade-btn py-3 sm:py-3.5 text-xs sm:text-sm col-span-1 flex flex-col items-center justify-center">
+                        <span>◀ 左板</span>
+                        <span class="text-[9px] text-cyan-300 font-normal">[A / ←]</span>
+                    </button>
+                    <button id="btnNudge" class="arcade-btn btn-nudge py-3 sm:py-3.5 text-xs sm:text-sm col-span-1 flex flex-col items-center justify-center">
+                        <span id="btnNudgeLabel">⚡ 摇晃(3)</span>
+                        <span id="btnNudgeSub" class="text-[9px] text-pink-200 font-normal">[Space]</span>
+                    </button>
+                    <button id="btnLaunch" class="arcade-btn btn-launch py-3 sm:py-3.5 text-xs sm:text-sm col-span-1 flex flex-col items-center justify-center">
+                        <span>🚀 发射</span>
+                        <span class="text-[9px] text-emerald-200 font-normal">[↓ / S]</span>
+                    </button>
+                    <button id="btnRightFlipper" class="arcade-btn py-3 sm:py-3.5 text-xs sm:text-sm col-span-1 flex flex-col items-center justify-center">
+                        <span>右板 ▶</span>
+                        <span class="text-[9px] text-cyan-300 font-normal">[D / →]</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -219,76 +382,19 @@
 <script>
 /**
  * ============================================================================
- * 3D PINBALL: SPACE CADET (三维弹球：太空军校生) - 1200x800 完整复刻版
+ * 经典 Windows 太空弹球：零死角·单一中央出口·无限摇晃定制版
  * 核心架构：
- * 1. Web Audio API 复古合成音效引擎（弹簧拉动、机械挡板、蘑菇碰撞、虫洞跃迁、任务完成）
- * 2. 8-Substep 零穿透刚体物理引擎（旋转胶囊挡板角动量传递、曲面导轨、单向闸门）
- * 3. 太空军校生完整任务与军衔晋升系统（9大军衔、燃料槽、倍率器、倾斜TILT惩罚）
- * 4. 2.5D 立体光影渲染 + 右侧经典绿色点阵 LCD 仪表盘 (DMD)
+ * 1. Web Audio API 复古电子音效合成器（无需外部音频资源）
+ * 2. 高精度 2D 刚体与连续子步进（Sub-stepping CCD）物理引擎，杜绝穿模与卡死
+ * 3. 三大核心定制特性：
+ *    - 两侧底部全封闭高斜度导流槽，取消所有 Outlane，只留两块挡板之间的中央通道
+ *    - 全场零死角设计 + 角落高能弹射器 + 1秒低速/静止自动电磁脉冲推进
+ *    - 无限次摇晃球台（Nudge），带视觉震动、方向冲量且完全移除 TILT 死机惩罚
  * ============================================================================
  */
 
-const W = 1200;
-const H = 800;
-const TABLE_W = 820; // 左侧与中央弹球台区域宽度 (0 ~ 820)
-const HUD_X = 820;   // 右侧仪表盘起始 X (820 ~ 1200, 宽 380)
-
-// 9大太空军校生军衔列表
-const RANKS = [
-    "CADET",
-    "ENSIGN",
-    "LIEUTENANT",
-    "CAPTAIN",
-    "LT. COMMANDER",
-    "COMMANDER",
-    "COMMODORE",
-    "ADMIRAL",
-    "FLEET ADMIRAL"
-];
-
-// 太空任务定义
-const MISSIONS = [
-    {
-        id: 0,
-        name: "LAUNCH TRAINING",
-        desc: "HIT 3 TOP ROLLOVER LANES",
-        targetHits: 3,
-        reward: 25000
-    },
-    {
-        id: 1,
-        name: "TARGET PRACTICE",
-        desc: "STRIKE 6 ATTACK BUMPERS",
-        targetHits: 6,
-        reward: 40000
-    },
-    {
-        id: 2,
-        name: "SHIELD RECHARGE",
-        desc: "DROP 6 SHIELD TARGETS",
-        targetHits: 6,
-        reward: 60000
-    },
-    {
-        id: 3,
-        name: "HYPERSPACE JUMP",
-        desc: "ENTER HYPERSPACE HOLE 2X",
-        targetHits: 2,
-        reward: 85000
-    },
-    {
-        id: 4,
-        name: "ORBIT PATROL",
-        desc: "COMPLETE 2 FULL ORBIT LOOPS",
-        targetHits: 2,
-        reward: 120000
-    }
-];
-
-// ============================================================================
-// 1. Web Audio API 经典弹球音效合成器
-// ============================================================================
-class PinballSoundEngine {
+// ==================== 1. 复古太空电子音效合成器 ====================
+class RetroSoundEngine {
     constructor() {
         this.ctx = null;
         this.enabled = true;
@@ -297,903 +403,744 @@ class PinballSoundEngine {
     init() {
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+            }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume();
         }
     }
 
-    toggle() {
-        this.enabled = !this.enabled;
-        return this.enabled;
-    }
+    playTone(freqStart, freqEnd, duration, type = 'square', volume = 0.15) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
 
-    // 机械挡板清脆敲击声
-    playFlipper() {
-        if (!this.enabled || !this.ctx) return;
         try {
-            const now = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(240, now);
-            osc.frequency.exponentialRampToValueAtTime(65, now + 0.055);
-            gain.gain.setValueAtTime(0.22, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.065);
-        } catch (e) {}
-    }
-
-    // 弹簧拉杆蓄力咔哒声
-    playPlungerTick(power) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(160 + power * 240, now);
-            gain.gain.setValueAtTime(0.06, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.03);
-        } catch (e) {}
-    }
-
-    // 弹簧发射弹射音效
-    playPlungerLaunch(power) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(140, now);
-            osc.frequency.exponentialRampToValueAtTime(480 + power * 420, now + 0.18);
-            gain.gain.setValueAtTime(0.24, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.21);
-        } catch (e) {}
-    }
-
-    // 攻击蘑菇弹跳器 (Attack Bumper) 饱满电子重击声
-    playBumper(level = 0) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            const baseFreq = 320 + level * 110;
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(95, now + 0.13);
-            gain.gain.setValueAtTime(0.32, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.15);
-        } catch (e) {}
-    }
-
-    // 侧翼三角弹射器 (Slingshot) 弹性崩响
-    playSlingshot() {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(420, now);
-            osc.frequency.exponentialRampToValueAtTime(150, now + 0.09);
-            gain.gain.setValueAtTime(0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.1);
-        } catch (e) {}
-    }
-
-    // 靶牌击落声 (Drop Target)
-    playTargetDrop(allCleared = false) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(allCleared ? 880 : 560, now);
-            osc.frequency.exponentialRampToValueAtTime(allCleared ? 1320 : 280, now + 0.14);
-            gain.gain.setValueAtTime(0.2, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.16);
-        } catch (e) {}
-    }
-
-    // 通道灯亮起清脆提示音
-    playRollover(idx = 0) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const notes = [587.33, 659.25, 783.99, 1046.5];
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(notes[idx % notes.length], now);
-            gain.gain.setValueAtTime(0.16, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.19);
-        } catch (e) {}
-    }
-
-    // 超空间黑洞捕获与虫洞跃迁音效
-    playHyperspace(isEject = false) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sawtooth';
-            if (!isEject) {
-                osc.frequency.setValueAtTime(220, now);
-                osc.frequency.exponentialRampToValueAtTime(1180, now + 0.45);
-            } else {
-                osc.frequency.setValueAtTime(1180, now);
-                osc.frequency.exponentialRampToValueAtTime(260, now + 0.25);
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, this.ctx.currentTime);
+            if (freqEnd !== freqStart) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), this.ctx.currentTime + duration);
             }
-            gain.gain.setValueAtTime(0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + (isEject ? 0.26 : 0.46));
+
+            gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
             osc.connect(gain);
             gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + (isEject ? 0.27 : 0.47));
-        } catch (e) {}
+
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+            // 忽略音频上下文自动播放限制错误
+        }
     }
 
-    // 任务完成 / 军衔晋升经典太空号角旋律
-    playFanfare() {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const seq = [
-                { f: 523.25, t: 0, d: 0.1 },
-                { f: 659.25, t: 0.11, d: 0.1 },
-                { f: 783.99, t: 0.22, d: 0.1 },
-                { f: 1046.5, t: 0.33, d: 0.32 }
-            ];
-            const now = this.ctx.currentTime;
-            seq.forEach(n => {
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(n.f, now + n.t);
-                gain.gain.setValueAtTime(0.2, now + n.t);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now + n.t);
-                osc.stop(now + n.t + n.d + 0.02);
-            });
-        } catch (e) {}
+    flipper() {
+        this.playTone(180, 90, 0.08, 'triangle', 0.22);
     }
 
-    // 漏球失分下行滑音
-    playDrain() {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(340, now);
-            osc.frequency.exponentialRampToValueAtTime(75, now + 0.55);
-            gain.gain.setValueAtTime(0.22, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.57);
-        } catch (e) {}
+    bumper(pitchBoost = 0) {
+        this.playTone(320 + pitchBoost, 780 + pitchBoost, 0.12, 'square', 0.16);
+    }
+
+    slingshot() {
+        this.playTone(440, 880, 0.09, 'sawtooth', 0.15);
+    }
+
+    booster() {
+        this.playTone(260, 1200, 0.22, 'sawtooth', 0.16);
+    }
+
+    nudge() {
+        // 复古低频重击 + 科幻嗡鸣
+        this.playTone(110, 45, 0.16, 'sawtooth', 0.28);
+        setTimeout(() => this.playTone(520, 680, 0.09, 'square', 0.1), 40);
+    }
+
+    nudgeEmpty() {
+        // 充能不足提示音
+        this.playTone(160, 120, 0.08, 'square', 0.12);
+    }
+
+    gateBreak() {
+        // 侧边复活挡板触发并暂时消失音效
+        this.playTone(720, 180, 0.28, 'sawtooth', 0.22);
+    }
+
+    gateRespawn() {
+        // 20秒后侧边挡板复活充能完毕音效
+        this.playTone(330, 660, 0.14, 'triangle', 0.18);
+        setTimeout(() => this.playTone(660, 990, 0.18, 'sine', 0.2), 110);
+    }
+
+    antiStuckPulse() {
+        this.playTone(300, 1500, 0.28, 'sine', 0.22);
+        setTimeout(() => this.playTone(600, 1800, 0.2, 'triangle', 0.15), 80);
+    }
+
+    launch() {
+        this.playTone(150, 950, 0.35, 'sawtooth', 0.2);
+    }
+
+    wormhole() {
+        this.playTone(880, 220, 0.25, 'sine', 0.18);
+        setTimeout(() => this.playTone(220, 1100, 0.25, 'sine', 0.18), 150);
+    }
+
+    targetHit() {
+        this.playTone(660, 990, 0.1, 'triangle', 0.16);
+    }
+
+    drain() {
+        this.playTone(400, 75, 0.55, 'sawtooth', 0.22);
+    }
+
+    startGame() {
+        const notes = [261.63, 329.63, 392.00, 523.25];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, n * 1.05, 0.15, 'square', 0.15), idx * 90);
+        });
     }
 }
 
-// ============================================================================
-// 2. 几何物理辅助函数（线段最近点、圆-胶囊体精确碰撞检测）
-// ============================================================================
-function closestPointOnSegment(px, py, ax, ay, bx, by) {
-    const abx = bx - ax;
-    const aby = by - ay;
-    const abLenSq = abx * abx + aby * aby;
-    if (abLenSq === 0) return { x: ax, y: ay, t: 0 };
-    let t = ((px - ax) * abx + (py - ay) * aby) / abLenSq;
+const sfx = new RetroSoundEngine();
+
+// ==================== 2. 向量数学工具 ====================
+class Vec2 {
+    constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+    }
+    add(v) { return new Vec2(this.x + v.x, this.y + v.y); }
+    sub(v) { return new Vec2(this.x - v.x, this.y - v.y); }
+    mul(s) { return new Vec2(this.x * s, this.y * s); }
+    dot(v) { return this.x * v.x + this.y * v.y; }
+    len() { return Math.hypot(this.x, this.y); }
+    norm() {
+        const l = this.len();
+        return l > 0.00001 ? new Vec2(this.x / l, this.y / l) : new Vec2(0, 0);
+    }
+    perp() { return new Vec2(-this.y, this.x); }
+}
+
+// 计算点到线段最近点
+function closestPointOnSegment(p, a, b) {
+    const ab = b.sub(a);
+    const lenSq = ab.dot(ab);
+    if (lenSq < 0.00001) return a;
+    let t = p.sub(a).dot(ab) / lenSq;
     t = Math.max(0, Math.min(1, t));
-    return {
-        x: ax + abx * t,
-        y: ay + aby * t,
-        t
-    };
+    return a.add(ab.mul(t));
 }
 
-// ============================================================================
-// 3. 三维弹球：太空军校生主引擎
-// ============================================================================
-class SpaceCadetPinball {
+// ==================== 3. 游戏核心逻辑与物理世界 ====================
+class SpacePinballGame {
     constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
-        this.sound = new PinballSoundEngine();
 
-        // 最高分记录
-        this.highScore = parseInt(localStorage.getItem('space_cadet_highscore') || '150000', 10);
+        // 逻辑坐标系固定为 600 x 960，保证所有设备上物理轨道几何完全一致
+        this.worldWidth = 600;
+        this.worldHeight = 960;
 
-        // 游戏核心状态
+        // 游戏状态
+        this.state = 'MENU'; // MENU, PLAYING, GAMEOVER
         this.score = 0;
-        this.ballNumber = 1;
-        this.maxBalls = 3;
-        this.extraBalls = 0;
-        this.bonusMultiplier = 1;
-        this.bonusPool = 0;
-        this.rankIndex = 0; // 0 ~ 8
-        this.fuel = 100;    // 0 ~ 100
-        this.tiltWarnings = 0;
-        this.tilted = false;
-        this.paused = false;
-        this.gameOver = false;
+        this.multiplier = 1;
+        this.ballsLeft = 3;
+        this.fuelLevel = 5;
 
-        // 当前任务状态
-        this.missionIndex = 0;
-        this.missionActive = true;
-        this.missionProgress = 0;
-
-        // DMD 点阵显示屏动态文本队列
-        this.dmdMessage = "SPACE CADET READY";
-        this.dmdSubMessage = "HOLD SPACE TO LAUNCH";
-        this.dmdTimer = 0;
-
-        // 震动特效与台面偏移
-        this.shakeX = 0;
-        this.shakeY = 0;
-        this.shakeTimer = 0;
-
-        // 输入状态
-        this.input = {
-            leftFlipper: false,
-            rightFlipper: false,
-            plungerPull: false
+        // 摇晃球台充能与10秒CD系统（初始3次充能，上限3次，每10秒恢复1次）
+        this.nudgeSystem = {
+            charges: 3,
+            maxCharges: 3,
+            cooldownDuration: 10.0,
+            rechargeTimer: 0
         };
 
-        // 弹球实体（半径 13px 铬银钢球）
+        // 物理参数
+        this.gravity = 920;
         this.ball = {
-            x: 768,
-            y: 675,
-            vx: 0,
-            vy: 0,
-            radius: 13,
-            inPlungerLane: true,
-            capturedTimer: 0,
-            capturedX: 0,
-            capturedY: 0,
-            trail: []
+            pos: new Vec2(561, 780),
+            vel: new Vec2(0, 0),
+            radius: 13.5,
+            active: false,
+            inShooterLane: true,
+            trail: [],
+            lowSpeedTimer: 0,      // 用于防卡死监测
+            lastAnchorPos: new Vec2(561, 780),
+            stuckPulseCooldown: 0
         };
 
-        // 弹簧发射器
+        // 发射器弹簧状态
         this.plunger = {
-            x: 768,
-            baseY: 710,
-            compression: 0, // 0 ~ 1
-            tickStep: 0
+            charge: 0,
+            charging: false,
+            maxCharge: 1.0,
+            yBase: 820
         };
 
-        // 初始化台面物理构件
-        this.initPlayfieldElements();
+        // 摇晃特效状态
+        this.shake = {
+            x: 0,
+            y: 0,
+            intensity: 0,
+            nudgeDirToggle: 1
+        };
 
-        // 粒子与得分浮动数字
+        // 粒子特效与浮动得分文字
         this.particles = [];
         this.floatingTexts = [];
 
-        // 绑定控制事件
-        this.bindEvents();
-        this.resetBallToPlunger(true);
-    }
-
-    initPlayfieldElements() {
-        // 1. 旋转挡板 (Flippers)：收窄中央间隙并加长主挡板，减少中路漏球
+        // 左右主挡板（Flippers）—— 适当增大中央落球通道间距，手感更经典公平
         this.flippers = [
             {
-                id: 'left',
-                pivotX: 296,
-                pivotY: 702,
-                length: 102,
-                baseRadius: 11,
-                tipRadius: 7,
-                restAngle: 0.44,      // 向下倾斜约 25 度
-                activeAngle: -0.44,   // 向上扬起约 25 度
+                side: 'left',
+                pivot: new Vec2(168, 845),
+                length: 80,
+                radius: 9,
+                restAngle: 0.44,    // 向下倾斜约25度
+                activeAngle: -0.48, // 向上抬起约-27.5度
                 angle: 0.44,
                 angularVel: 0,
-                side: -1
+                pressed: false
+            },
+            {
+                side: 'right',
+                pivot: new Vec2(382, 845),
+                length: 80,
+                radius: 9,
+                restAngle: Math.PI - 0.44,
+                activeAngle: Math.PI + 0.48,
+                angle: Math.PI - 0.44,
+                angularVel: 0,
+                pressed: false
+            }
+        ];
+
+        // 初始化球台几何结构
+        this.initTableGeometry();
+        this.bindEvents();
+        this.resize();
+    }
+
+    initTableGeometry() {
+        // 1. 静态墙壁线段（打开左右两边外侧落球通道 Outlanes，并保留内侧回流导轨）
+        this.walls = [
+            // 外框左墙 & 右墙（向下延伸形成两侧落球通道外壁）
+            { a: new Vec2(28, 180), b: new Vec2(28, 880), bounce: 0.72, color: '#00f3ff', glow: true },
+            { a: new Vec2(525, 220), b: new Vec2(525, 880), bounce: 0.72, color: '#00f3ff', glow: true },
+
+            // 发射通道（右侧）外墙与内隔墙
+            { a: new Vec2(582, 160), b: new Vec2(582, 860), bounce: 0.6, color: '#3b82f6', glow: false },
+            { a: new Vec2(540, 220), b: new Vec2(540, 860), bounce: 0.6, color: '#3b82f6', glow: false },
+            { a: new Vec2(540, 860), b: new Vec2(582, 860), bounce: 0.5, color: '#3b82f6', glow: false },
+
+            // 顶部圆弧导流罩（多段平滑折线构建半圆，绝无尖角卡死）
+            ...this.createArcWalls(new Vec2(305, 195), 277, Math.PI, Math.PI * 2, 18, 0.78, '#38bdf8'),
+
+            // 发射口单向防回流辅助斜门（从右向左进入主球台时畅通无阻；若球意外掉回发射道仍可重新发射）
+            { a: new Vec2(525, 220), b: new Vec2(540, 175), bounce: 0.85, color: '#00ffaa', glow: true, oneWay: true },
+
+            // 左右内侧回流导轨（Inlane Guides）：分隔内侧挡板通道与外侧落球通道
+            { a: new Vec2(68, 635), b: new Vec2(68, 755), bounce: 0.75, color: '#38bdf8', glow: true },
+            { a: new Vec2(68, 755), b: new Vec2(168, 845), bounce: 0.78, color: '#00ff66', glow: true, isSafeRail: true },
+
+            { a: new Vec2(485, 635), b: new Vec2(485, 755), bounce: 0.75, color: '#38bdf8', glow: true },
+            { a: new Vec2(485, 755), b: new Vec2(382, 845), bounce: 0.78, color: '#00ff66', glow: true, isSafeRail: true },
+
+            // 上方内侧导流护栏（防止顶端左右角落形成平缓死角）
+            { a: new Vec2(28, 260), b: new Vec2(88, 175), bounce: 0.85, color: '#a855f7', glow: true },
+            { a: new Vec2(525, 260), b: new Vec2(465, 175), bounce: 0.85, color: '#a855f7', glow: true },
+
+            // 顶部三条超空间通道分隔柱
+            { a: new Vec2(215, 105), b: new Vec2(215, 165), bounce: 0.85, color: '#f59e0b', glow: true },
+            { a: new Vec2(285, 105), b: new Vec2(285, 165), bounce: 0.85, color: '#f59e0b', glow: true },
+            { a: new Vec2(355, 105), b: new Vec2(355, 165), bounce: 0.85, color: '#f59e0b', glow: true }
+        ];
+
+        // 2. 左右两侧外通道“可复活安全挡板”（20秒复活机制）
+        this.respawnGates = [
+            {
+                id: 'left',
+                name: '左护盾',
+                a: new Vec2(28, 810),
+                b: new Vec2(95, 810),
+                active: true,
+                respawnDuration: 20.0,
+                timer: 0,
+                bounceImpulse: new Vec2(260, -860),
+                color: '#00ff66'
             },
             {
                 id: 'right',
-                pivotX: 494,
-                pivotY: 702,
-                length: 102,
-                baseRadius: 11,
-                tipRadius: 7,
-                restAngle: Math.PI - 0.44,
-                activeAngle: Math.PI + 0.44,
-                angle: Math.PI - 0.44,
-                angularVel: 0,
-                side: 1
-            },
-            {
-                id: 'upperRight',
-                pivotX: 668,
-                pivotY: 365,
-                length: 68,
-                baseRadius: 9,
-                tipRadius: 6,
-                restAngle: Math.PI - 0.42,
-                activeAngle: Math.PI + 0.48,
-                angle: Math.PI - 0.42,
-                angularVel: 0,
-                side: 1
+                name: '右护盾',
+                a: new Vec2(458, 810),
+                b: new Vec2(525, 810),
+                active: true,
+                respawnDuration: 20.0,
+                timer: 0,
+                bounceImpulse: new Vec2(-260, -860),
+                color: '#00ff66'
             }
         ];
 
-        // 2. 顶部三座攻击蘑菇弹跳器 (Attack Bumpers)
-        this.bumpers = [
-            { x: 365, y: 215, radius: 28, level: 0, hits: 0, flash: 0, label: 'ATK' },
-            { x: 465, y: 215, radius: 28, level: 0, hits: 0, flash: 0, label: 'ATK' },
-            { x: 415, y: 292, radius: 28, level: 0, hits: 0, flash: 0, label: 'PWR' }
-        ];
-
-        // 3. 左右三角弹性弹射器 (Slingshots)
+        // 3. 高弹性三角形弹射器（Slingshots）—— 位于内侧导轨内侧
         this.slingshots = [
             {
-                ax: 175, ay: 545,
-                bx: 232, by: 645,
-                cx: 175, cy: 645,
-                nx: 0.866, ny: -0.5,
+                p1: new Vec2(92, 645),
+                p2: new Vec2(154, 765),
+                p3: new Vec2(88, 735),
+                activeEdge: [new Vec2(92, 645), new Vec2(154, 765)],
+                power: 760,
                 flash: 0
             },
             {
-                ax: 615, ay: 525,
-                bx: 558, by: 625,
-                cx: 615, cy: 625,
-                nx: -0.866, ny: -0.5,
+                p1: new Vec2(461, 645),
+                p2: new Vec2(399, 765),
+                p3: new Vec2(465, 735),
+                activeEdge: [new Vec2(461, 645), new Vec2(399, 765)],
+                power: 760,
                 flash: 0
             }
         ];
 
-        // 4. 左右两组三连降落靶 (Drop Target Banks)
-        this.dropTargets = [
-            { id: 'L1', bank: 'left', x: 132, y: 340, w: 14, h: 28, down: false, flash: 0 },
-            { id: 'L2', bank: 'left', x: 146, y: 376, w: 14, h: 28, down: false, flash: 0 },
-            { id: 'L3', bank: 'left', x: 160, y: 412, w: 14, h: 28, down: false, flash: 0 },
-            { id: 'R1', bank: 'right', x: 645, y: 425, w: 14, h: 28, down: false, flash: 0 },
-            { id: 'R2', bank: 'right', x: 632, y: 462, w: 14, h: 28, down: false, flash: 0 },
-            { id: 'R3', bank: 'right', x: 619, y: 499, w: 14, h: 28, down: false, flash: 0 }
+        // 4. 圆形高能缓冲器（Bumpers）—— 含角落防死角弹射帽，杜绝任何角落停球
+        this.bumpers = [
+            { pos: new Vec2(275, 275), radius: 28, power: 780, score: 1500, color: '#ff007f', flash: 0, label: 'REACTOR' },
+            { pos: new Vec2(205, 355), radius: 26, power: 760, score: 1200, color: '#00f3ff', flash: 0, label: 'THRUST' },
+            { pos: new Vec2(345, 355), radius: 26, power: 760, score: 1200, color: '#ffaa00', flash: 0, label: 'PLASMA' },
+            { pos: new Vec2(275, 425), radius: 24, power: 740, score: 1000, color: '#00ff66', flash: 0, label: 'CORE' },
+
+            // 角落与隔柱顶端防停球高弹力缓冲器
+            { pos: new Vec2(56, 225), radius: 18, power: 720, score: 800, color: '#c084fc', flash: 0, label: '' },
+            { pos: new Vec2(497, 225), radius: 18, power: 720, score: 800, color: '#c084fc', flash: 0, label: '' },
+            { pos: new Vec2(68, 632), radius: 8, power: 720, score: 500, color: '#38bdf8', flash: 0, label: '' },
+            { pos: new Vec2(485, 632), radius: 8, power: 720, score: 500, color: '#38bdf8', flash: 0, label: '' },
+            { pos: new Vec2(215, 102), radius: 9, power: 680, score: 500, color: '#fbbf24', flash: 0, label: '' },
+            { pos: new Vec2(285, 102), radius: 9, power: 680, score: 500, color: '#fbbf24', flash: 0, label: '' },
+            { pos: new Vec2(355, 102), radius: 9, power: 680, score: 500, color: '#fbbf24', flash: 0, label: '' }
         ];
 
-        // 5. 顶部 3 条滚过通道 (Rollover Lanes)
-        this.rollovers = [
-            { x: 335, y: 122, radius: 14, lit: false, label: 'F' },
-            { x: 415, y: 112, radius: 14, lit: false, label: 'U' },
-            { x: 495, y: 122, radius: 14, lit: false, label: 'L' }
+        // 5. 电磁加速轨道（Boosters）—— 经过即获得持续推力与加分
+        this.boosters = [
+            { pos: new Vec2(62, 480), radius: 22, force: new Vec2(160, -880), color: '#00f3ff', cooldown: 0 },
+            { pos: new Vec2(491, 480), radius: 22, force: new Vec2(-160, -880), color: '#00f3ff', cooldown: 0 },
+            { pos: new Vec2(275, 535), radius: 26, force: new Vec2(0, -820), color: '#ff007f', cooldown: 0 },
+            { pos: new Vec2(115, 785), radius: 18, force: new Vec2(380, 220), color: '#00ff66', cooldown: 0 },
+            { pos: new Vec2(438, 785), radius: 18, force: new Vec2(-380, 220), color: '#00ff66', cooldown: 0 }
         ];
 
-        // 6. 超空间黑洞与虫洞
-        this.hyperspaceHole = {
-            x: 235,
-            y: 235,
-            radius: 21,
-            cooldown: 0,
-            pulse: 0
-        };
-
-        this.wormhole = {
-            x: 565,
-            y: 275,
-            radius: 20,
-            exitX: 295,
-            exitY: 165,
-            cooldown: 0
-        };
-
-        // 7. 轨道环绕检测传感器
-        this.orbitSensor = {
-            x: 155,
-            y: 210,
-            radius: 26,
-            cooldown: 0
-        };
-
-        // 8. 双侧外通道保护挡板与开球12秒救球护盾
-        this.leftKickbackActive = true;
-        this.rightKickbackActive = true;
-        this.ballSaverTimer = 0;
-
-        // 9. 高弹性橡胶防漏柱 (Rubber Posts)
-        this.posts = [
-            { x: 162, y: 512, radius: 9, flash: 0 },
-            { x: 628, y: 512, radius: 9, flash: 0 },
-            { x: 112, y: 496, radius: 8, flash: 0 },
-            { x: 678, y: 492, radius: 8, flash: 0 },
-            { x: 724, y: 215, radius: 8, flash: 0 }
+        // 6. 太空虫洞传送门（Wormholes）
+        this.wormholes = [
+            { pos: new Vec2(125, 250), radius: 20, target: new Vec2(425, 250), color: '#a855f7', cooldown: 0 },
+            { pos: new Vec2(425, 250), radius: 20, target: new Vec2(125, 250), color: '#ec4899', cooldown: 0 }
         ];
 
-        // 10. 构建静态刚体墙体线段
-        this.walls = this.buildTableWalls();
+        // 7. 太空任务灯（Rollover Targets）
+        this.targets = [
+            { pos: new Vec2(180, 135), radius: 13, lit: false, label: 'H' },
+            { pos: new Vec2(250, 135), radius: 13, lit: false, label: 'Y' },
+            { pos: new Vec2(320, 135), radius: 13, lit: false, label: 'P' },
+            { pos: new Vec2(390, 135), radius: 13, lit: false, label: 'E' },
+            { pos: new Vec2(145, 520), radius: 14, lit: false, label: 'F1' },
+            { pos: new Vec2(408, 520), radius: 14, lit: false, label: 'F2' }
+        ];
     }
 
-    buildTableWalls() {
-        const segs = [];
-        const addSeg = (x1, y1, x2, y2, restitution = 0.55, isOneWay = false, tag = 'wall') => {
-            segs.push({ x1, y1, x2, y2, restitution, isOneWay, tag });
-        };
-
-        // 辅助生成光滑圆弧线段
-        const addArc = (cx, cy, r, startAngle, endAngle, steps, restitution = 0.65, tag = 'wall') => {
-            let prevX = cx + Math.cos(startAngle) * r;
-            let prevY = cy + Math.sin(startAngle) * r;
-            for (let i = 1; i <= steps; i++) {
-                const a = startAngle + (endAngle - startAngle) * (i / steps);
-                const nx = cx + Math.cos(a) * r;
-                const ny = cy + Math.sin(a) * r;
-                addSeg(prevX, prevY, nx, ny, restitution, false, tag);
-                prevX = nx;
-                prevY = ny;
-            }
-        };
-
-        // --- 外围箱体与顶部大型圆弧穹顶 ---
-        // 右侧发射通道外壁 (顺畅连接顶部大圆弧)
-        addSeg(790, 760, 790, 310, 0.45);
-        // 顶部大圆弧 (从右侧发射道顶端优雅弯曲至左侧轨道)
-        addArc(425, 310, 365, 0, -Math.PI, 36, 0.72, 'dome');
-        // 左侧外壁
-        addSeg(60, 310, 60, 760, 0.45);
-
-        // --- 发射滑道内隔墙 (x = 746) 与防直漏柔和导流弧 ---
-        addSeg(746, 760, 746, 265, 0.45);
-        // 发射道顶部内导流弧 (引导发射球沿穹顶进入顶部三通道，避免直接斜射向左下角)
-        addArc(686, 265, 60, 0, -Math.PI * 0.45, 8, 0.55, 'guide');
-        // 发射通道出口单向闸门 (允许球从发射道冲入顶部穹顶，防止球倒流回发射道)
-        addSeg(746, 265, 788, 240, 0.2, true, 'oneWayGate');
-
-        // --- 顶部通道分隔导流柱 (3条 Rollover 之间的隔板) ---
-        addSeg(375, 92, 375, 145, 0.65);
-        addSeg(455, 92, 455, 145, 0.65);
-
-        // --- 左上轨道内壁与超空间护墙 ---
-        addArc(235, 235, 118, -Math.PI * 0.92, -Math.PI * 0.48, 12, 0.6);
-        addSeg(117, 250, 106, 460, 0.55);
-
-        // --- 右上副挡板周边导流墙 ---
-        addSeg(706, 260, 712, 395, 0.55);
-        addSeg(712, 395, 672, 368, 0.45);
-
-        // --- 底部漏球漏斗与优化后的内/外回球通道 (优先将球导入内通道喂给挡板) ---
-        // 左侧外通道外壁与入口导流 (收窄外边沟入口，大幅降低侧面直接漏球率)
-        addSeg(60, 496, 110, 502, 0.62);
-        addSeg(110, 502, 118, 650, 0.5);
-        addSeg(118, 650, 118, 770, 0.35);
-
-        // 左侧内回球通道隔板 (引导球顺畅滚向左主挡板)
-        addSeg(162, 512, 162, 636, 0.5);
-        addSeg(162, 636, 296, 702, 0.42);
-
-        // 右侧外通道外壁与入口导流
-        addSeg(728, 492, 680, 498, 0.62);
-        addSeg(680, 498, 672, 650, 0.5);
-        addSeg(672, 650, 672, 770, 0.35);
-
-        // 右侧内回球通道隔板 (引导球顺畅滚向右主挡板)
-        addSeg(628, 512, 628, 636, 0.5);
-        addSeg(628, 636, 494, 702, 0.42);
-
-        // 三角弹射器背面两条非弹射边（防止球从侧面卡入三角内部）
-        for (const s of this.slingshots) {
-            addSeg(s.bx, s.by, s.cx, s.cy, 0.45);
-            addSeg(s.cx, s.cy, s.ax, s.ay, 0.45);
+    createArcWalls(center, radius, startAngle, endAngle, segments, bounce, color) {
+        const list = [];
+        const step = (endAngle - startAngle) / segments;
+        for (let i = 0; i < segments; i++) {
+            const a1 = startAngle + i * step;
+            const a2 = startAngle + (i + 1) * step;
+            list.push({
+                a: new Vec2(center.x + Math.cos(a1) * radius, center.y + Math.sin(a1) * radius),
+                b: new Vec2(center.x + Math.cos(a2) * radius, center.y + Math.sin(a2) * radius),
+                bounce,
+                color,
+                glow: true
+            });
         }
-
-        return segs;
+        return list;
     }
 
-    // ========================================================================
-    // 4. 事件绑定与控制逻辑
-    // ========================================================================
+    // ==================== 4. 事件绑定（键盘 + 鼠标 + 触摸） ====================
     bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        // 键盘控制
         window.addEventListener('keydown', (e) => {
-            this.sound.init();
-            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) {
                 e.preventDefault();
             }
-
-            if (e.code === 'F2') {
-                this.startNewGame();
-                return;
-            }
-            if (e.code === 'KeyP') {
-                this.paused = !this.paused;
-                document.getElementById('btn-pause').classList.toggle('active-state', this.paused);
-                return;
-            }
-
-            if (this.gameOver) {
-                if (e.code === 'Space' || e.code === 'Enter') {
+            if (this.state !== 'PLAYING') {
+                if (e.code === 'Enter' || e.code === 'Space') {
                     this.startNewGame();
                 }
                 return;
             }
 
-            // 左挡板 + 顶部通道灯左移 (经典 Lane Change 机制)
-            if ((e.code === 'KeyZ' || e.code === 'ArrowLeft') && !this.input.leftFlipper) {
-                this.input.leftFlipper = true;
-                if (!this.tilted && !this.paused) {
-                    this.sound.playFlipper();
-                    this.shiftRolloverLights(-1);
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                this.setFlipper('left', true);
+            }
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                this.setFlipper('right', true);
+            }
+            if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Enter') {
+                this.startChargePlunger();
+            }
+            // 摇晃球台（空格、W、上方向键、Z、/ 均可触发）
+            if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyZ' || e.code === 'Slash') {
+                if (!e.repeat) {
+                    this.triggerChargedNudge();
                 }
-            }
-
-            // 右挡板 + 顶部通道灯右移
-            if ((e.code === 'Slash' || e.code === 'ArrowRight') && !this.input.rightFlipper) {
-                this.input.rightFlipper = true;
-                if (!this.tilted && !this.paused) {
-                    this.sound.playFlipper();
-                    this.shiftRolloverLights(1);
-                }
-            }
-
-            // 弹簧发射器拉杆
-            if (e.code === 'Space' || e.code === 'ArrowDown') {
-                this.input.plungerPull = true;
-            }
-
-            // 台面震动 (Nudge)
-            if ((e.code === 'KeyX' || e.code === 'ArrowUp') && !e.repeat) {
-                this.nudgeTable();
             }
         });
 
         window.addEventListener('keyup', (e) => {
-            if (e.code === 'KeyZ' || e.code === 'ArrowLeft') {
-                this.input.leftFlipper = false;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                this.setFlipper('left', false);
             }
-            if (e.code === 'Slash' || e.code === 'ArrowRight') {
-                this.input.rightFlipper = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                this.setFlipper('right', false);
             }
-            if (e.code === 'Space' || e.code === 'ArrowDown') {
-                if (this.input.plungerPull) {
-                    this.releasePlunger();
-                    this.input.plungerPull = false;
-                }
+            if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Enter') {
+                this.releasePlunger();
             }
         });
 
-        // 顶部与底部辅助 UI 按钮绑定
-        document.getElementById('btn-new-game').addEventListener('click', () => {
-            this.sound.init();
-            this.startNewGame();
-        });
-
-        const btnSound = document.getElementById('btn-sound');
-        btnSound.addEventListener('click', () => {
-            this.sound.init();
-            const on = this.sound.toggle();
-            btnSound.textContent = on ? 'Sound: ON' : 'Sound: OFF';
-            btnSound.classList.toggle('active-state', on);
-        });
-
-        const btnPause = document.getElementById('btn-pause');
-        btnPause.addEventListener('click', () => {
-            this.paused = !this.paused;
-            btnPause.classList.toggle('active-state', this.paused);
-        });
-
-        // 底部触摸/鼠标按钮
+        // 屏幕触控/鼠标按钮绑定
         const bindHoldBtn = (id, onDown, onUp) => {
             const el = document.getElementById(id);
-            const start = (e) => {
-                e.preventDefault();
-                this.sound.init();
-                el.classList.add('pressed');
-                onDown();
-            };
-            const end = (e) => {
-                e.preventDefault();
-                el.classList.remove('pressed');
-                if (onUp) onUp();
-            };
-            el.addEventListener('mousedown', start);
-            el.addEventListener('mouseup', end);
-            el.addEventListener('mouseleave', end);
-            el.addEventListener('touchstart', start);
-            el.addEventListener('touchend', end);
+            if (!el) return;
+            const down = (e) => { e.preventDefault(); el.classList.add('active'); onDown(); };
+            const up = (e) => { e.preventDefault(); el.classList.remove('active'); if (onUp) onUp(); };
+            el.addEventListener('mousedown', down);
+            el.addEventListener('mouseup', up);
+            el.addEventListener('mouseleave', up);
+            el.addEventListener('touchstart', down, { passive: false });
+            el.addEventListener('touchend', up, { passive: false });
         };
 
-        bindHoldBtn('ui-left-flipper', () => {
-            if (!this.input.leftFlipper && !this.tilted) {
-                this.sound.playFlipper();
-                this.shiftRolloverLights(-1);
-            }
-            this.input.leftFlipper = true;
-        }, () => {
-            this.input.leftFlipper = false;
-        });
+        bindHoldBtn('btnLeftFlipper', () => this.setFlipper('left', true), () => this.setFlipper('left', false));
+        bindHoldBtn('btnRightFlipper', () => this.setFlipper('right', true), () => this.setFlipper('right', false));
+        bindHoldBtn('btnLaunch', () => this.startChargePlunger(), () => this.releasePlunger());
+        bindHoldBtn('btnNudge', () => this.triggerChargedNudge(), null);
 
-        bindHoldBtn('ui-right-flipper', () => {
-            if (!this.input.rightFlipper && !this.tilted) {
-                this.sound.playFlipper();
-                this.shiftRolloverLights(1);
+        // 画布直接点击/触摸左右半屏控制挡板
+        this.canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (this.state !== 'PLAYING') return;
+            const rect = this.canvas.getBoundingClientRect();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                const relX = (t.clientX - rect.left) / rect.width;
+                if (this.ball.inShooterLane) {
+                    this.startChargePlunger();
+                } else if (relX < 0.5) {
+                    this.setFlipper('left', true);
+                } else {
+                    this.setFlipper('right', true);
+                }
             }
-            this.input.rightFlipper = true;
-        }, () => {
-            this.input.rightFlipper = false;
-        });
+        }, { passive: false });
 
-        bindHoldBtn('ui-plunger', () => {
-            if (this.gameOver) this.startNewGame();
-            else this.input.plungerPull = true;
-        }, () => {
-            if (this.input.plungerPull) {
+        this.canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (this.ball.inShooterLane) {
                 this.releasePlunger();
-                this.input.plungerPull = false;
             }
+            this.setFlipper('left', false);
+            this.setFlipper('right', false);
+        }, { passive: false });
+
+        // UI 控制按钮
+        document.getElementById('startBtn').addEventListener('click', () => this.startNewGame());
+        document.getElementById('resetGameBtn').addEventListener('click', () => this.startNewGame());
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('soundIcon').textContent = sfx.enabled ? '🔊' : '🔇';
+            const label = document.querySelector('#soundToggleBtn span:last-child');
+            if (label) label.textContent = sfx.enabled ? '音效开启' : '音效静音';
+        });
+    }
+
+    resize() {
+        const wrapper = document.getElementById('canvasWrapper');
+        if (!wrapper) return;
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = rect.width * dpr;
+        this.canvas.height = rect.height * dpr;
+    }
+
+    // ==================== 5. 核心玩法动作 ====================
+    startNewGame() {
+        sfx.init();
+        sfx.startGame();
+        this.state = 'PLAYING';
+        this.score = 0;
+        this.multiplier = 1;
+        this.ballsLeft = 3;
+        this.fuelLevel = 5;
+        this.particles = [];
+        this.floatingTexts = [];
+        this.targets.forEach(t => t.lit = false);
+
+        // 重置摇晃充能（初始3次，无冷却）
+        this.nudgeSystem.charges = 3;
+        this.nudgeSystem.rechargeTimer = 0;
+
+        // 重置左右复活挡板为满血激活状态
+        this.respawnGates.forEach(g => {
+            g.active = true;
+            g.timer = 0;
         });
 
-        bindHoldBtn('ui-nudge', () => {
-            this.nudgeTable();
-        }, null);
+        document.getElementById('gameOverlay').classList.add('hidden');
+        document.getElementById('finalScoreBox').classList.add('hidden');
+        this.spawnBallInShooter();
+        this.updateDashboard();
+        this.logMission('任务开始！两侧20秒复活挡板已就位，摇晃充能3/3！');
     }
 
-    startNewGame() {
-        this.score = 0;
-        this.ballNumber = 1;
-        this.extraBalls = 0;
-        this.bonusMultiplier = 1;
-        this.bonusPool = 0;
-        this.rankIndex = 0;
-        this.fuel = 100;
-        this.tiltWarnings = 0;
-        this.tilted = false;
-        this.paused = false;
-        this.gameOver = false;
-        this.missionIndex = 0;
-        this.missionActive = true;
-        this.missionProgress = 0;
-        this.leftKickbackActive = true;
-        this.rightKickbackActive = true;
-        this.ballSaverTimer = 0;
-
-        this.bumpers.forEach(b => { b.level = 0; b.hits = 0; });
-        this.dropTargets.forEach(t => { t.down = false; });
-        this.rollovers.forEach(r => { r.lit = false; });
-
-        this.resetBallToPlunger(true);
-        this.setDMD("MISSION 1: LAUNCH", "PULL PLUNGER TO FIRE", 3.5);
-    }
-
-    resetBallToPlunger(isInitial = false) {
-        this.ball.x = 768;
-        this.ball.y = 682;
-        this.ball.vx = 0;
-        this.ball.vy = 0;
-        this.ball.inPlungerLane = true;
-        this.ball.capturedTimer = 0;
+    spawnBallInShooter() {
+        this.ball.pos = new Vec2(561, 780);
+        this.ball.vel = new Vec2(0, 0);
+        this.ball.active = true;
+        this.ball.inShooterLane = true;
         this.ball.trail = [];
-        this.plunger.compression = 0;
-        this.tilted = false;
-        this.tiltWarnings = 0;
-        this.leftKickbackActive = true;
-        this.rightKickbackActive = true;
-        this.ballSaverTimer = 0;
+        this.ball.lowSpeedTimer = 0;
+        this.ball.lastAnchorPos = new Vec2(561, 780);
+        this.plunger.charge = 0;
+        this.plunger.charging = false;
+    }
 
-        if (!isInitial) {
-            this.setDMD(`BALL ${this.ballNumber} READY`, "HOLD SPACE TO LAUNCH", 3.0);
+    /**
+     * 判断小球当前是否处于右侧发射通道内（包括开局或游戏中途意外掉回发射道）
+     */
+    isBallInShooterZone() {
+        return this.ball.active && (
+            this.ball.inShooterLane ||
+            (this.ball.pos.x >= 540 && this.ball.pos.x <= 584 && this.ball.pos.y >= 170)
+        );
+    }
+
+    setFlipper(side, pressed) {
+        if (this.state !== 'PLAYING') return;
+        const f = this.flippers.find(fl => fl.side === side);
+        if (f && f.pressed !== pressed) {
+            f.pressed = pressed;
+            if (pressed) sfx.flipper();
         }
     }
 
-    setDMD(main, sub = "", duration = 2.4) {
-        this.dmdMessage = main;
-        this.dmdSubMessage = sub;
-        this.dmdTimer = duration;
-    }
-
-    addScore(points, popupX = null, popupY = null, color = '#38bdf8') {
-        if (this.tilted) return;
-        const gained = Math.round(points);
-        this.score += gained;
-        this.bonusPool += Math.round(gained * 0.15);
-
-        if (this.score > this.highScore) {
-            this.highScore = this.score;
-            localStorage.setItem('space_cadet_highscore', String(this.highScore));
-        }
-
-        if (popupX !== null && popupY !== null) {
-            this.floatingTexts.push({
-                x: popupX,
-                y: popupY,
-                text: `+${gained.toLocaleString()}`,
-                color,
-                life: 0.9
-            });
+    startChargePlunger() {
+        if (this.state !== 'PLAYING') return;
+        if (this.isBallInShooterZone()) {
+            this.ball.inShooterLane = true;
+            this.plunger.charging = true;
         }
     }
 
-    // 旋转顶部 3 条通道指示灯 (经典弹球 Lane Change)
-    shiftRolloverLights(dir) {
-        const states = this.rollovers.map(r => r.lit);
-        if (dir > 0) {
-            this.rollovers[0].lit = states[2];
-            this.rollovers[1].lit = states[0];
-            this.rollovers[2].lit = states[1];
-        } else {
-            this.rollovers[0].lit = states[1];
-            this.rollovers[1].lit = states[2];
-            this.rollovers[2].lit = states[0];
-        }
-    }
-
-    // 震动台面 (Nudge) 救球与 TILT 警告机制
-    nudgeTable() {
-        if (this.paused || this.gameOver || this.tilted) return;
-        this.shakeTimer = 0.18;
-        this.tiltWarnings++;
-
-        // 施加向上与随机微横向物理冲量
-        if (!this.ball.inPlungerLane && this.ball.capturedTimer <= 0) {
-            this.ball.vy -= 145;
-            this.ball.vx += (Math.random() - 0.5) * 180;
-        }
-
-        if (this.tiltWarnings >= 99999) {
-            this.tilted = true;
-            this.input.leftFlipper = false;
-            this.input.rightFlipper = false;
-            this.sound.playDrain();
-            this.setDMD("TILT! TILT!", "FLIPPERS LOCKED", 4.0);
-        } else {
-            this.sound.playSlingshot();
-            this.setDMD(`DANGER! WARNING ${this.tiltWarnings}/99999`, "EASY ON THE TABLE!", 1.8);
-        }
-    }
-
-    // 释放弹簧发射球
     releasePlunger() {
-        if (this.plunger.compression <= 0.05) {
-            this.plunger.compression = 0;
+        if (this.state !== 'PLAYING') return;
+        if (this.isBallInShooterZone() && this.plunger.charging) {
+            const power = Math.max(0.48, this.plunger.charge);
+            // 将球定位到发射撞针正上方，确保完整获得弹簧推力
+            this.ball.pos.x = 561;
+            this.ball.pos.y = Math.min(this.ball.pos.y, 785);
+            this.ball.vel = new Vec2(0, -1420 * power - 340);
+            this.ball.inShooterLane = false;
+            this.ball.lowSpeedTimer = 0;
+            this.plunger.charging = false;
+            this.plunger.charge = 0;
+            sfx.launch();
+            this.spawnParticles(this.ball.pos.x, this.ball.pos.y + 15, '#00ffaa', 18);
+            this.logMission('弹球高速发射！进入超空间轨道！');
+        }
+    }
+
+    /**
+     * 【摇晃球台】：初始3次充能，每次消耗1次，CD 10秒自动恢复1次
+     */
+    triggerChargedNudge() {
+        if (this.state !== 'PLAYING') return;
+
+        // 检查是否有可用充能
+        if (this.nudgeSystem.charges <= 0) {
+            sfx.nudgeEmpty();
+            const remain = Math.ceil(this.nudgeSystem.cooldownDuration - this.nudgeSystem.rechargeTimer);
+            this.addFloatingText(this.ball.pos.x, this.ball.pos.y - 22, `充能冷却中 (${remain}s)`, '#94a3b8');
+            this.logMission(`摇晃充能已耗尽！还需 ${remain} 秒恢复 1 点充能。`);
             return;
         }
-        const power = this.plunger.compression;
-        this.sound.playPlungerLaunch(power);
 
-        // 如果球位于发射道弹簧上方，给予强劲向上初速度并激活12秒开球自动救球护盾
-        if (this.ball.x > 746 && this.ball.y > 580) {
-            this.ball.vy = -(860 + power * 780);
-            this.ball.vx = 8; // 紧贴右侧外壁冲入顶部大圆弧，避免斜射向左下角
-            this.ballSaverTimer = 12.0; // 开启 12 秒开局救球保护
-            this.fuel = Math.min(100, this.fuel + 25);
-            this.setDMD("BALL LAUNCHED!", "12S BALL SAVER ACTIVE", 2.2);
+        // 消耗1点充能；如果之前是满充能(3/3)，则启动10秒充能计时器
+        if (this.nudgeSystem.charges === this.nudgeSystem.maxCharges) {
+            this.nudgeSystem.rechargeTimer = 0;
         }
-        this.plunger.compression = 0;
+        this.nudgeSystem.charges--;
+
+        this.shake.intensity = 15;
+        this.shake.nudgeDirToggle *= -1;
+        sfx.nudge();
+
+        // 如果球在发射道里，顺便直接帮玩家弹射出去
+        if (this.isBallInShooterZone()) {
+            this.plunger.charging = true;
+            this.plunger.charge = 0.94;
+            this.releasePlunger();
+            this.updateDashboard();
+            return;
+        }
+
+        // 给小球施加强劲的向上 + 左右交替冲量
+        const impulseX = this.shake.nudgeDirToggle * 280 + (Math.random() - 0.5) * 140;
+        const impulseY = -380;
+        this.ball.vel.x += impulseX;
+        this.ball.vel.y = Math.min(this.ball.vel.y - 260, impulseY);
+
+        // 重置防卡死计时器
+        this.ball.lowSpeedTimer = 0;
+
+        // 视觉粒子与提示徽章
+        this.spawnParticles(this.ball.pos.x, this.ball.pos.y, '#ff007f', 16);
+        this.addFloatingText(
+            this.ball.pos.x,
+            this.ball.pos.y - 20,
+            `NUDGE! 剩余 ${this.nudgeSystem.charges}/${this.nudgeSystem.maxCharges}`,
+            '#ff4da6'
+        );
+        this.flashBadge('nudgeBadge');
+        this.updateDashboard();
     }
 
-    // 推进当前太空任务进度与军衔晋升
-    advanceMission(missionId, amount = 1) {
-        if (!this.missionActive || this.tilted) return;
-        const m = MISSIONS[this.missionIndex];
-        if (m.id !== missionId) return;
-
-        this.missionProgress += amount;
-        if (this.missionProgress >= m.targetHits) {
-            // 完成当前任务，晋升军衔！
-            this.sound.playFanfare();
-            this.addScore(m.reward, 415, 380, '#fbbf24');
-            this.rankIndex = Math.min(RANKS.length - 1, this.rankIndex + 1);
-            this.fuel = 100;
-            this.spawnSparks(415, 380, ['#fbbf24', '#38bdf8', '#4ade80'], 40);
-
-            this.setDMD(`PROMOTED: ${RANKS[this.rankIndex]}`, `BONUS +${m.reward.toLocaleString()}`, 3.5);
-
-            // 切换到下一个循环任务
-            this.missionIndex = (this.missionIndex + 1) % MISSIONS.length;
-            this.missionProgress = 0;
-        } else {
-            const left = m.targetHits - this.missionProgress;
-            this.setDMD(m.name, `${left} MORE TARGET${left > 1 ? 'S' : ''}`, 1.8);
-        }
+    flashBadge(elementId) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        el.style.opacity = '1';
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => {
+            el.style.opacity = '0';
+        }, 900);
     }
 
-    spawnSparks(x, y, colors, count = 16) {
+    addScore(points, x, y, color = '#00ff66') {
+        const gained = Math.round(points * this.multiplier);
+        this.score += gained;
+        if (x !== undefined && y !== undefined) {
+            this.addFloatingText(x, y, `+${gained.toLocaleString()}`, color);
+        }
+        this.updateDashboard();
+    }
+
+    addFloatingText(x, y, text, color) {
+        this.floatingTexts.push({
+            x, y, text, color,
+            life: 1.0,
+            vy: -55
+        });
+    }
+
+    spawnParticles(x, y, color, count = 12) {
         for (let i = 0; i < count; i++) {
-            const a = Math.random() * Math.PI * 2;
-            const spd = 60 + Math.random() * 240;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 80 + Math.random() * 260;
             this.particles.push({
-                x,
-                y,
-                vx: Math.cos(a) * spd,
-                vy: Math.sin(a) * spd,
-                size: 2 + Math.random() * 3,
-                color: colors[i % colors.length],
-                life: 0.25 + Math.random() * 0.35
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color,
+                life: 0.5 + Math.random() * 0.4,
+                maxLife: 0.9,
+                size: 2 + Math.random() * 3
             });
         }
     }
 
-    // ========================================================================
-    // 5. 多子步刚体物理引擎 (8 Sub-steps per frame, Zero Tunneling)
-    // ========================================================================
-    update(dt) {
-        if (this.paused || this.gameOver) return;
+    logMission(msg) {
+        const el = document.getElementById('missionLog');
+        if (el) el.textContent = msg;
+    }
 
-        // 更新 DMD 提示计时器
-        if (this.dmdTimer > 0) {
-            this.dmdTimer -= dt;
-            if (this.dmdTimer <= 0) {
-                const m = MISSIONS[this.missionIndex];
-                this.dmdMessage = `RANK: ${RANKS[this.rankIndex]}`;
-                this.dmdSubMessage = `${m.name} (${this.missionProgress}/${m.targetHits})`;
+    updateDashboard() {
+        document.getElementById('scoreDisplay').textContent = this.score.toString().padStart(9, '0');
+        document.getElementById('multiplierText').textContent = `${this.multiplier}X 倍率`;
+        document.getElementById('ballsDisplay').textContent = this.ballsLeft;
+
+        // 更新摇晃充能格与10秒CD倒计时
+        const pipsContainer = document.getElementById('nudgePips');
+        if (pipsContainer) {
+            const pips = pipsContainer.children;
+            for (let i = 0; i < pips.length; i++) {
+                if (i < this.nudgeSystem.charges) {
+                    pips[i].className = 'h-2.5 flex-1 rounded-sm bg-pink-500 shadow-[0_0_8px_#ff007f]';
+                } else {
+                    pips[i].className = 'h-2.5 flex-1 rounded-sm bg-slate-800 border border-slate-700';
+                }
             }
         }
 
-        // 台面震动衰减
-        if (this.shakeTimer > 0) {
-            this.shakeTimer -= dt;
-            this.shakeX = (Math.random() - 0.5) * 9;
-            this.shakeY = (Math.random() - 0.5) * 9;
+        const cdText = document.getElementById('nudgeCdText');
+        const btnNudgeLabel = document.getElementById('btnNudgeLabel');
+        const btnNudgeSub = document.getElementById('btnNudgeSub');
+        const btnNudge = document.getElementById('btnNudge');
+
+        if (this.nudgeSystem.charges >= this.nudgeSystem.maxCharges) {
+            if (cdText) cdText.textContent = 'MAX (3/3)';
+            if (btnNudgeLabel) btnNudgeLabel.textContent = '⚡ 摇晃(3)';
+            if (btnNudgeSub) btnNudgeSub.textContent = '[Space]';
+            if (btnNudge) btnNudge.style.opacity = '1';
         } else {
-            this.shakeX = 0;
-            this.shakeY = 0;
+            const remain = Math.max(0.1, this.nudgeSystem.cooldownDuration - this.nudgeSystem.rechargeTimer);
+            if (cdText) cdText.textContent = `${this.nudgeSystem.charges}/3 (${remain.toFixed(1)}s)`;
+            if (btnNudgeLabel) btnNudgeLabel.textContent = `⚡ 摇晃(${this.nudgeSystem.charges})`;
+            if (btnNudgeSub) btnNudgeSub.textContent = `CD ${Math.ceil(remain)}s`;
+            if (btnNudge) btnNudge.style.opacity = this.nudgeSystem.charges > 0 ? '1' : '0.6';
         }
 
-        // 燃料缓慢消耗 & 开球自动救球倒计时
-        if (!this.ball.inPlungerLane && this.ball.capturedTimer <= 0) {
-            this.fuel = Math.max(0, this.fuel - dt * 1.4);
-            if (this.ballSaverTimer > 0) {
-                this.ballSaverTimer = Math.max(0, this.ballSaverTimer - dt);
+        // 更新左右复活挡板状态指示灯
+        this.respawnGates.forEach(g => {
+            const el = document.getElementById(g.id === 'left' ? 'leftGateStatus' : 'rightGateStatus');
+            if (!el) return;
+            if (g.active) {
+                el.className = 'px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-center';
+                el.textContent = `${g.name}: 就绪`;
+            } else {
+                el.className = 'px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/50 text-amber-300 text-center';
+                el.textContent = `${g.name}: ${Math.ceil(g.timer)}s`;
             }
+        });
+
+        // 军衔升级
+        let rank = 'CADET 学员';
+        if (this.score >= 500000) rank = 'FLEET ADMIRAL 舰队司令';
+        else if (this.score >= 200000) rank = 'COMMANDER 指挥官';
+        else if (this.score >= 80000) rank = 'CAPTAIN 舰长';
+        else if (this.score >= 25000) rank = 'LIEUTENANT 中尉';
+        document.getElementById('rankText').textContent = rank;
+    }
+
+    // ==================== 6. 高精度物理步进更新（Sub-stepping CCD） ====================
+    update(dt) {
+        // 衰减屏幕震动
+        if (this.shake.intensity > 0.1) {
+            this.shake.x = (Math.random() - 0.5) * this.shake.intensity * 2;
+            this.shake.y = (Math.random() - 0.5) * this.shake.intensity * 2;
+            this.shake.intensity *= Math.pow(0.04, dt);
+        } else {
+            this.shake.x = 0;
+            this.shake.y = 0;
+            this.shake.intensity = 0;
         }
 
-        // 弹簧拉杆蓄力更新
-        if (this.input.plungerPull) {
-            const prevStep = Math.floor(this.plunger.compression * 10);
-            this.plunger.compression = Math.min(1, this.plunger.compression + dt * 1.35);
-            const curStep = Math.floor(this.plunger.compression * 10);
-            if (curStep > prevStep) {
-                this.sound.playPlungerTick(this.plunger.compression);
-            }
-        }
-
-        // 冷却计时器与闪烁特效衰减
-        if (this.hyperspaceHole.cooldown > 0) this.hyperspaceHole.cooldown -= dt;
-        this.hyperspaceHole.pulse += dt * 4;
-        if (this.wormhole.cooldown > 0) this.wormhole.cooldown -= dt;
-        if (this.orbitSensor.cooldown > 0) this.orbitSensor.cooldown -= dt;
-
-        this.bumpers.forEach(b => { if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 5); });
-        this.slingshots.forEach(s => { if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 6); });
-        this.dropTargets.forEach(t => { if (t.flash > 0) t.flash = Math.max(0, t.flash - dt * 5); });
-        this.posts.forEach(p => { if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 5); });
-
-        // 更新粒子与得分浮字
+        // 更新粒子与飘字
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i];
             p.x += p.vx * dt;
@@ -1203,1230 +1150,853 @@ class SpaceCadetPinball {
         }
         for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
             const ft = this.floatingTexts[i];
-            ft.y -= 42 * dt;
-            ft.life -= dt;
+            ft.y += ft.vy * dt;
+            ft.life -= dt * 1.1;
             if (ft.life <= 0) this.floatingTexts.splice(i, 1);
         }
 
-        // 处理超空间黑洞短暂捕获状态
-        if (this.ball.capturedTimer > 0) {
-            this.ball.capturedTimer -= dt;
-            this.ball.x = this.ball.capturedX + Math.sin(performance.now() * 0.04) * 3;
-            this.ball.y = this.ball.capturedY + Math.cos(performance.now() * 0.04) * 3;
-            if (this.ball.capturedTimer <= 0) {
-                // 喷射出超空间黑洞！
-                this.sound.playHyperspace(true);
-                this.ball.vx = 380 + Math.random() * 140;
-                this.ball.vy = 260 + Math.random() * 120;
-                this.hyperspaceHole.cooldown = 1.6;
-                this.spawnSparks(this.ball.x, this.ball.y, ['#38bdf8', '#c084fc', '#ffffff'], 28);
+        // 衰减交互元素发光状态
+        this.bumpers.forEach(b => b.flash = Math.max(0, b.flash - dt * 4));
+        this.slingshots.forEach(s => s.flash = Math.max(0, s.flash - dt * 5));
+        this.boosters.forEach(b => b.cooldown = Math.max(0, b.cooldown - dt));
+        this.wormholes.forEach(w => w.cooldown = Math.max(0, w.cooldown - dt));
+
+        if (this.state !== 'PLAYING') return;
+
+        // 1. 更新摇晃充能 10 秒冷却计时器
+        if (this.nudgeSystem.charges < this.nudgeSystem.maxCharges) {
+            this.nudgeSystem.rechargeTimer += dt;
+            if (this.nudgeSystem.rechargeTimer >= this.nudgeSystem.cooldownDuration) {
+                this.nudgeSystem.charges++;
+                this.nudgeSystem.rechargeTimer = 0;
+                this.addFloatingText(this.ball.pos.x, this.ball.pos.y - 30, '+1 摇晃充能恢复!', '#ff4da6');
             }
-            return;
         }
 
-        // ================= 8 子步物理迭代 (确保高速下绝对不穿模) =================
-        const SUB_STEPS = 8;
-        const subDt = dt / SUB_STEPS;
-        const GRAVITY_Y = 660; // 模拟 6.5 度倾斜台面的重力加速度
-
-        for (let step = 0; step < SUB_STEPS; step++) {
-            // 1. 更新旋转挡板角度与角速度
-            this.updateFlippers(subDt);
-
-            // 2. 施加倾斜重力与空气阻尼
-            this.ball.vy += GRAVITY_Y * subDt;
-            this.ball.vx *= (1 - 0.06 * subDt);
-            this.ball.vy *= (1 - 0.06 * subDt);
-
-            // 限制最大极端球速防止数值发散
-            const speed = Math.hypot(this.ball.vx, this.ball.vy);
-            const maxSpeed = 1650;
-            if (speed > maxSpeed) {
-                this.ball.vx = (this.ball.vx / speed) * maxSpeed;
-                this.ball.vy = (this.ball.vy / speed) * maxSpeed;
-            }
-
-            // 积分更新位置
-            this.ball.x += this.ball.vx * subDt;
-            this.ball.y += this.ball.vy * subDt;
-
-            // 判断是否已离开右侧发射滑道
-            if (this.ball.x < 740 && this.ball.y < 320) {
-                this.ball.inPlungerLane = false;
-            }
-
-            // 3. 弹簧拉杆位置支撑与碰撞
-            if (this.ball.x > 746) {
-                const plungerTopY = this.plunger.baseY - 16 + this.plunger.compression * 54;
-                if (this.ball.y + this.ball.radius > plungerTopY) {
-                    this.ball.y = plungerTopY - this.ball.radius;
-                    if (this.ball.vy > 0) this.ball.vy = 0;
+        // 2. 更新左右侧边复活挡板 20 秒复活倒计时
+        for (const gate of this.respawnGates) {
+            if (!gate.active) {
+                gate.timer -= dt;
+                if (gate.timer <= 0) {
+                    gate.active = true;
+                    gate.timer = 0;
+                    sfx.gateRespawn();
+                    const mid = gate.a.add(gate.b).mul(0.5);
+                    this.spawnParticles(mid.x, mid.y, '#00ff66', 18);
+                    this.addFloatingText(mid.x, mid.y - 16, `${gate.name}已复活!`, '#00ff66');
+                    this.logMission(`${gate.name} 能量护盾已重新上线！`);
                 }
             }
-
-            // 4. 静态墙体与圆弧导轨碰撞
-            this.resolveWallCollisions();
-
-            // 5. 旋转胶囊挡板精确碰撞（含角速度动量传递）
-            this.resolveFlipperCollisions();
-
-            // 6. 攻击蘑菇弹跳器 (Bumpers) 碰撞
-            this.resolveBumperCollisions();
-
-            // 7. 侧翼三角弹射器 (Slingshots) 碰撞
-            this.resolveSlingshotCollisions();
-
-            // 8. 高弹性橡胶防漏柱 (Rubber Posts) 碰撞
-            this.resolvePostCollisions();
-
-            // 9. 降落靶 (Drop Targets) 碰撞
-            this.resolveDropTargetCollisions();
-
-            // 10. 感应触发器检测（Rollover 通道、超空间黑洞、虫洞、轨道圈、双侧救球挡板）
-            this.checkSensors();
         }
 
-        // 记录银色钢球运动残影
-        this.ball.trail.push({ x: this.ball.x, y: this.ball.y });
-        if (this.ball.trail.length > 8) {
-            this.ball.trail.shift();
+        // 刷新仪表盘倒计时显示
+        this.updateDashboard();
+
+        // 3. 检测弹球是否意外掉回右侧发射通道底部并停稳，若是则自动允许再次蓄力发射
+        if (this.ball.active && !this.ball.inShooterLane) {
+            if (this.ball.pos.x >= 542 && this.ball.pos.x <= 582 && this.ball.pos.y >= 740 && this.ball.vel.len() < 180) {
+                this.ball.inShooterLane = true;
+                this.ball.pos = new Vec2(561, 780);
+                this.ball.vel = new Vec2(0, 0);
+                this.plunger.charge = 0;
+                this.plunger.charging = false;
+                this.logMission('弹球已回落至发射通道，请按 [↓ / S] 或发射键重新发射！');
+            }
         }
 
-        // 检测漏球 (Drain)
-        if (this.ball.y - this.ball.radius > H + 15) {
-            this.handleBallDrain();
+        // 发射器蓄力更新（开局或游戏中途回落均生效）
+        if (this.plunger.charging && this.ball.inShooterLane) {
+            this.plunger.charge = Math.min(this.plunger.maxCharge, this.plunger.charge + dt * 1.6);
+            this.ball.pos.x = 561;
+            this.ball.pos.y = 780 + this.plunger.charge * 55;
+            this.ball.vel = new Vec2(0, 0);
+        }
+
+        // 记录尾迹
+        if (this.ball.active) {
+            this.ball.trail.push({ x: this.ball.pos.x, y: this.ball.pos.y });
+            if (this.ball.trail.length > 14) this.ball.trail.shift();
+        }
+
+        // 4. 全自动防卡死监测系统（排除正在发射通道等待蓄力发射的情况）
+        if (this.ball.active && !this.ball.inShooterLane) {
+            this.ball.stuckPulseCooldown = Math.max(0, this.ball.stuckPulseCooldown - dt);
+            const speed = this.ball.vel.len();
+            const movedDist = this.ball.pos.sub(this.ball.lastAnchorPos).len();
+
+            if (speed < 130 || movedDist < 24) {
+                this.ball.lowSpeedTimer += dt;
+            } else {
+                this.ball.lowSpeedTimer = 0;
+                this.ball.lastAnchorPos = new Vec2(this.ball.pos.x, this.ball.pos.y);
+            }
+
+            if (this.ball.lowSpeedTimer >= 1.0 && this.ball.stuckPulseCooldown <= 0) {
+                this.ball.lowSpeedTimer = 0;
+                this.ball.stuckPulseCooldown = 1.2;
+                this.ball.lastAnchorPos = new Vec2(this.ball.pos.x, this.ball.pos.y);
+
+                // 如果卡在右侧发射通道内，直接触发发射推力将其送回顶部主球台
+                if (this.ball.pos.x >= 540) {
+                    this.ball.vel.x = 0;
+                    this.ball.vel.y = -1350;
+                    sfx.launch();
+                    this.spawnParticles(this.ball.pos.x, this.ball.pos.y, '#00ffaa', 20);
+                    this.addFloatingText(this.ball.pos.x - 30, this.ball.pos.y - 25, 'AUTO LAUNCH! 自动再发射', '#00ffaa');
+                    this.logMission('发射通道自动助推：弹球已重新射入主球台！');
+                } else {
+                    const toCenterX = (275 - this.ball.pos.x) * 1.8;
+                    this.ball.vel.x = Math.max(-450, Math.min(450, toCenterX + (Math.random() - 0.5) * 200));
+                    this.ball.vel.y = -620;
+
+                    sfx.antiStuckPulse();
+                    this.spawnParticles(this.ball.pos.x, this.ball.pos.y, '#00f3ff', 24);
+                    this.addFloatingText(this.ball.pos.x, this.ball.pos.y - 25, 'AUTO BOOST! 防卡死脉冲', '#00f3ff');
+                    this.flashBadge('antiStuckBadge');
+                    this.logMission('防卡死协议触发：电磁脉冲已将弹球重新注入高速轨道！');
+                }
+            }
+        }
+
+        // 8次物理子步进（Sub-stepping），防止高速穿模或卡死在挡板/墙壁缝隙中
+        const subSteps = 8;
+        const subDt = dt / subSteps;
+
+        for (let step = 0; step < subSteps; step++) {
+            this.stepPhysics(subDt);
         }
     }
 
-    updateFlippers(subDt) {
-        const flipperSpeed = 19.5; // 弧度/秒，干脆有力的抬起与回落速度
+    stepPhysics(dt) {
+        // 1. 更新挡板旋转角度与角速度
+        const flipperSpeed = 24;
         for (const f of this.flippers) {
-            const wantsUp = !this.tilted && (
-                f.id === 'left' ? this.input.leftFlipper : this.input.rightFlipper
-            );
-            const target = wantsUp ? f.activeAngle : f.restAngle;
+            const target = f.pressed ? f.activeAngle : f.restAngle;
             const prevAngle = f.angle;
-
-            if (Math.abs(target - f.angle) < flipperSpeed * subDt) {
+            if (Math.abs(target - f.angle) < flipperSpeed * dt) {
                 f.angle = target;
             } else {
-                f.angle += Math.sign(target - f.angle) * flipperSpeed * subDt;
+                f.angle += Math.sign(target - f.angle) * flipperSpeed * dt;
             }
-            f.angularVel = (f.angle - prevAngle) / subDt;
+            f.angularVel = (f.angle - prevAngle) / dt;
         }
-    }
 
-    resolveWallCollisions() {
-        const r = this.ball.radius;
+        if (!this.ball.active || this.ball.inShooterLane) return;
+
+        // 2. 施加重力与微弱空气阻力
+        this.ball.vel.y += this.gravity * dt;
+        this.ball.vel = this.ball.vel.mul(1 - 0.04 * dt);
+
+        const maxSpeed = 1650;
+        const curSpeed = this.ball.vel.len();
+        if (curSpeed > maxSpeed) {
+            this.ball.vel = this.ball.vel.norm().mul(maxSpeed);
+        }
+
+        // 积分位置
+        this.ball.pos = this.ball.pos.add(this.ball.vel.mul(dt));
+
+        // 3. 墙壁碰撞检测与斜坡滑行增强
         for (const w of this.walls) {
-            // 单向闸门处理：当球在发射道内向上冲出时允许穿过，其余方向阻挡
-            if (w.isOneWay) {
-                if (this.ball.vy < -150 && this.ball.x > 742) {
-                    continue;
-                }
+            if (w.oneWay && this.ball.pos.x > 528 && this.ball.vel.x < 0) {
+                continue;
             }
+            const closest = closestPointOnSegment(this.ball.pos, w.a, w.b);
+            const diff = this.ball.pos.sub(closest);
+            const dist = diff.len();
+            if (dist < this.ball.radius) {
+                const normal = dist > 0.0001 ? diff.norm() : new Vec2(0, -1);
+                this.ball.pos = closest.add(normal.mul(this.ball.radius + 0.2));
 
-            const cp = closestPointOnSegment(this.ball.x, this.ball.y, w.x1, w.y1, w.x2, w.y2);
-            const dx = this.ball.x - cp.x;
-            const dy = this.ball.y - cp.y;
-            const dist = Math.hypot(dx, dy);
-
-            if (dist < r && dist > 0.0001) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-                const overlap = r - dist;
-                this.ball.x += nx * overlap;
-                this.ball.y += ny * overlap;
-
-                const vn = this.ball.vx * nx + this.ball.vy * ny;
+                const vn = this.ball.vel.dot(normal);
                 if (vn < 0) {
-                    const bounce = w.restitution;
-                    this.ball.vx -= (1 + bounce) * vn * nx;
-                    this.ball.vy -= (1 + bounce) * vn * ny;
-                }
-            }
-        }
-    }
+                    const restitution = w.bounce || 0.75;
+                    this.ball.vel = this.ball.vel.sub(normal.mul((1 + restitution) * vn));
 
-    resolveFlipperCollisions() {
-        const ballR = this.ball.radius;
-        for (const f of this.flippers) {
-            const tipX = f.pivotX + Math.cos(f.angle) * f.length;
-            const tipY = f.pivotY + Math.sin(f.angle) * f.length;
-
-            const cp = closestPointOnSegment(this.ball.x, this.ball.y, f.pivotX, f.pivotY, tipX, tipY);
-            // 胶囊体插值半径（根部较粗、尖端较细）
-            const capR = f.baseRadius + (f.tipRadius - f.baseRadius) * cp.t;
-            const minDist = ballR + capR;
-
-            const dx = this.ball.x - cp.x;
-            const dy = this.ball.y - cp.y;
-            const dist = Math.hypot(dx, dy);
-
-            if (dist < minDist && dist > 0.0001) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-                const overlap = minDist - dist;
-
-                // 推离穿透
-                this.ball.x += nx * overlap;
-                this.ball.y += ny * overlap;
-
-                // 计算挡板接触点处的线速度矢量 v_surface = omega × r
-                const rx = cp.x - f.pivotX;
-                const ry = cp.y - f.pivotY;
-                const surfVx = -f.angularVel * ry;
-                const surfVy = f.angularVel * rx;
-
-                // 相对速度
-                const relVx = this.ball.vx - surfVx;
-                const relVy = this.ball.vy - surfVy;
-                const relVn = relVx * nx + relVy * ny;
-
-                if (relVn < 0) {
-                    // 当挡板正在向上猛击时给予额外弹射能量（越靠近尖端速度越快）
-                    const isSwingingUp = (f.side === -1 && f.angularVel < -1) || (f.side === 1 && f.angularVel > 1);
-                    const restitution = isSwingingUp ? 0.85 : 0.32;
-
-                    const impulse = -(1 + restitution) * relVn;
-                    this.ball.vx += impulse * nx;
-                    this.ball.vy += impulse * ny;
-
-                    if (isSwingingUp) {
-                        // 额外附加尖端抽击爆发力
-                        this.ball.vx += surfVx * 0.42;
-                        this.ball.vy += surfVy * 0.42;
+                    if (w.isSafeRail) {
+                        const tangent = w.b.sub(w.a).norm();
+                        if (this.ball.vel.dot(tangent) < 220) {
+                            this.ball.vel = this.ball.vel.add(tangent.mul(140));
+                        }
                     }
                 }
             }
         }
-    }
 
-    resolveBumperCollisions() {
-        const ballR = this.ball.radius;
-        const bumperColors = ['#38bdf8', '#fbbf24', '#f43f5e'];
-        const bumperPoints = [500, 1000, 2500];
+        // 3.5 左右侧边“20秒复活安全挡板”碰撞检测
+        for (const gate of this.respawnGates) {
+            if (!gate.active) continue;
+            const closest = closestPointOnSegment(this.ball.pos, gate.a, gate.b);
+            const diff = this.ball.pos.sub(closest);
+            const dist = diff.len();
+            if (dist < this.ball.radius + 4) {
+                // 挡板成功救球：向上方及场内强力弹回小球
+                this.ball.pos.y = gate.a.y - this.ball.radius - 5;
+                this.ball.vel = new Vec2(gate.bounceImpulse.x, gate.bounceImpulse.y);
 
-        for (const b of this.bumpers) {
-            const dx = this.ball.x - b.x;
-            const dy = this.ball.y - b.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = ballR + b.radius;
+                // 挡板暂时消失，进入 20 秒复活冷却
+                gate.active = false;
+                gate.timer = gate.respawnDuration;
 
-            if (dist < minDist && dist > 0.001) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-                this.ball.x = b.x + nx * (minDist + 1);
-                this.ball.y = b.y + ny * (minDist + 1);
-
-                // 强劲径向弹射冲量
-                const kickSpeed = 620 + b.level * 60;
-                this.ball.vx = nx * kickSpeed;
-                this.ball.vy = ny * kickSpeed;
-
-                b.flash = 1.0;
-                b.hits++;
-                if (b.hits >= 5 && b.level < 2) {
-                    b.hits = 0;
-                    b.level++;
-                }
-
-                this.sound.playBumper(b.level);
-                const pts = bumperPoints[b.level] * this.bonusMultiplier;
-                this.addScore(pts, b.x, b.y - 24, bumperColors[b.level]);
-                this.spawnSparks(b.x + nx * b.radius, b.y + ny * b.radius, [bumperColors[b.level], '#ffffff'], 14);
-                this.advanceMission(1, 1); // Target Practice 任务推进
+                sfx.gateBreak();
+                const mid = gate.a.add(gate.b).mul(0.5);
+                this.spawnParticles(mid.x, mid.y, '#00ff66', 24);
+                this.addScore(2000, mid.x, mid.y - 25, '#00ff66');
+                this.addFloatingText(mid.x, mid.y - 48, `${gate.name}救球! 20秒后复活`, '#fbbf24');
+                this.logMission(`${gate.name}成功拦截漏球！护盾暂时消失，20秒后自动复活！`);
             }
         }
-    }
 
-    resolveSlingshotCollisions() {
-        const ballR = this.ball.radius;
+        // 4. 三角形弹射器（Slingshots）碰撞
         for (const s of this.slingshots) {
-            const cp = closestPointOnSegment(this.ball.x, this.ball.y, s.ax, s.ay, s.bx, s.by);
-            const dx = this.ball.x - cp.x;
-            const dy = this.ball.y - cp.y;
-            const dist = Math.hypot(dx, dy);
-
-            if (dist < ballR + 4) {
-                const nx = s.nx;
-                const ny = s.ny;
-                this.ball.x = cp.x + nx * (ballR + 5);
-                this.ball.y = cp.y + ny * (ballR + 5);
-
-                // 横向猛烈弹开
-                this.ball.vx = nx * 680 + (Math.random() - 0.5) * 80;
-                this.ball.vy = ny * 540 - 140;
-
-                s.flash = 1.0;
-                this.sound.playSlingshot();
-                this.addScore(350 * this.bonusMultiplier, cp.x, cp.y - 16, '#fb923c');
-                this.spawnSparks(cp.x, cp.y, ['#fb923c', '#fef08a'], 12);
-            }
-        }
-    }
-
-    resolvePostCollisions() {
-        const ballR = this.ball.radius;
-        for (const p of this.posts) {
-            const dx = this.ball.x - p.x;
-            const dy = this.ball.y - p.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = ballR + p.radius;
-
-            if (dist < minDist && dist > 0.001) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-                this.ball.x = p.x + nx * (minDist + 1);
-                this.ball.y = p.y + ny * (minDist + 1);
-
-                const vn = this.ball.vx * nx + this.ball.vy * ny;
-                if (vn < 0) {
-                    const bounce = 0.85;
-                    this.ball.vx -= (1 + bounce) * vn * nx;
-                    this.ball.vy -= (1 + bounce) * vn * ny;
-                    // 给予轻微向上弹力防止贴柱死滑
-                    this.ball.vy -= 45;
-                }
-                p.flash = 1.0;
-                this.sound.playSlingshot();
-                this.addScore(150 * this.bonusMultiplier, p.x, p.y - 14, '#38bdf8');
-            }
-        }
-    }
-
-    resolveDropTargetCollisions() {
-        const ballR = this.ball.radius;
-        for (const t of this.dropTargets) {
-            if (t.down) continue;
-            const dx = Math.abs(this.ball.x - t.x);
-            const dy = Math.abs(this.ball.y - t.y);
-
-            if (dx < ballR + t.w * 0.65 && dy < ballR + t.h * 0.55) {
-                t.down = true;
-                t.flash = 1.0;
-                // 温和反弹
-                this.ball.vx = -this.ball.vx * 0.75 + (t.bank === 'left' ? 140 : -140);
-                this.ball.vy = this.ball.vy * 0.85;
-
-                // 检查同侧 3 个靶是否全部击落
-                const bankTargets = this.dropTargets.filter(item => item.bank === t.bank);
-                const allDown = bankTargets.every(item => item.down);
-
-                if (allDown) {
-                    this.sound.playTargetDrop(true);
-                    this.bonusMultiplier = Math.min(10, this.bonusMultiplier + 1);
-                    this.addScore(5000 * this.bonusMultiplier, t.x, t.y - 20, '#4ade80');
-                    this.setDMD(`BONUS ${this.bonusMultiplier}X UNLOCKED!`, "TARGET BANK CLEARED", 2.4);
-                    this.spawnSparks(t.x, t.y, ['#4ade80', '#ffffff'], 25);
-                    // 延迟重置该组靶牌
-                    setTimeout(() => {
-                        bankTargets.forEach(item => { item.down = false; });
-                    }, 900);
-                } else {
-                    this.sound.playTargetDrop(false);
-                    this.addScore(750 * this.bonusMultiplier, t.x, t.y - 16, '#38bdf8');
-                    this.spawnSparks(t.x, t.y, ['#38bdf8', '#ffffff'], 10);
-                }
-                this.advanceMission(2, 1); // Shield Recharge 任务推进
-            }
-        }
-    }
-
-    checkSensors() {
-        // 1. 顶部 3 条滚过通道 (Rollover Lanes)
-        this.rollovers.forEach((r, idx) => {
-            if (Math.hypot(this.ball.x - r.x, this.ball.y - r.y) < this.ball.radius + r.radius) {
-                if (!r.lit) {
-                    r.lit = true;
-                    this.fuel = Math.min(100, this.fuel + 20);
-                    this.sound.playRollover(idx);
-                    this.addScore(1000 * this.bonusMultiplier, r.x, r.y + 24, '#a855f7');
-                    this.advanceMission(0, 1); // Launch Training 任务推进
-
-                    // 若 3 条通道全部点亮
-                    if (this.rollovers.every(lane => lane.lit)) {
-                        this.rollovers.forEach(lane => { lane.lit = false; });
-                        this.bonusMultiplier = Math.min(10, this.bonusMultiplier + 1);
-                        this.extraBalls = Math.min(2, this.extraBalls + 1);
-                        this.leftKickbackActive = true;
-                        this.rightKickbackActive = true;
-                        this.sound.playFanfare();
-                        this.addScore(10000, 415, 155, '#fbbf24');
-                        this.setDMD(`LANES COMPLETE! ${this.bonusMultiplier}X`, "SHIELDS & EXTRA BALL!", 3.0);
+            const edges = [
+                [s.p1, s.p2, true],
+                [s.p2, s.p3, false],
+                [s.p3, s.p1, false]
+            ];
+            for (const [ea, eb, isActiveEdge] of edges) {
+                const closest = closestPointOnSegment(this.ball.pos, ea, eb);
+                const diff = this.ball.pos.sub(closest);
+                const dist = diff.len();
+                if (dist < this.ball.radius) {
+                    const normal = dist > 0.0001 ? diff.norm() : new Vec2(0, -1);
+                    this.ball.pos = closest.add(normal.mul(this.ball.radius + 0.3));
+                    const vn = this.ball.vel.dot(normal);
+                    if (vn < 0) {
+                        if (isActiveEdge) {
+                            this.ball.vel = normal.mul(s.power).add(new Vec2(0, -180));
+                            s.flash = 1.0;
+                            sfx.slingshot();
+                            this.addScore(500, closest.x, closest.y, '#00f3ff');
+                            this.spawnParticles(closest.x, closest.y, '#00f3ff', 10);
+                        } else {
+                            this.ball.vel = this.ball.vel.sub(normal.mul(1.8 * vn));
+                        }
                     }
                 }
             }
-        });
-
-        // 2. 超空间黑洞捕获 (Hyperspace Kickout Hole)
-        const hs = this.hyperspaceHole;
-        if (hs.cooldown <= 0 && Math.hypot(this.ball.x - hs.x, this.ball.y - hs.y) < hs.radius) {
-            this.ball.capturedTimer = 0.85;
-            this.ball.capturedX = hs.x;
-            this.ball.capturedY = hs.y;
-            this.ball.vx = 0;
-            this.ball.vy = 0;
-            this.fuel = Math.min(100, this.fuel + 35);
-            this.sound.playHyperspace(false);
-            this.addScore(7500 * this.bonusMultiplier, hs.x, hs.y - 25, '#c084fc');
-            this.setDMD("HYPERSPACE LOCK!", "CHARGING WARP DRIVE...", 1.8);
-            this.advanceMission(3, 1); // Hyperspace Jump 任务推进
         }
 
-        // 3. 虫洞瞬移传送门 (Wormhole)
-        const wh = this.wormhole;
-        if (wh.cooldown <= 0 && Math.hypot(this.ball.x - wh.x, this.ball.y - wh.y) < wh.radius) {
-            wh.cooldown = 2.0;
-            this.sound.playHyperspace(true);
-            this.spawnSparks(wh.x, wh.y, ['#38bdf8', '#ffffff'], 20);
-            this.ball.x = wh.exitX;
-            this.ball.y = wh.exitY;
-            this.ball.vx = -220;
-            this.ball.vy = 180;
-            this.spawnSparks(wh.exitX, wh.exitY, ['#38bdf8', '#ffffff'], 20);
-            this.addScore(5000 * this.bonusMultiplier, wh.exitX, wh.exitY - 18, '#38bdf8');
-            this.setDMD("WORMHOLE WARP!", "TELEPORT COMPLETE", 1.8);
-        }
-
-        // 4. 轨道环绕检测传感器 (Orbit Loop Sensor)
-        const orb = this.orbitSensor;
-        if (orb.cooldown <= 0 && Math.hypot(this.ball.x - orb.x, this.ball.y - orb.y) < orb.radius) {
-            orb.cooldown = 2.5;
-            this.sound.playRollover(3);
-            this.addScore(3000 * this.bonusMultiplier, orb.x + 30, orb.y, '#4ade80');
-            this.advanceMission(4, 1); // Orbit Patrol 任务推进
-        }
-
-        // 5. 左侧外通道保护挡板 (Left Kickback Shield)
-        if (this.leftKickbackActive && this.ball.x < 118 && this.ball.y > 685 && this.ball.vy > 0) {
-            this.leftKickbackActive = false;
-            this.ball.vy = -940;
-            this.ball.vx = 210;
-            this.sound.playPlungerLaunch(0.85);
-            this.spawnSparks(90, 700, ['#38bdf8', '#ffffff'], 26);
-            this.setDMD("LEFT KICKBACK SAVE!", "BALL RE-DEPLOYED!", 2.2);
-        }
-
-        // 6. 右侧外通道磁力保护挡板 (Right Mag-Save Kickback)
-        if (this.rightKickbackActive && this.ball.x > 672 && this.ball.x < 742 && this.ball.y > 685 && this.ball.vy > 0) {
-            this.rightKickbackActive = false;
-            this.ball.vy = -940;
-            this.ball.vx = -210;
-            this.sound.playPlungerLaunch(0.85);
-            this.spawnSparks(700, 700, ['#fbbf24', '#ffffff'], 26);
-            this.setDMD("RIGHT MAG-SAVE!", "BALL RE-DEPLOYED!", 2.2);
-        }
-    }
-
-    handleBallDrain() {
-        // 如果处于开球 12 秒自动救球护盾期内，免费重新发球不扣球数！
-        if (this.ballSaverTimer > 0 && !this.tilted) {
-            this.ballSaverTimer = 0;
-            this.sound.playFanfare();
-            this.ball.x = 768;
-            this.ball.y = 660;
-            this.ball.vx = 8;
-            this.ball.vy = -1250;
-            this.ball.inPlungerLane = true;
-            this.ball.trail = [];
-            this.setDMD("BALL SAVED! RE-DEPLOY", "AUTO-LAUNCH ENGAGED!", 2.8);
-            return;
-        }
-
-        this.sound.playDrain();
-        const endBonus = this.tilted ? 0 : this.bonusPool * this.bonusMultiplier;
-        if (endBonus > 0) {
-            this.score += endBonus;
-            if (this.score > this.highScore) {
-                this.highScore = this.score;
-                localStorage.setItem('space_cadet_highscore', String(this.highScore));
+        // 5. 圆形高能缓冲器（Bumpers）碰撞
+        for (const b of this.bumpers) {
+            const diff = this.ball.pos.sub(b.pos);
+            const dist = diff.len();
+            const minDist = this.ball.radius + b.radius;
+            if (dist < minDist) {
+                const normal = dist > 0.0001 ? diff.norm() : new Vec2(0, -1);
+                this.ball.pos = b.pos.add(normal.mul(minDist + 0.5));
+                // 强力弹开并附加微弱向上偏移，保持球台高能量活跃度
+                this.ball.vel = normal.mul(b.power).add(new Vec2(0, -90));
+                b.flash = 1.0;
+                sfx.bumper(b.score * 0.1);
+                this.addScore(b.score, b.pos.x, b.pos.y - b.radius, b.color);
+                this.spawnParticles(b.pos.x + normal.x * b.radius, b.pos.y + normal.y * b.radius, b.color, 14);
             }
         }
 
-        this.bonusMultiplier = 1;
-        this.bonusPool = 0;
+        // 6. 挡板（Flippers）碰撞与动量传递
+        for (const f of this.flippers) {
+            const tip = new Vec2(
+                f.pivot.x + Math.cos(f.angle) * f.length,
+                f.pivot.y + Math.sin(f.angle) * f.length
+            );
+            const closest = closestPointOnSegment(this.ball.pos, f.pivot, tip);
+            const diff = this.ball.pos.sub(closest);
+            const dist = diff.len();
+            const minDist = this.ball.radius + f.radius;
 
-        if (this.extraBalls > 0) {
-            this.extraBalls--;
-            this.setDMD("SHOOT AGAIN!", "EXTRA BALL LAUNCHED", 2.8);
-            this.resetBallToPlunger(true);
-        } else if (this.ballNumber < this.maxBalls) {
-            this.ballNumber++;
-            this.resetBallToPlunger(false);
-        } else {
-            this.gameOver = true;
-            this.setDMD("GAME OVER", "PRESS F2 OR SPACE TO REPLAY", 999);
+            if (dist < minDist) {
+                const normal = dist > 0.0001 ? diff.norm() : new Vec2(0, -1);
+                this.ball.pos = closest.add(normal.mul(minDist + 0.4));
+
+                // 计算碰撞点处挡板切线速度
+                const rVec = closest.sub(f.pivot);
+                const surfaceVel = rVec.perp().mul(f.angularVel);
+                const relVel = this.ball.vel.sub(surfaceVel);
+                const vn = relVel.dot(normal);
+
+                if (vn < 0) {
+                    const bounce = 0.65;
+                    const newRelVel = relVel.sub(normal.mul((1 + bounce) * vn));
+                    this.ball.vel = newRelVel.add(surfaceVel.mul(1.25));
+
+                    // 如果正在向上挥击挡板，额外赋予强劲向上击球速度
+                    if (Math.abs(f.angularVel) > 2) {
+                        this.ball.vel.y = Math.min(this.ball.vel.y, -780);
+                        this.spawnParticles(closest.x, closest.y, '#00ffaa', 8);
+                    }
+                }
+            }
+        }
+
+        // 7. 电磁加速带（Boosters）触发
+        for (const bst of this.boosters) {
+            if (bst.cooldown <= 0 && this.ball.pos.sub(bst.pos).len() < bst.radius + this.ball.radius) {
+                bst.cooldown = 0.35;
+                this.ball.vel = this.ball.vel.mul(0.35).add(bst.force);
+                sfx.booster();
+                this.addScore(750, bst.pos.x, bst.pos.y, bst.color);
+                this.spawnParticles(bst.pos.x, bst.pos.y, bst.color, 14);
+            }
+        }
+
+        // 8. 虫洞传送门（Wormholes）触发
+        for (const wh of this.wormholes) {
+            if (wh.cooldown <= 0 && this.ball.pos.sub(wh.pos).len() < wh.radius) {
+                // 冷却所有虫洞防止无限来回瞬移
+                this.wormholes.forEach(w => w.cooldown = 1.2);
+                this.spawnParticles(wh.pos.x, wh.pos.y, wh.color, 20);
+                this.ball.pos = new Vec2(wh.target.x, wh.target.y);
+                this.ball.vel = new Vec2((Math.random() - 0.5) * 400, -520);
+                this.spawnParticles(wh.target.x, wh.target.y, wh.color, 20);
+                sfx.wormhole();
+                this.addScore(3000, wh.target.x, wh.target.y - 20, '#e879f9');
+                this.logMission('虫洞跃迁成功！奖励 +3,000 分！');
+            }
+        }
+
+        // 9. 太空任务灯（Rollover Targets）触发
+        for (const t of this.targets) {
+            if (this.ball.pos.sub(t.pos).len() < t.radius + this.ball.radius) {
+                if (!t.lit) {
+                    t.lit = true;
+                    sfx.targetHit();
+                    this.addScore(1000, t.pos.x, t.pos.y, '#fbbf24');
+                    this.spawnParticles(t.pos.x, t.pos.y, '#fbbf24', 10);
+
+                    // 检查是否全部点亮
+                    if (this.targets.every(item => item.lit)) {
+                        this.multiplier++;
+                        this.fuelLevel = Math.min(5, this.fuelLevel + 1);
+                        this.targets.forEach(item => item.lit = false);
+                        this.addScore(10000, 275, 200, '#00ff66');
+                        this.logMission(`全任务灯点亮！得分倍率提升至 ${this.multiplier}X！`);
+                    }
+                }
+            }
+        }
+
+        // 10. 漏球检测（中央大通道 或 未激活护盾的左右外通道落出底部时触发）
+        if (this.ball.pos.y > this.worldHeight + 30) {
+            this.handleBallLost();
         }
     }
 
-    // ========================================================================
-    // 6. 2.5D 立体太空弹球台与右侧经典仪表盘渲染管线
-    // ========================================================================
+    handleBallLost() {
+        sfx.drain();
+        this.ballsLeft--;
+        this.fuelLevel = Math.max(1, this.fuelLevel - 1);
+        this.updateDashboard();
+
+        if (this.ballsLeft > 0) {
+            this.logMission(`弹球坠入深空！剩余 ${this.ballsLeft} 颗备用弹球，准备重新发射！`);
+            this.spawnBallInShooter();
+        } else {
+            this.state = 'GAMEOVER';
+            this.ball.active = false;
+            document.getElementById('overlayTitle').textContent = '任务结束 MISSION OVER';
+            document.getElementById('finalScoreBox').classList.remove('hidden');
+            document.getElementById('finalScoreText').textContent = this.score.toLocaleString();
+            document.getElementById('startBtn').textContent = '再来一局 (PLAY AGAIN)';
+            document.getElementById('gameOverlay').classList.remove('hidden');
+            this.logMission('所有备用弹球已耗尽，点击按钮开启新一轮太空任务。');
+        }
+    }
+
+    // ==================== 7. 复古太空霓虹渲染引擎 ====================
     render() {
         const ctx = this.ctx;
+        const cw = this.canvas.width;
+        const ch = this.canvas.height;
+
         ctx.save();
+        ctx.clearRect(0, 0, cw, ch);
 
-        // 整体深空金属底色
-        ctx.fillStyle = '#070b14';
-        ctx.fillRect(0, 0, W, H);
+        // 计算等比缩放与居中偏移，确保任何屏幕比例下球台完整不变形
+        const scale = Math.min(cw / this.worldWidth, ch / this.worldHeight);
+        const offsetX = (cw - this.worldWidth * scale) / 2 + this.shake.x * scale;
+        const offsetY = (ch - this.worldHeight * scale) / 2 + this.shake.y * scale;
 
-        // 应用震动偏移到左侧弹球台
-        ctx.save();
-        ctx.translate(this.shakeX, this.shakeY);
-        this.renderPlayfield(ctx);
-        ctx.restore();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
 
-        // 渲染右侧经典太空军校生仪表盘 (820 ~ 1200)
-        this.renderDashboard(ctx);
+        // 1. 绘制球台底板与太空星云网格
+        this.drawTableBackground(ctx);
 
-        // 暂停与游戏结束遮罩
-        if (this.paused) {
-            ctx.fillStyle = 'rgba(4, 8, 18, 0.72)';
-            ctx.fillRect(0, 0, TABLE_W, H);
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = '900 38px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('SYSTEM PAUSED', TABLE_W / 2, H / 2);
-        } else if (this.gameOver) {
-            ctx.fillStyle = 'rgba(4, 8, 18, 0.76)';
-            ctx.fillRect(35, 220, TABLE_W - 70, 340);
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(35, 220, TABLE_W - 70, 340);
+        // 2. 绘制电磁加速垫（Boosters）
+        this.drawBoosters(ctx);
 
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#f43f5e';
-            ctx.font = '900 44px "Orbitron", sans-serif';
-            ctx.fillText('MISSION COMPLETE', TABLE_W / 2, 295);
+        // 3. 绘制虫洞传送门（Wormholes）
+        this.drawWormholes(ctx);
 
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '700 24px "Orbitron", sans-serif';
-            ctx.fillText(`FINAL SCORE: ${this.score.toLocaleString()}`, TABLE_W / 2, 355);
+        // 4. 绘制任务指示灯（Targets）
+        this.drawTargets(ctx);
 
-            ctx.fillStyle = '#fbbf24';
-            ctx.font = '700 18px "Orbitron", sans-serif';
-            ctx.fillText(`FINAL RANK: ${RANKS[this.rankIndex]}`, TABLE_W / 2, 405);
+        // 5. 绘制墙壁与封闭导流安全斜坡
+        this.drawWalls(ctx);
 
-            ctx.fillStyle = '#4ade80';
-            ctx.font = '700 18px "Orbitron", sans-serif';
-            ctx.fillText('PRESS [F2] OR [SPACE] FOR NEW GAME', TABLE_W / 2, 485);
+        // 5.5 绘制两侧20秒复活安全挡板（激活态 / 20秒倒计时圆环）
+        this.drawRespawnGates(ctx);
+
+        // 6. 绘制三角形弹射器（Slingshots）
+        this.drawSlingshots(ctx);
+
+        // 7. 绘制圆形高能缓冲器（Bumpers）
+        this.drawBumpers(ctx);
+
+        // 8. 绘制发射器弹簧与通道
+        this.drawPlunger(ctx);
+
+        // 9. 绘制左右挡板（Flippers）与中央出口警示线
+        this.drawFlippers(ctx);
+
+        // 10. 绘制金属太空弹球与霓虹尾迹
+        if (this.ball.active) {
+            this.drawBall(ctx);
         }
+
+        // 11. 绘制粒子与浮动得分
+        this.drawEffects(ctx);
 
         ctx.restore();
     }
 
-    renderPlayfield(ctx) {
-        // 1. 弹球台木质/钛合金外框
-        const cabinetGrad = ctx.createLinearGradient(0, 0, TABLE_W, H);
-        cabinetGrad.addColorStop(0, '#1e293b');
-        cabinetGrad.addColorStop(0.5, '#0f172a');
-        cabinetGrad.addColorStop(1, '#020617');
-        ctx.fillStyle = cabinetGrad;
-        ctx.fillRect(0, 0, TABLE_W, H);
+    drawTableBackground(ctx) {
+        // 深空底色渐变
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, this.worldHeight);
+        bgGrad.addColorStop(0, '#090d24');
+        bgGrad.addColorStop(0.5, '#0c1230');
+        bgGrad.addColorStop(1, '#060918');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, this.worldWidth, this.worldHeight);
 
-        // 2. 弹球台内部深邃太空艺术插画底板
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(60, 770);
-        ctx.lineTo(60, 310);
-        ctx.arc(425, 310, 365, Math.PI, 0, false);
-        ctx.lineTo(790, 770);
-        ctx.closePath();
-        ctx.clip();
-
-        const bedGrad = ctx.createRadialGradient(415, 360, 40, 415, 420, 460);
-        bedGrad.addColorStop(0, '#172554');
-        bedGrad.addColorStop(0.55, '#0b132b');
-        bedGrad.addColorStop(1, '#050814');
-        ctx.fillStyle = bedGrad;
-        ctx.fillRect(50, 0, 750, H);
-
-        // 绘制复古科幻星云环与战术网格线
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
-        ctx.lineWidth = 1.5;
-        for (let r = 110; r <= 420; r += 75) {
+        // 科幻透视网格线
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.06)';
+        ctx.lineWidth = 1;
+        for (let x = 40; x <= 520; x += 40) {
             ctx.beginPath();
-            ctx.arc(415, 415, r, 0, Math.PI * 2);
+            ctx.moveTo(x, 80);
+            ctx.lineTo(x, 880);
+            ctx.stroke();
+        }
+        for (let y = 100; y <= 880; y += 40) {
+            ctx.beginPath();
+            ctx.moveTo(30, y);
+            ctx.lineTo(525, y);
             ctx.stroke();
         }
 
-        // 中央星际舰队徽章水印 (Space Cadet Emblem)
-        this.drawCenterEmblem(ctx, 415, 445);
+        // 中央太空舰队徽章水印
+        ctx.save();
+        ctx.translate(275, 580);
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.12)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 95, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -115);
+        ctx.lineTo(55, 45);
+        ctx.lineTo(0, 20);
+        ctx.lineTo(-55, 45);
+        ctx.closePath();
+        ctx.stroke();
 
-        // 绘制倍率指示灯矩阵 (2X, 3X, 5X, 8X, 10X)
-        const multLevels = [2, 3, 5, 8, 10];
-        multLevels.forEach((mVal, idx) => {
-            const mx = 315 + idx * 50;
-            const my = 565;
-            const active = this.bonusMultiplier >= mVal;
-            ctx.fillStyle = active ? '#fbbf24' : 'rgba(30, 41, 59, 0.75)';
-            ctx.beginPath();
-            ctx.arc(mx, my, 14, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = active ? '#fef08a' : '#475569';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.fillStyle = active ? '#0f172a' : '#64748b';
-            ctx.font = '900 10px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${mVal}X`, mx, my + 4);
-        });
-
+        ctx.fillStyle = 'rgba(0, 243, 255, 0.14)';
+        ctx.font = 'bold 14px Orbitron';
+        ctx.textAlign = 'center';
+        ctx.fillText('TACTICAL SHIELD PINBALL', 0, 122);
         ctx.restore();
 
-        // 3. 顶部 3 条滚过通道 (Rollover Lanes)
-        this.rollovers.forEach(r => {
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
-            ctx.fillStyle = r.lit ? '#a855f7' : 'rgba(30, 41, 59, 0.85)';
-            ctx.fill();
-            if (r.lit) {
-                ctx.shadowColor = '#d8b4fe';
-                ctx.shadowBlur = 16;
-            }
-            ctx.strokeStyle = r.lit ? '#f3e8ff' : '#64748b';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = r.lit ? '#ffffff' : '#94a3b8';
-            ctx.font = '900 12px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(r.label, r.x, r.y + 4);
-            ctx.restore();
-        });
-
-        // 4. 超空间黑洞与虫洞
-        this.drawHyperspaceHole(ctx);
-        this.drawWormhole(ctx);
-
-        // 6. 左右双侧外通道保护挡板指示 (Kickbacks) 与 开球救球护盾指示
-        if (this.leftKickbackActive) {
-            ctx.save();
-            ctx.fillStyle = '#38bdf8';
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 12;
-            ctx.fillRect(66, 690, 46, 10);
-            ctx.fillStyle = '#e0f2fe';
-            ctx.font = '700 8px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('SAVE', 89, 684);
-            ctx.restore();
-        }
-
-        if (this.rightKickbackActive) {
-            ctx.save();
-            ctx.fillStyle = '#fbbf24';
-            ctx.shadowColor = '#fbbf24';
-            ctx.shadowBlur = 12;
-            ctx.fillRect(678, 690, 46, 10);
-            ctx.fillStyle = '#fef08a';
-            ctx.font = '700 8px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('SAVE', 701, 684);
-            ctx.restore();
-        }
-
-        if (this.ballSaverTimer > 0) {
-            ctx.save();
-            const blink = Math.floor(performance.now() / 180) % 2 === 0;
-            ctx.fillStyle = blink ? '#4ade80' : '#15803d';
-            ctx.shadowColor = '#4ade80';
-            ctx.shadowBlur = 14;
-            ctx.beginPath();
-            ctx.arc(395, 742, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 8px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('SAVE', 395, 745);
-            ctx.restore();
-        }
-
-        // 7. 金属导流墙体与镀铬边框
+        // 两侧外通道警示标签
         ctx.save();
+        ctx.fillStyle = 'rgba(0, 255, 102, 0.25)';
+        ctx.font = 'bold 9px Orbitron';
+        ctx.textAlign = 'center';
+        ctx.fillText('OUTLANE', 48, 765);
+        ctx.fillText('OUTLANE', 505, 765);
+        ctx.restore();
+    }
+
+    drawRespawnGates(ctx) {
+        for (const gate of this.respawnGates) {
+            const mid = gate.a.add(gate.b).mul(0.5);
+            ctx.save();
+            if (gate.active) {
+                // 激活状态：高亮绿色能量屏障横梁
+                ctx.beginPath();
+                ctx.moveTo(gate.a.x, gate.a.y);
+                ctx.lineTo(gate.b.x, gate.b.y);
+                ctx.strokeStyle = '#00ff66';
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = '#00ff66';
+                ctx.shadowBlur = 16;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(gate.a.x, gate.a.y);
+                ctx.lineTo(gate.b.x, gate.b.y);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#00ff66';
+                ctx.font = 'bold 9px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.fillText('SHIELD', mid.x, mid.y - 10);
+            } else {
+                // 冷却消失状态：虚线轮廓 + 20秒复活进度环与秒数倒计时
+                ctx.beginPath();
+                ctx.moveTo(gate.a.x, gate.a.y);
+                ctx.lineTo(gate.b.x, gate.b.y);
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const progress = 1 - gate.timer / gate.respawnDuration;
+                ctx.beginPath();
+                ctx.arc(mid.x, mid.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = 'bold 11px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${Math.ceil(gate.timer)}s`, mid.x, mid.y);
+            }
+            ctx.restore();
+        }
+    }
+
+    drawWalls(ctx) {
         ctx.lineCap = 'round';
         for (const w of this.walls) {
-            ctx.beginPath();
-            ctx.moveTo(w.x1, w.y1);
-            ctx.lineTo(w.x2, w.y2);
-            if (w.isOneWay) {
-                ctx.strokeStyle = '#f59e0b';
-                ctx.lineWidth = 3;
-                ctx.setLineDash([5, 4]);
-            } else {
-                ctx.strokeStyle = w.tag === 'dome' ? '#38bdf8' : '#94a3b8';
-                ctx.lineWidth = w.tag === 'dome' ? 5 : 4;
-                ctx.setLineDash([]);
-            }
-            ctx.stroke();
-        }
-        ctx.restore();
-
-        // 8. 高弹性橡胶防漏柱 (Rubber Posts)
-        for (const p of this.posts) {
             ctx.save();
             ctx.beginPath();
-            ctx.arc(p.x, p.y, p.radius + p.flash * 2, 0, Math.PI * 2);
-            ctx.fillStyle = p.flash > 0 ? '#ffffff' : '#38bdf8';
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 10;
-            ctx.fill();
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2;
+            ctx.moveTo(w.a.x, w.a.y);
+            ctx.lineTo(w.b.x, w.b.y);
+            ctx.strokeStyle = w.color;
+            ctx.lineWidth = w.isSafeRail ? 7 : 5;
+            if (w.glow) {
+                ctx.shadowColor = w.color;
+                ctx.shadowBlur = w.isSafeRail ? 14 : 8;
+            }
+            ctx.stroke();
+
+            // 内部高光白芯
+            ctx.beginPath();
+            ctx.moveTo(w.a.x, w.a.y);
+            ctx.lineTo(w.b.x, w.b.y);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
             ctx.stroke();
             ctx.restore();
         }
+    }
 
-        // 9. 降落靶 (Drop Targets)
-        for (const t of this.dropTargets) {
-            ctx.save();
-            ctx.translate(t.x, t.y);
-            if (t.down) {
-                // 已击落槽位指示灯
-                ctx.fillStyle = '#1e293b';
-                ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
-                ctx.strokeStyle = '#4ade80';
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(-t.w / 2, -t.h / 2, t.w, t.h);
-            } else {
-                // 竖立立体靶牌
-                ctx.fillStyle = t.bank === 'left' ? '#0284c7' : '#d97706';
-                ctx.shadowColor = t.bank === 'left' ? '#38bdf8' : '#fbbf24';
-                ctx.shadowBlur = 10;
-                ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(-t.w / 2, -t.h / 2, t.w, t.h);
-            }
-            ctx.restore();
-        }
-
-        // 9. 侧翼三角弹性弹射器 (Slingshots)
+    drawSlingshots(ctx) {
         for (const s of this.slingshots) {
             ctx.save();
             ctx.beginPath();
-            ctx.moveTo(s.ax, s.ay);
-            ctx.lineTo(s.bx, s.by);
-            ctx.lineTo(s.cx, s.cy);
+            ctx.moveTo(s.p1.x, s.p1.y);
+            ctx.lineTo(s.p2.x, s.p2.y);
+            ctx.lineTo(s.p3.x, s.p3.y);
             ctx.closePath();
 
-            const sg = ctx.createLinearGradient(s.ax, s.ay, s.cx, s.cy);
-            sg.addColorStop(0, s.flash > 0 ? '#ffffff' : '#1e3a8a');
-            sg.addColorStop(1, '#0f172a');
-            ctx.fillStyle = sg;
+            ctx.fillStyle = s.flash > 0 ? 'rgba(0, 243, 255, 0.55)' : 'rgba(15, 23, 42, 0.9)';
             ctx.fill();
-            ctx.strokeStyle = '#64748b';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = s.flash > 0 ? '#ffffff' : '#00f3ff';
+            ctx.shadowColor = '#00f3ff';
+            ctx.shadowBlur = s.flash > 0 ? 20 : 8;
             ctx.stroke();
 
-            // 亮橙色高弹力橡皮筋（受击时向外绷紧发光）
+            // 弹射橡皮筋高光边
             ctx.beginPath();
-            ctx.moveTo(s.ax, s.ay);
-            const midX = (s.ax + s.bx) / 2 + s.nx * (s.flash * 9);
-            const midY = (s.ay + s.by) / 2 + s.ny * (s.flash * 9);
-            ctx.quadraticCurveTo(midX, midY, s.bx, s.by);
-            ctx.strokeStyle = s.flash > 0 ? '#fef08a' : '#f97316';
+            ctx.moveTo(s.p1.x, s.p1.y);
+            ctx.lineTo(s.p2.x, s.p2.y);
+            ctx.strokeStyle = '#ff007f';
             ctx.lineWidth = 5;
             ctx.stroke();
             ctx.restore();
         }
+    }
 
-        // 10. 顶部三座攻击蘑菇弹跳器 (Attack Bumpers)
-        const bColors = [
-            { fill: '#0284c7', glow: '#38bdf8', ring: '#bae6fd' },
-            { fill: '#d97706', glow: '#fbbf24', ring: '#fef08a' },
-            { fill: '#e11d48', glow: '#fb7185', ring: '#fecdd3' }
-        ];
+    drawBumpers(ctx) {
         for (const b of this.bumpers) {
-            const c = bColors[b.level];
-            const scale = 1 + b.flash * 0.16;
             ctx.save();
-            ctx.translate(b.x, b.y);
+            const scale = 1 + b.flash * 0.22;
+            ctx.translate(b.pos.x, b.pos.y);
             ctx.scale(scale, scale);
 
-            // 底座阴影
-            ctx.beginPath();
-            ctx.arc(0, 5, b.radius + 3, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-            ctx.fill();
-
-            // 发光蘑菇帽
+            // 外光环
             ctx.beginPath();
             ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
-            ctx.fillStyle = b.flash > 0.3 ? '#ffffff' : c.fill;
-            ctx.shadowColor = c.glow;
-            ctx.shadowBlur = 18 + b.flash * 16;
+            ctx.fillStyle = b.flash > 0 ? b.color : '#111827';
+            ctx.shadowColor = b.color;
+            ctx.shadowBlur = b.flash > 0 ? 25 : 12;
             ctx.fill();
 
             ctx.lineWidth = 4;
-            ctx.strokeStyle = c.ring;
+            ctx.strokeStyle = b.color;
             ctx.stroke();
 
-            // 内部金属环与文字
+            // 内圈霓虹环
             ctx.beginPath();
-            ctx.arc(0, 0, b.radius * 0.56, 0, Math.PI * 2);
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 10px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(b.label, 0, 4);
-            ctx.restore();
-        }
-
-        // 11. 机械弹簧发射拉杆 (Plunger)
-        this.drawPlunger(ctx);
-
-        // 12. 旋转胶囊挡板 (Flippers)
-        for (const f of this.flippers) {
-            this.drawFlipper(ctx, f);
-        }
-
-        // 13. 铬银色金属弹球与运动拖尾
-        this.drawSilverBall(ctx);
-
-        // 14. 撞击火花粒子与浮动得分数字
-        for (const p of this.particles) {
-            ctx.fillStyle = p.color;
-            ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-        }
-
-        ctx.font = '900 15px "Orbitron", sans-serif';
-        ctx.textAlign = 'center';
-        for (const ft of this.floatingTexts) {
-            ctx.fillStyle = ft.color;
-            ctx.shadowColor = '#000000';
-            ctx.shadowBlur = 4;
-            ctx.fillText(ft.text, ft.x, ft.y);
-            ctx.shadowBlur = 0;
-        }
-    }
-
-    drawCenterEmblem(ctx, cx, cy) {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.globalAlpha = 0.28;
-
-        // 经典太空军校生三角翼飞船徽章
-        ctx.beginPath();
-        ctx.moveTo(0, -75);
-        ctx.lineTo(58, 52);
-        ctx.lineTo(0, 26);
-        ctx.lineTo(-58, 52);
-        ctx.closePath();
-        ctx.fillStyle = '#38bdf8';
-        ctx.fill();
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = '#93c5fd';
-        ctx.font = '900 14px "Orbitron", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('SPACE CADET', 0, 82);
-        ctx.restore();
-    }
-
-    drawHyperspaceHole(ctx) {
-        const hs = this.hyperspaceHole;
-        ctx.save();
-        ctx.translate(hs.x, hs.y);
-        const r = hs.radius + Math.sin(hs.pulse) * 2;
-
-        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 8);
-        g.addColorStop(0, '#000000');
-        g.addColorStop(0.65, '#581c87');
-        g.addColorStop(1, 'rgba(192, 132, 252, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, r + 8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, hs.radius - 4, 0, Math.PI * 2);
-        ctx.fillStyle = '#020617';
-        ctx.fill();
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.fillStyle = '#e9d5ff';
-        ctx.font = '700 8px "Orbitron", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('WARP', 0, 32);
-        ctx.restore();
-    }
-
-    drawWormhole(ctx) {
-        const wh = this.wormhole;
-        ctx.save();
-        // 入口漩涡
-        ctx.beginPath();
-        ctx.arc(wh.x, wh.y, wh.radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#082f49';
-        ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = '700 8px "Orbitron", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('WORMHOLE', wh.x, wh.y + 30);
-
-        // 出口信标
-        ctx.beginPath();
-        ctx.arc(wh.exitX, wh.exitY, 13, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    drawPlunger(ctx) {
-        const px = this.plunger.x;
-        const topY = this.plunger.baseY - 16 + this.plunger.compression * 54;
-        const bottomY = 768;
-
-        ctx.save();
-        // 弹簧螺旋线圈
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        const coils = 9;
-        for (let i = 0; i <= coils; i++) {
-            const t = i / coils;
-            const cy = topY + 8 + (bottomY - topY - 12) * t;
-            const cx = px + (i % 2 === 0 ? -10 : 10);
-            if (i === 0) ctx.moveTo(px, topY + 6);
-            else ctx.lineTo(cx, cy);
-        }
-        ctx.stroke();
-
-        // 顶部红色橡胶撞击头
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(px - 14, topY, 28, 10);
-        ctx.strokeStyle = '#fca5a5';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px - 14, topY, 28, 10);
-        ctx.restore();
-    }
-
-    drawFlipper(ctx, f) {
-        ctx.save();
-        ctx.translate(f.pivotX, f.pivotY);
-        ctx.rotate(f.angle);
-
-        // 投影
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.beginPath();
-        ctx.arc(0, 5, f.baseRadius, 0, Math.PI * 2);
-        ctx.arc(f.length, 5, f.tipRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 立体楔形挡板主体
-        ctx.beginPath();
-        ctx.arc(0, 0, f.baseRadius, Math.PI * 0.5, Math.PI * 1.5);
-        ctx.lineTo(f.length, -f.tipRadius);
-        ctx.arc(f.length, 0, f.tipRadius, -Math.PI * 0.5, Math.PI * 0.5);
-        ctx.closePath();
-
-        const fg = ctx.createLinearGradient(0, -f.baseRadius, 0, f.baseRadius);
-        fg.addColorStop(0, '#f8fafc');
-        fg.addColorStop(0.5, '#cbd5e1');
-        fg.addColorStop(1, '#64748b');
-        ctx.fillStyle = fg;
-        ctx.fill();
-
-        // 红色橡胶包边
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // 轴心金属铆钉
-        ctx.beginPath();
-        ctx.arc(0, 0, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#1e293b';
-        ctx.fill();
-        ctx.restore();
-    }
-
-    drawSilverBall(ctx) {
-        const b = this.ball;
-        // 运动残影
-        for (let i = 0; i < b.trail.length; i++) {
-            const pt = b.trail[i];
-            const alpha = ((i + 1) / b.trail.length) * 0.22;
-            ctx.fillStyle = `rgba(186, 230, 253, ${alpha})`;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, b.radius * 0.85, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        ctx.save();
-        // 球体投影
-        ctx.beginPath();
-        ctx.arc(b.x + 3, b.y + 5, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fill();
-
-        // 铬银色高光金属球体
-        const bg = ctx.createRadialGradient(
-            b.x - b.radius * 0.35,
-            b.y - b.radius * 0.35,
-            2,
-            b.x,
-            b.y,
-            b.radius
-        );
-        bg.addColorStop(0, '#ffffff');
-        bg.addColorStop(0.3, '#e2e8f0');
-        bg.addColorStop(0.75, '#64748b');
-        bg.addColorStop(1, '#1e293b');
-
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = bg;
-        ctx.fill();
-        ctx.restore();
-    }
-
-    // ========================================================================
-    // 7. 右侧经典 Space Cadet 仪表盘 (820 ~ 1200, 宽 380px)
-    // ========================================================================
-    renderDashboard(ctx) {
-        const panelX = HUD_X;
-        const panelW = W - HUD_X; // 380
-
-        // 1. 拉丝深色金属面板底色
-        const bg = ctx.createLinearGradient(panelX, 0, W, H);
-        bg.addColorStop(0, '#1e293b');
-        bg.addColorStop(0.5, '#0f172a');
-        bg.addColorStop(1, '#090d16');
-        ctx.fillStyle = bg;
-        ctx.fillRect(panelX, 0, panelW, H);
-
-        // 左侧金属分隔条
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(panelX, 0, 4, H);
-
-        // 2. 顶部经典游戏标题徽牌
-        ctx.save();
-        ctx.fillStyle = '#020617';
-        ctx.fillRect(panelX + 20, 18, panelW - 40, 68);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(panelX + 20, 18, panelW - 40, 68);
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '900 22px "Orbitron", sans-serif';
-        ctx.fillText('SPACE CADET', panelX + panelW / 2, 48);
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = '700 12px "Orbitron", sans-serif';
-        ctx.fillText('3D PINBALL COMMAND CONSOLE', panelX + panelW / 2, 72);
-        ctx.restore();
-
-        // 3. 经典绿色荧光 LCD 点阵显示屏 (DMD)
-        const dmdX = panelX + 20;
-        const dmdY = 102;
-        const dmdW = panelW - 40;
-        const dmdH = 165;
-
-        ctx.save();
-        ctx.fillStyle = '#031409';
-        ctx.fillRect(dmdX, dmdY, dmdW, dmdH);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(dmdX, dmdY, dmdW, dmdH);
-
-        // 点阵网格纹理
-        ctx.fillStyle = 'rgba(34, 197, 94, 0.06)';
-        for (let gx = dmdX + 6; gx < dmdX + dmdW - 4; gx += 4) {
-            ctx.fillRect(gx, dmdY + 4, 2, dmdH - 8);
-        }
-
-        // 实时得分大数字
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#4ade80';
-        ctx.shadowColor = '#22c55e';
-        ctx.shadowBlur = 10;
-        ctx.font = '700 36px "Share Tech Mono", monospace';
-        ctx.fillText(this.score.toLocaleString(), dmdX + dmdW - 16, dmdY + 46);
-
-        // 最高分与球数
-        ctx.shadowBlur = 0;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#86efac';
-        ctx.font = '700 14px "Share Tech Mono", monospace';
-        ctx.fillText(`HIGH: ${this.highScore.toLocaleString()}`, dmdX + 14, dmdY + 74);
-
-        ctx.textAlign = 'right';
-        ctx.fillText(`BALL ${this.ballNumber}/${this.maxBalls}${this.extraBalls > 0 ? ' +1' : ''}`, dmdX + dmdW - 14, dmdY + 74);
-
-        // 分隔线
-        ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(dmdX + 12, dmdY + 86);
-        ctx.lineTo(dmdX + dmdW - 12, dmdY + 86);
-        ctx.stroke();
-
-        // 动态状态播报
-        ctx.textAlign = 'center';
-        ctx.fillStyle = this.tilted ? '#f43f5e' : '#4ade80';
-        ctx.font = '700 18px "Share Tech Mono", monospace';
-        ctx.fillText(this.dmdMessage, dmdX + dmdW / 2, dmdY + 118);
-
-        ctx.fillStyle = '#bbf7d0';
-        ctx.font = '700 14px "Share Tech Mono", monospace';
-        ctx.fillText(this.dmdSubMessage, dmdX + dmdW / 2, dmdY + 144);
-        ctx.restore();
-
-        // 4. 太空军衔徽章环 (9 Rank LED Circle)
-        const ringCx = panelX + panelW / 2;
-        const ringCy = 390;
-        const ringR = 82;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(ringCx, ringCy, ringR + 22, 0, Math.PI * 2);
-        ctx.fillStyle = '#090d16';
-        ctx.fill();
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // 绘制 9 颗军衔指示灯
-        for (let i = 0; i < RANKS.length; i++) {
-            const angle = -Math.PI / 2 + (i / RANKS.length) * Math.PI * 2;
-            const lx = ringCx + Math.cos(angle) * ringR;
-            const ly = ringCy + Math.sin(angle) * ringR;
-            const unlocked = i <= this.rankIndex;
-
-            ctx.beginPath();
-            ctx.arc(lx, ly, 10, 0, Math.PI * 2);
-            ctx.fillStyle = unlocked ? '#fbbf24' : '#1e293b';
-            if (unlocked) {
-                ctx.shadowColor = '#f59e0b';
-                ctx.shadowBlur = 12;
-            }
-            ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = unlocked ? '#fef08a' : '#475569';
+            ctx.arc(0, 0, b.radius * 0.62, 0, Math.PI * 2);
+            ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            ctx.fillStyle = unlocked ? '#0f172a' : '#64748b';
-            ctx.font = '900 9px "Orbitron", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(String(i + 1), lx, ly + 3);
+            if (b.label) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 8px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(b.label, 0, 0);
+            }
+            ctx.restore();
         }
+    }
 
-        // 中央当前军衔名称
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '700 10px "Orbitron", sans-serif';
-        ctx.fillText('CURRENT RANK', ringCx, ringCy - 12);
+    drawBoosters(ctx) {
+        const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+        for (const bst of this.boosters) {
+            ctx.save();
+            ctx.translate(bst.pos.x, bst.pos.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, bst.radius, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(0, 243, 255, ${0.12 + pulse * 0.15})`;
+            ctx.fill();
+            ctx.strokeStyle = bst.color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
 
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = '900 13px "Orbitron", sans-serif';
-        ctx.fillText(RANKS[this.rankIndex], ringCx, ringCy + 10);
-        ctx.restore();
+            // 箭头指示推力方向
+            const angle = Math.atan2(bst.force.y, bst.force.x);
+            ctx.rotate(angle);
+            ctx.setLineDash([]);
+            ctx.fillStyle = bst.color;
+            ctx.beginPath();
+            ctx.moveTo(8, 0);
+            ctx.lineTo(-5, -6);
+            ctx.lineTo(-2, 0);
+            ctx.lineTo(-5, 6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    }
 
-        // 5. 飞船燃料槽 (Fuel Gauge) 与 奖金倍率池 (Bonus Pool)
-        const gaugeX = panelX + 24;
-        const gaugeY = 522;
-        const gaugeW = panelW - 48;
+    drawWormholes(ctx) {
+        const rot = performance.now() * 0.004;
+        for (const wh of this.wormholes) {
+            ctx.save();
+            ctx.translate(wh.pos.x, wh.pos.y);
+            ctx.rotate(rot);
+
+            const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, wh.radius);
+            grad.addColorStop(0, '#000000');
+            grad.addColorStop(0.6, wh.color);
+            grad.addColorStop(1, 'transparent');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, wh.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, wh.radius * 0.7, 0, Math.PI * 1.3);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    drawTargets(ctx) {
+        for (const t of this.targets) {
+            ctx.save();
+            ctx.translate(t.pos.x, t.pos.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+            ctx.fillStyle = t.lit ? '#fbbf24' : 'rgba(251, 191, 36, 0.15)';
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = t.lit ? 15 : 0;
+            ctx.fill();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = t.lit ? '#000000' : '#fbbf24';
+            ctx.font = 'bold 10px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(t.label, 0, 0);
+            ctx.restore();
+        }
+    }
+
+    drawPlunger(ctx) {
+        const x = 561;
+        const topY = 795 + this.plunger.charge * 55;
+        const bottomY = 856;
 
         ctx.save();
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '700 11px "Orbitron", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(`FUEL RESERVES: ${Math.round(this.fuel)}%`, gaugeX, gaugeY);
+        // 弹簧线圈
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const coils = 6;
+        for (let i = 0; i <= coils; i++) {
+            const y = topY + ((bottomY - topY) * i) / coils;
+            const offset = i % 2 === 0 ? -10 : 10;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x + offset, y);
+        }
+        ctx.stroke();
 
-        ctx.fillStyle = '#020617';
-        ctx.fillRect(gaugeX, gaugeY + 8, gaugeW, 20);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(gaugeX, gaugeY + 8, gaugeW, 20);
-
-        const fuelColor = this.fuel > 50 ? '#22c55e' : this.fuel > 25 ? '#f59e0b' : '#ef4444';
-        ctx.fillStyle = fuelColor;
-        ctx.fillRect(gaugeX + 3, gaugeY + 11, (gaugeW - 6) * (this.fuel / 100), 14);
-
-        // 奖金池与倍率显示
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(gaugeX, 574, gaugeW, 56);
-        ctx.strokeStyle = '#334155';
-        ctx.strokeRect(gaugeX, 574, gaugeW, 56);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '700 12px "Orbitron", sans-serif';
-        ctx.fillText(`MULTIPLIER: ${this.bonusMultiplier}X`, gaugeX + 12, 597);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillText(`BONUS POOL: ${this.bonusPool.toLocaleString()}`, gaugeX + 12, 619);
-
-        // 6. 弹簧发射蓄力条与任务简报卡
-        const mission = MISSIONS[this.missionIndex];
-        ctx.fillStyle = '#020617';
-        ctx.fillRect(gaugeX, 646, gaugeW, 132);
-        ctx.strokeStyle = '#1e3a8a';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(gaugeX, 646, gaugeW, 132);
-
-        ctx.fillStyle = '#60a5fa';
-        ctx.font = '900 12px "Orbitron", sans-serif';
-        ctx.fillText(`ACTIVE MISSION [${this.missionProgress}/${mission.targetHits}]`, gaugeX + 12, 670);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 13px "Orbitron", sans-serif';
-        ctx.fillText(mission.name, gaugeX + 12, 694);
-
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '700 11px "Share Tech Mono", monospace';
-        ctx.fillText(mission.desc, gaugeX + 12, 716);
-
-        // 发射弹簧蓄力指示条
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = '700 11px "Orbitron", sans-serif';
-        ctx.fillText(`PLUNGER THRUST: ${Math.round(this.plunger.compression * 100)}%`, gaugeX + 12, 744);
-
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(gaugeX + 12, 752, gaugeW - 24, 14);
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(gaugeX + 12, 752, (gaugeW - 24) * this.plunger.compression, 14);
+        // 发射撞针头
+        ctx.fillStyle = this.plunger.charging ? '#00ffaa' : '#38bdf8';
+        ctx.fillRect(x - 14, topY - 6, 28, 8);
         ctx.restore();
+    }
+
+    drawFlippers(ctx) {
+        // 绘制两块挡板之间的中央落球区域标识线（已适当增宽）
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 0, 127, 0.38)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(212, 895);
+        ctx.lineTo(338, 895);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 0, 127, 0.55)';
+        ctx.font = 'bold 9px Orbitron';
+        ctx.textAlign = 'center';
+        ctx.fillText('CENTER DRAIN', 275, 912);
+        ctx.restore();
+
+        // 绘制左右机械挡板
+        for (const f of this.flippers) {
+            ctx.save();
+            ctx.translate(f.pivot.x, f.pivot.y);
+            ctx.rotate(f.angle);
+
+            // 挡板外发光
+            ctx.shadowColor = '#00f3ff';
+            ctx.shadowBlur = f.pressed ? 18 : 8;
+
+            // 锥形挡板主体
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius + 3, Math.PI * 0.5, Math.PI * 1.5);
+            ctx.lineTo(f.length, -f.radius + 2);
+            ctx.arc(f.length, 0, f.radius - 2, -Math.PI * 0.5, Math.PI * 0.5);
+            ctx.closePath();
+
+            const grad = ctx.createLinearGradient(0, -10, 0, 10);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.5, '#38bdf8');
+            grad.addColorStop(1, '#1d4ed8');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ff007f';
+            ctx.stroke();
+
+            // 轴心铆钉
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff007f';
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    drawBall(ctx) {
+        // 绘制霓虹运动尾迹
+        for (let i = 0; i < this.ball.trail.length; i++) {
+            const pt = this.ball.trail[i];
+            const ratio = (i + 1) / this.ball.trail.length;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, this.ball.radius * ratio * 0.75, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(0, 243, 255, ${ratio * 0.25})`;
+            ctx.fill();
+        }
+
+        // 绘制 3D 金属光泽太空弹球
+        ctx.save();
+        ctx.translate(this.ball.pos.x, this.ball.pos.y);
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 12;
+
+        const ballGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, this.ball.radius);
+        ballGrad.addColorStop(0, '#ffffff');
+        ballGrad.addColorStop(0.35, '#e2e8f0');
+        ballGrad.addColorStop(0.8, '#64748b');
+        ballGrad.addColorStop(1, '#1e293b');
+
+        ctx.fillStyle = ballGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    drawEffects(ctx) {
+        // 粒子
+        for (const p of this.particles) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 浮动得分与提示文字
+        for (const ft of this.floatingTexts) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.fillStyle = ft.color;
+            ctx.shadowColor = '#000000';
+            ctx.shadowBlur = 4;
+            ctx.font = 'bold 14px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+        }
     }
 }
 
-// ============================================================================
-// 8. 启动游戏主循环
-// ============================================================================
+// ==================== 8. 启动主循环 ====================
 window.onload = function () {
     const canvas = document.getElementById('pinballCanvas');
-    const game = new SpaceCadetPinball(canvas);
+    const game = new SpacePinballGame(canvas);
 
     let lastTime = performance.now();
-    function loop(now) {
-        const dt = Math.min(0.033, (now - lastTime) / 1000);
+    function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
 
         game.update(dt);
         game.render();
 
-        requestAnimationFrame(loop);
+        requestAnimationFrame(gameLoop);
     }
 
-    requestAnimationFrame(loop);
+    requestAnimationFrame(gameLoop);
 };
 </script>
 </body>
