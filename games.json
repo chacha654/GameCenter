@@ -1,0 +1,30 @@
+[
+  {
+    "name": "The Tower",
+    "url": "./The Tower/"
+  },
+  {
+    "name": "contra",
+    "url": "./contra/"
+  },
+  {
+    "name": "galaxian",
+    "url": "./galaxian/"
+  },
+  {
+    "name": "gomoku",
+    "url": "./gomoku/"
+  },
+  {
+    "name": "matching",
+    "url": "./matching/"
+  },
+  {
+    "name": "nonogram",
+    "url": "./nonogram/"
+  },
+  {
+    "name": "pinball",
+    "url": "./pinball/"
+  }
+]
