@@ -707,6 +707,7 @@
             this.keys = { left: false, right: false, fire: false };
             this.mouseEnabled = true;
             this.mouseTargetX = null;
+            this.mouseFiring = false;
 
             // 星空背景粒子 (三层视差，模拟经典街机深空闪烁星点)
             this.stars = [];
@@ -812,14 +813,30 @@
             });
 
             this.canvas.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+
                 this.sound.init();
+
                 if (this.state === 'TITLE' || this.state === 'GAME_OVER') {
                     this.startNewGame();
                 } else if (this.state === 'PLAYING' && !this.paused && this.mouseEnabled) {
+                    this.mouseFiring = true;
                     this.tryFirePlayerBullet();
                 }
             });
-        }
+
+            // 松开鼠标停止射击
+            window.addEventListener('mouseup', (e) => {
+                if (e.button === 0) {
+                    this.mouseFiring = false;
+                }
+            });
+
+            // 鼠标移出窗口也停止射击
+            window.addEventListener('blur', () => {
+                this.mouseFiring = false;
+            });
+            }
 
         togglePause() {
             if (this.state === 'PLAYING' || this.state === 'STAGE_INTRO') {
@@ -1157,6 +1174,11 @@
 
             // 更新玩家移动
             this.updatePlayer(dt);
+
+            // 按住鼠标左键持续自动射击
+            if (this.mouseFiring && this.mouseEnabled && !this.paused) {
+                this.tryFirePlayerBullet();
+            }
 
             // 更新玩家单发子弹
             this.updatePlayerBullet(dt);

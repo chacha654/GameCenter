@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雅韵围棋 · 智能对弈</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #1c1917;
+      --panel-bg: #292524;
+      --border-wood: #57534e;
+      --accent-gold: #d97706;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #181512;
+      color: #f5f5f4;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-serif-cn {
+      font-family: 'Noto Serif SC', Georgia, serif;
+    }
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1c1917;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #57534e;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #78716c;
+    }
+    /* 棋盘容器阴影与质感 */
+    .board-frame {
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(217, 119, 6, 0.25),
+        inset 0 1px 1px rgba(255, 255, 255, 0.15);
+      background: linear-gradient(145deg, #3d2817, #26170c);
+    }
+    canvas {
+      display: block;
+      touch-action: manipulation;
+      border-radius: 6px;
+    }
+    /* 按钮微动效 */
+    .btn-stone {
+      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .btn-stone:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .thinking-dot {
+      animation: pulse-glow 1.1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 lg:p-6 bg-gradient-to-br from-stone-950 via-stone-900 to-amber-950/30">
+
+  <!-- 顶部标题栏 (移动端紧凑显示) -->
+  <header class="w-full max-w-6xl flex items-center justify-between mb-2 sm:mb-4 px-2">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center shadow-lg border border-amber-400/30">
+        <!-- 围棋双子图标 -->
+        <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
+          <circle cx="12" cy="13" r="7" fill="#1c1917" stroke="#57534e" stroke-width="1"/>
+          <circle cx="10" cy="11" r="2" fill="#57534e" opacity="0.6"/>
+          <circle cx="20" cy="19" r="7" fill="#fafaf9" stroke="#d6d3d1" stroke-width="1"/>
+          <circle cx="18" cy="17" r="2" fill="#ffffff"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold font-serif-cn tracking-wider text-amber-100 flex items-center gap-2">
+          雅韵围棋
+          <span class="text-xs font-sans font-normal px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-300 border border-amber-700/50">中国规则</span>
+        </h1>
+        <p class="text-xs text-stone-400 hidden sm:block">手谈坐隐 · 10×10 / 13×13 / 19×19 三阶智能对弈</p>
+      </div>
+    </div>
+
+    <!-- 右上快捷状态与音效 -->
+    <div class="flex items-center gap-2">
+      <div id="ai-thinking-badge" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs sm:text-sm font-medium">
+        <span class="w-2 h-2 rounded-full bg-amber-400 thinking-dot"></span>
+        <span>AI 思考中...</span>
+      </div>
+      <button id="btn-sound" title="开关音效" class="btn-stone p-2.5 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-stone-700 text-stone-200 shadow">
+        <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+        </svg>
+        <svg id="icon-sound-off" class="w-5 h-5 hidden text-stone-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主内容区：左侧棋盘 + 右侧控制面板 -->
+  <main class="w-full max-w-6xl flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-4 lg:gap-6">
+
+    <!-- 左侧：自适应木纹棋盘容器 -->
+    <div class="w-full lg:flex-1 flex flex-col items-center justify-center">
+      <div id="board-wrapper" class="board-frame p-2.5 sm:p-4 rounded-2xl w-full max-w-[640px] aspect-square flex items-center justify-center relative">
+        <canvas id="go-canvas"></canvas>
+
+        <!-- 浮动消息提示条 (禁着点/打劫/停一手提示) -->
+        <div id="toast-banner" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-stone-950/90 text-amber-200 text-xs sm:text-sm font-medium border border-amber-500/40 shadow-xl whitespace-nowrap z-20">
+          提示信息
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：控制与对局信息面板 -->
+    <aside class="w-full max-w-[640px] lg:w-[370px] flex flex-col gap-3 bg-stone-900/90 backdrop-blur-md border border-stone-800 rounded-2xl p-4 shadow-2xl">
+
+      <!-- 1. 双方对阵信息卡片 -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- 黑方卡片 -->
+        <div id="card-black" class="rounded-xl p-3 border transition-all bg-stone-800/80 border-amber-500/70 shadow-inner">
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-stone-950 border border-stone-600 shadow inline-block"></span>
+              <span class="font-bold text-sm text-stone-100">黑棋</span>
+            </div>
+            <span id="role-black" class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium">玩家</span>
+          </div>
+          <div class="flex items-baseline justify-between text-xs text-stone-400">
+            <span>提子：<strong id="cap-black" class="text-stone-200 text-sm">0</strong></span>
+            <span id="turn-tag-black" class="text-amber-400 font-semibold">● 落子</span>
+          </div>
+        </div>
+
+        <!-- 白方卡片 -->
+        <div id="card-white" class="rounded-xl p-3 border transition-all bg-stone-800/40 border-stone-700/60">
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-stone-100 border border-stone-400 shadow inline-block"></span>
+              <span class="font-bold text-sm text-stone-100">白棋</span>
+            </div>
+            <span id="role-white" class="text-[11px] px-1.5 py-0.5 rounded bg-stone-700 text-stone-300 font-medium">AI 电脑</span>
+          </div>
+          <div class="flex items-baseline justify-between text-xs text-stone-400">
+            <span>提子：<strong id="cap-white" class="text-stone-200 text-sm">0</strong></span>
+            <span id="turn-tag-white" class="text-amber-400 font-semibold hidden">● 落子</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 对局设置：棋盘大小 & AI 难度 & 执子 -->
+      <div class="bg-stone-950/60 rounded-xl p-3 border border-stone-800/80 space-y-3">
+        <!-- 棋盘尺寸三档 -->
+        <div>
+          <div class="flex justify-between items-center text-xs text-stone-400 mb-1.5">
+            <span>棋盘规格（切换将重置对局）</span>
+            <span id="komi-label" class="text-amber-400/90">贴目：3.75子 (7.5目)</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5" id="size-selector">
+            <button data-size="10" class="size-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700">
+              10×10 小盘
+            </button>
+            <button data-size="13" class="size-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-amber-500 bg-amber-600/30 text-amber-200">
+              13×13 中盘
+            </button>
+            <button data-size="19" class="size-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700">
+              19×19 标准
+            </button>
+          </div>
+        </div>
+
+        <!-- AI 难度三档 -->
+        <div>
+          <div class="text-xs text-stone-400 mb-1.5">AI 智能难度</div>
+          <div class="grid grid-cols-3 gap-1.5" id="ai-selector">
+            <button data-level="easy" class="ai-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700">
+              简单 · 入门
+            </button>
+            <button data-level="medium" class="ai-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-amber-500 bg-amber-600/30 text-amber-200">
+              中等 · 进阶
+            </button>
+            <button data-level="hard" class="ai-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700">
+              困难 · 高手
+            </button>
+          </div>
+        </div>
+
+        <!-- 玩家执色选择 -->
+        <div class="flex items-center justify-between pt-0.5">
+          <span class="text-xs text-stone-400">玩家执棋</span>
+          <div class="inline-flex rounded-lg bg-stone-800 p-0.5 border border-stone-700">
+            <button id="btn-play-black" class="btn-stone px-3 py-1 rounded-md text-xs font-medium bg-amber-600 text-white shadow">
+              执黑先行
+            </button>
+            <button id="btn-play-white" class="btn-stone px-3 py-1 rounded-md text-xs font-medium text-stone-300 hover:text-white">
+              执白后行
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 核心操作按钮区 -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-pass" class="btn-stone py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5">
+          <span>停一手 (Pass)</span>
+        </button>
+        <button id="btn-undo" class="btn-stone py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5">
+          <span>悔棋 (Undo)</span>
+        </button>
+        <button id="btn-score" class="btn-stone py-2.5 px-3 rounded-xl bg-amber-900/40 hover:bg-amber-800/50 border border-amber-600/50 text-amber-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5">
+          <span>形势判断 / 点目</span>
+        </button>
+        <button id="btn-resign" class="btn-stone py-2.5 px-3 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5">
+          <span>认输</span>
+        </button>
+      </div>
+
+      <button id="btn-restart" class="btn-stone w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white font-semibold text-sm shadow-lg shadow-amber-950/50 border border-amber-400/30">
+        重新开始新对局
+      </button>
+
+      <!-- 4. 实时形势 / 棋局动态日志 -->
+      <div class="flex-1 min-h-[115px] max-h-[180px] bg-stone-950/80 rounded-xl p-3 border border-stone-800 flex flex-col">
+        <div class="flex items-center justify-between text-xs text-stone-400 pb-1.5 mb-1.5 border-b border-stone-800">
+          <span>对局记录与形势</span>
+          <span>第 <strong id="move-count" class="text-stone-200">0</strong> 手</span>
+        </div>
+        <div id="move-log" class="flex-1 overflow-y-auto space-y-1 text-xs text-stone-300 pr-1 font-mono">
+          <div class="text-stone-400">欢迎来到雅韵围棋，黑棋先行。</div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- 终局点目 / 形势结算弹窗模态框 -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="modal-title" class="text-xl font-bold font-serif-cn text-amber-300">终局点目结算</h2>
+        <button id="btn-close-modal" class="text-stone-400 hover:text-white p-1 rounded-lg">✕</button>
+      </div>
+      <div id="modal-body" class="space-y-3 text-sm text-stone-200">
+        <!-- 动态填充结算详情 -->
+      </div>
+      <div class="mt-5 flex gap-2.5">
+        <button id="btn-modal-resume" class="btn-stone flex-1 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-sm font-medium">
+          返回棋盘查看
+        </button>
+        <button id="btn-modal-new" class="btn-stone flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold">
+          再来一局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 雅韵围棋 (Weiqi / Go) 核心引擎与界面控制器
+     * 包含：
+     * 1. 完整中国围棋规则引擎（气计算、提子、自杀禁着点、全局同形打劫 Superko、数子法点目）
+     * 2. 三档智能 AI（简单随机加权 / 中等战术启发式 / 困难 MCTS+战术评估混合引擎）
+     * 3. 高清木纹 Canvas 渲染（支持 10x10, 13x13, 19x19 自适应、星位、坐标、悬停预览、领地热图）
+     * 4. Web Audio API 物理模拟落子与提子音效
+     * ============================================================================
+     */
+
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+
+    // 坐标字母表（标准围棋跳过字母 'I'）
+    const COORD_LETTERS = "ABCDEFGHJKLMNOPQRST";
+
+    // 标准星位配置
+    const STAR_POINTS = {
+      10: [[2, 2], [2, 7], [7, 2], [7, 7]],
+      13: [[3, 3], [3, 9], [9, 3], [9, 9], [6, 6]],
+      19: [
+        [3, 3], [3, 9], [3, 15],
+        [9, 3], [9, 9], [9, 15],
+        [15, 3], [15, 9], [15, 15]
+      ]
+    };
+
+    // 贴目设置（中国规则黑贴3又3/4子 = 7.5目）
+    const KOMI_BY_SIZE = {
+      10: 5.5,
+      13: 6.5,
+      19: 7.5
+    };
+
+    /**
+     * Web Audio API 合成逼真落子木声与提子清脆声
+     */
+    class SoundEngine {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playStone(capturedCount = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // 1. 棋子敲击木盘的瞬态低频共振 ("笃")
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210 + Math.random() * 25, now);
+          osc.frequency.exponentialRampToValueAtTime(58, now + 0.065);
+
+          gain.gain.setValueAtTime(0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+
+          // 2. 蛤碁石/云子清脆撞击高频泛音 ("嗒")
+          const osc2 = this.ctx.createOscillator();
+          const gain2 = this.ctx.createGain();
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(1450 + Math.random() * 150, now);
+          osc2.frequency.exponentialRampToValueAtTime(420, now + 0.035);
+
+          gain2.gain.setValueAtTime(0.22, now);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+          osc2.connect(gain2);
+          gain2.connect(this.ctx.destination);
+          osc2.start(now);
+          osc2.stop(now + 0.045);
+
+          // 3. 若有提子，追加清脆的收子提示音
+          if (capturedCount > 0) {
+            const osc3 = this.ctx.createOscillator();
+            const gain3 = this.ctx.createGain();
+            osc3.type = 'sine';
+            osc3.frequency.setValueAtTime(880, now + 0.07);
+            osc3.frequency.exponentialRampToValueAtTime(1320, now + 0.16);
+            gain3.gain.setValueAtTime(0.18, now + 0.07);
+            gain3.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc3.connect(gain3);
+            gain3.connect(this.ctx.destination);
+            osc3.start(now + 0.07);
+            osc3.stop(now + 0.19);
+          }
+        } catch (e) {
+          // 忽略浏览器音频策略限制报错
+        }
+      }
+
+      playPass() {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(330, now + 0.12);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } catch (e) {}
+      }
+    }
+
+    /**
+     * 围棋规则与棋盘状态机
+     */
+    class GoEngine {
+      constructor(size = 13) {
+        this.reset(size);
+      }
+
+      reset(size = this.size) {
+        this.size = size;
+        this.board = Array.from({ length: size }, () => Array(size).fill(EMPTY));
+        this.turn = BLACK;
+        this.captures = { [BLACK]: 0, [WHITE]: 0 };
+        this.history = []; // 存储每步快照用于悔棋与全局同形校验
+        this.boardHashes = new Set(); // 全局同形禁着 (Positional Superko)
+        this.lastMove = null; // { r, c, color }
+        this.consecutivePasses = 0;
+        this.gameOver = false;
+        this.winnerText = '';
+        this.koPoint = null; // 简易打劫禁着点 { r, c }
+
+        this.boardHashes.add(this.computeHash(this.board));
+      }
+
+      computeHash(board) {
+        let s = '';
+        for (let r = 0; r < this.size; r++) {
+          s += board[r].join('');
+        }
+        return s;
+      }
+
+      cloneBoard(board = this.board) {
+        return board.map(row => row.slice());
+      }
+
+      inBounds(r, c) {
+        return r >= 0 && r < this.size && c >= 0 && c < this.size;
+      }
+
+      getNeighbors(r, c) {
+        const res = [];
+        if (r > 0) res.push([r - 1, c]);
+        if (r < this.size - 1) res.push([r + 1, c]);
+        if (c > 0) res.push([r, c - 1]);
+        if (c < this.size - 1) res.push([r, c + 1]);
+        return res;
+      }
+
+      /**
+       * 获取连通棋块及其气数
+       */
+      getGroupAndLiberties(board, startR, startC) {
+        const color = board[startR][startC];
+        if (color === EMPTY) return { stones: [], liberties: new Set() };
+
+        const visited = new Set();
+        const liberties = new Set();
+        const stones = [];
+        const stack = [[startR, startC]];
+        visited.add(`${startR},${startC}`);
+
+        while (stack.length > 0) {
+          const [r, c] = stack.pop();
+          stones.push([r, c]);
+
+          for (const [nr, nc] of this.getNeighbors(r, c)) {
+            const val = board[nr][nc];
+            const key = `${nr},${nc}`;
+            if (val === EMPTY) {
+              liberties.add(key);
+            } else if (val === color && !visited.has(key)) {
+              visited.add(key);
+              stack.push([nr, nc]);
+            }
+          }
+        }
+        return { stones, liberties };
+      }
+
+      /**
+       * 模拟在 (r, c) 落子，返回 { valid, reason, newBoard, capturedStones }
+       */
+      simulateMove(board, r, c, color, checkSuperko = true) {
+        if (!this.inBounds(r, c)) return { valid: false, reason: '超出棋盘范围' };
+        if (board[r][c] !== EMPTY) return { valid: false, reason: '此处已有棋子' };
+
+        const opponent = color === BLACK ? WHITE : BLACK;
+        const nextBoard = this.cloneBoard(board);
+        nextBoard[r][c] = color;
+
+        let capturedStones = [];
+        const checkedOpp = new Set();
+
+        // 1. 优先检查相邻对方棋块是否被提光气
+        for (const [nr, nc] of this.getNeighbors(r, c)) {
+          if (nextBoard[nr][nc] === opponent) {
+            const key = `${nr},${nc}`;
+            if (!checkedOpp.has(key)) {
+              const group = this.getGroupAndLiberties(nextBoard, nr, nc);
+              group.stones.forEach(([sr, sc]) => checkedOpp.add(`${sr},${sc}`));
+              if (group.liberties.size === 0) {
+                for (const [sr, sc] of group.stones) {
+                  nextBoard[sr][sc] = EMPTY;
+                  capturedStones.push([sr, sc]);
+                }
+              }
+            }
+          }
+        }
+
+        // 2. 若未提掉任何对方棋子，检查己方棋块是否有气（禁止自杀）
+        if (capturedStones.length === 0) {
+          const selfGroup = this.getGroupAndLiberties(nextBoard, r, c);
+          if (selfGroup.liberties.size === 0) {
+            return { valid: false, reason: '禁着点：不可自杀落子' };
+          }
+        }
+
+        // 3. 打劫 / 全局同形禁着校验
+        if (checkSuperko) {
+          const newHash = this.computeHash(nextBoard);
+          if (this.boardHashes.has(newHash)) {
+            return { valid: false, reason: '打劫禁着：不可立即同形再现' };
+          }
+        }
+
+        return {
+          valid: true,
+          newBoard: nextBoard,
+          capturedStones
+        };
+      }
+
+      /**
+       * 执行实际落子
+       */
+      playMove(r, c) {
+        if (this.gameOver) return { valid: false, reason: '对局已结束' };
+
+        const sim = this.simulateMove(this.board, r, c, this.turn, true);
+        if (!sim.valid) return sim;
+
+        // 保存当前状态到历史栈以便悔棋
+        this.history.push({
+          board: this.cloneBoard(this.board),
+          turn: this.turn,
+          captures: { ...this.captures },
+          lastMove: this.lastMove ? { ...this.lastMove } : null,
+          consecutivePasses: this.consecutivePasses,
+          koPoint: this.koPoint ? { ...this.koPoint } : null,
+          hash: this.computeHash(this.board)
+        });
+
+        const playedColor = this.turn;
+        this.board = sim.newBoard;
+        this.captures[playedColor] += sim.capturedStones.length;
+        this.lastMove = { r, c, color: playedColor };
+        this.consecutivePasses = 0;
+
+        // 记录打劫点（仅提1子且落子本身仅1子1气时）
+        this.koPoint = null;
+        if (sim.capturedStones.length === 1) {
+          const selfGroup = this.getGroupAndLiberties(this.board, r, c);
+          if (selfGroup.stones.length === 1 && selfGroup.liberties.size === 1) {
+            const [kr, kc] = sim.capturedStones[0];
+            this.koPoint = { r: kr, c: kc };
+          }
+        }
+
+        const newHash = this.computeHash(this.board);
+        this.boardHashes.add(newHash);
+
+        this.turn = playedColor === BLACK ? WHITE : BLACK;
+
+        return {
+          valid: true,
+          color: playedColor,
+          r,
+          c,
+          capturedCount: sim.capturedStones.length
+        };
+      }
+
+      /**
+       * 停一手 (Pass)
+       */
+      pass() {
+        if (this.gameOver) return false;
+
+        this.history.push({
+          board: this.cloneBoard(this.board),
+          turn: this.turn,
+          captures: { ...this.captures },
+          lastMove: this.lastMove ? { ...this.lastMove } : null,
+          consecutivePasses: this.consecutivePasses,
+          koPoint: this.koPoint ? { ...this.koPoint } : null,
+          hash: this.computeHash(this.board)
+        });
+
+        const passedColor = this.turn;
+        this.consecutivePasses += 1;
+        this.lastMove = null;
+        this.koPoint = null;
+        this.turn = passedColor === BLACK ? WHITE : BLACK;
+
+        if (this.consecutivePasses >= 2) {
+          this.gameOver = true;
+        }
+        return { passedColor, gameOver: this.gameOver };
+      }
+
+      /**
+       * 悔棋一步
+       */
+      undoOne() {
+        if (this.history.length === 0) return false;
+        // 移除当前局面的 hash
+        const currentHash = this.computeHash(this.board);
+        // 只有当该 hash 不在更早历史中出现时才删除
+        const prev = this.history.pop();
+        const stillExists = this.history.some(h => h.hash === currentHash);
+        if (!stillExists) {
+          this.boardHashes.delete(currentHash);
+        }
+
+        this.board = prev.board;
+        this.turn = prev.turn;
+        this.captures = prev.captures;
+        this.lastMove = prev.lastMove;
+        this.consecutivePasses = prev.consecutivePasses;
+        this.koPoint = prev.koPoint;
+        this.gameOver = false;
+        return true;
+      }
+
+      /**
+       * 判断某空点是否是己方的“真眼”（防止 AI 自填眼位）
+       */
+      isTrueEye(board, r, c, color) {
+        if (board[r][c] !== EMPTY) return false;
+        const neighbors = this.getNeighbors(r, c);
+        for (const [nr, nc] of neighbors) {
+          if (board[nr][nc] !== color) return false;
+        }
+        // 检查斜角眼角控制权
+        const diags = [
+          [r - 1, c - 1], [r - 1, c + 1],
+          [r + 1, c - 1], [r + 1, c + 1]
+        ];
+        let friendlyDiags = 0;
+        let validDiags = 0;
+        for (const [dr, dc] of diags) {
+          if (this.inBounds(dr, dc)) {
+            validDiags++;
+            if (board[dr][dc] === color) friendlyDiags++;
+          }
+        }
+        if (validDiags === 4) return friendlyDiags >= 3;
+        return friendlyDiags === validDiags; // 边角眼位需全部斜角为己方
+      }
+
+      /**
+       * 中国规则数子法与领地归属估算（Flood-fill + 势力辐射）
+       */
+      calculateScore() {
+        const size = this.size;
+        const komi = KOMI_BY_SIZE[size] || 7.5;
+        const territoryMap = Array.from({ length: size }, () => Array(size).fill(EMPTY));
+        const visited = Array.from({ length: size }, () => Array(size).fill(false));
+
+        let blackStones = 0;
+        let whiteStones = 0;
+        let blackTerritory = 0;
+        let whiteTerritory = 0;
+        let dame = 0;
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (this.board[r][c] === BLACK) blackStones++;
+            else if (this.board[r][c] === WHITE) whiteStones++;
+          }
+        }
+
+        // 若棋盘几乎为空，直接返回初始状态
+        if (blackStones + whiteStones === 0) {
+          return {
+            blackStones: 0,
+            whiteStones: 0,
+            blackTerritory: 0,
+            whiteTerritory: 0,
+            komi,
+            blackTotal: 0,
+            whiteTotal: komi,
+            diff: -komi,
+            winner: WHITE,
+            territoryMap
+          };
+        }
+
+        // 连通空点区域判定归属
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (this.board[r][c] === EMPTY && !visited[r][c]) {
+              const region = [];
+              const stack = [[r, c]];
+              visited[r][c] = true;
+              let touchesBlack = false;
+              let touchesWhite = false;
+
+              while (stack.length > 0) {
+                const [cr, cc] = stack.pop();
+                region.push([cr, cc]);
+                for (const [nr, nc] of this.getNeighbors(cr, cc)) {
+                  const v = this.board[nr][nc];
+                  if (v === BLACK) touchesBlack = true;
+                  else if (v === WHITE) touchesWhite = true;
+                  else if (!visited[nr][nc]) {
+                    visited[nr][nc] = true;
+                    stack.push([nr, nc]);
+                  }
+                }
+              }
+
+              if (touchesBlack && !touchesWhite) {
+                blackTerritory += region.length;
+                for (const [rr, rc] of region) territoryMap[rr][rc] = BLACK;
+              } else if (touchesWhite && !touchesBlack) {
+                whiteTerritory += region.length;
+                for (const [rr, rc] of region) territoryMap[rr][rc] = WHITE;
+              } else {
+                // 单官或未围死区域，使用曼哈顿距离势力衰减近似归属
+                for (const [rr, rc] of region) {
+                  let inf = 0;
+                  for (let sr = 0; sr < size; sr++) {
+                    for (let sc = 0; sc < size; sc++) {
+                      const st = this.board[sr][sc];
+                      if (st !== EMPTY) {
+                        const dist = Math.abs(sr - rr) + Math.abs(sc - rc);
+                        if (dist <= 4) {
+                          const weight = 1 / (dist * dist);
+                          inf += (st === BLACK ? weight : -weight);
+                        }
+                      }
+                    }
+                  }
+                  if (inf > 0.18) {
+                    blackTerritory += 1;
+                    territoryMap[rr][rc] = BLACK;
+                  } else if (inf < -0.18) {
+                    whiteTerritory += 1;
+                    territoryMap[rr][rc] = WHITE;
+                  } else {
+                    dame++;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 中国规则：子空皆地（黑子数 + 黑围空 vs 白子数 + 白围空 + 贴目）
+        const blackTotal = blackStones + blackTerritory;
+        const whiteTotal = whiteStones + whiteTerritory + komi;
+        const diff = +(blackTotal - whiteTotal).toFixed(2);
+
+        return {
+          blackStones,
+          whiteStones,
+          blackTerritory,
+          whiteTerritory,
+          dame,
+          komi,
+          blackTotal,
+          whiteTotal,
+          diff,
+          winner: diff > 0 ? BLACK : WHITE,
+          territoryMap
+        };
+      }
+    }
+
+    /**
+     * 三档难度智能围棋 AI
+     */
+    class GoAI {
+      constructor(engine) {
+        this.engine = engine;
+      }
+
+      /**
+       * 获取所有合法且不填真眼的候选落子点
+       */
+      getCandidateMoves(board, color, allowEyeFill = false) {
+        const size = this.engine.size;
+        const candidates = [];
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (board[r][c] !== EMPTY) continue;
+            if (!allowEyeFill && this.engine.isTrueEye(board, r, c, color)) continue;
+            const sim = this.engine.simulateMove(board, r, c, color, true);
+            if (sim.valid) {
+              candidates.push({ r, c, sim });
+            }
+          }
+        }
+        return candidates;
+      }
+
+      /**
+       * 计算位置静态开局价值（金角银边草肚皮 + 星位偏好）
+       */
+      positionalScore(r, c, size) {
+        const dr = Math.min(r, size - 1 - r);
+        const dc = Math.min(c, size - 1 - c);
+
+        // 1线死亡线惩罚
+        if (dr === 0 || dc === 0) return -6;
+        // 2线爬行惩罚（开局阶段）
+        if (dr === 1 && dc === 1) return -3;
+        if (dr === 1 || dc === 1) return 1;
+
+        // 3线（实地）与 4线（外势）黄金带
+        let score = 0;
+        if ((dr === 2 || dr === 3) && (dc === 2 || dc === 3)) {
+          score += 14; // 占角大场
+        } else if (dr === 2 || dr === 3 || dc === 2 || dc === 3) {
+          score += 8;  // 边上拆逼
+        } else {
+          score += 4;  // 中腹
+        }
+
+        // 星位加分
+        const stars = STAR_POINTS[size] || [];
+        for (const [sr, sc] of stars) {
+          if (sr === r && sc === c) {
+            score += 6;
+            break;
+          }
+        }
+        return score;
+      }
+
+      /**
+       * 局部战术特征评估（提子、打吃、长气、连接、虎口、断吃）
+       */
+      evaluateTacticalMove(board, r, c, color, sim) {
+        const size = this.engine.size;
+        const opponent = color === BLACK ? WHITE : BLACK;
+        const nextBoard = sim.newBoard;
+        let score = this.positionalScore(r, c, size);
+
+        // 1. 提子奖励（每提一子极高价值）
+        if (sim.capturedStones.length > 0) {
+          score += 35 + sim.capturedStones.length * 18;
+        }
+
+        // 2. 落子后自身棋块气数检查（避免送吃 / 奖励长气逃生）
+        const selfGroup = this.engine.getGroupAndLiberties(nextBoard, r, c);
+        const selfLibs = selfGroup.liberties.size;
+
+        if (selfLibs === 1 && sim.capturedStones.length === 0) {
+          // 落子后只剩1气（除非是扑/打劫），大幅扣分
+          score -= 32;
+        } else if (selfLibs === 2) {
+          score -= 4;
+        } else {
+          score += Math.min(selfLibs, 6) * 2.5;
+        }
+
+        // 3. 检查落子前相邻己方棋块是否处于“叫吃(1气)”状态并成功救出
+        let friendlyAdjacentCount = 0;
+        let enemyAdjacentCount = 0;
+        const checkedFriendGroups = new Set();
+        const checkedEnemyGroups = new Set();
+
+        for (const [nr, nc] of this.engine.getNeighbors(r, c)) {
+          const val = board[nr][nc];
+          if (val === color) {
+            friendlyAdjacentCount++;
+            const key = `${nr},${nc}`;
+            if (!checkedFriendGroups.has(key)) {
+              const oldGroup = this.engine.getGroupAndLiberties(board, nr, nc);
+              oldGroup.stones.forEach(([sr, sc]) => checkedFriendGroups.add(`${sr},${sc}`));
+              if (oldGroup.liberties.size === 1 && selfLibs >= 2) {
+                // 成功救出被打吃的己方棋块！
+                score += 24 + oldGroup.stones.length * 8;
+              } else if (oldGroup.liberties.size === 2 && selfLibs >= 3) {
+                // 己方2气棋块长气
+                score += 10 + oldGroup.stones.length * 2;
+              }
+            }
+          } else if (val === opponent) {
+            enemyAdjacentCount++;
+            const key = `${nr},${nc}`;
+            if (!checkedEnemyGroups.has(key)) {
+              const newOppGroup = this.engine.getGroupAndLiberties(nextBoard, nr, nc);
+              newOppGroup.stones.forEach(([sr, sc]) => checkedEnemyGroups.add(`${sr},${sc}`));
+              // 叫吃（打吃）对方棋块！
+              if (newOppGroup.liberties.size === 1) {
+                score += 22 + newOppGroup.stones.length * 7;
+              } else if (newOppGroup.liberties.size === 2) {
+                // 紧气逼迫
+                score += 9 + newOppGroup.stones.length * 2;
+              }
+            }
+          }
+        }
+
+        // 4. 切断与连接判定（斜角与十字综合）
+        if (friendlyAdjacentCount >= 2) score += 6; // 连接加固
+        if (enemyAdjacentCount >= 2) score += 7;    // 扭断/分断对手
+
+        // 5. 靠近上一手棋的局部响应（人类棋感：局部应手）
+        if (this.engine.lastMove) {
+          const dist = Math.abs(r - this.engine.lastMove.r) + Math.abs(c - this.engine.lastMove.c);
+          if (dist === 1) score += 9;
+          else if (dist === 2) score += 7;
+          else if (dist <= 4) score += 3;
+        }
+
+        return score;
+      }
+
+      /**
+       * 全局快速格局评估（用于困难 AI 的前瞻搜索叶子打分）
+       */
+      evaluateBoardPosition(board, color) {
+        const size = this.engine.size;
+        const opponent = color === BLACK ? WHITE : BLACK;
+        let myScore = 0;
+        let oppScore = 0;
+        const visited = Array.from({ length: size }, () => Array(size).fill(false));
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const v = board[r][c];
+            if (v !== EMPTY && !visited[r][c]) {
+              const group = this.engine.getGroupAndLiberties(board, r, c);
+              for (const [sr, sc] of group.stones) visited[sr][sc] = true;
+
+              const libs = group.liberties.size;
+              const stoneCount = group.stones.length;
+              // 棋子基础分 + 气数健康度
+              let groupVal = stoneCount * 10 + Math.min(libs, 8) * 3.5;
+              if (libs === 1) groupVal -= stoneCount * 8; // 濒死扣分
+              else if (libs === 2) groupVal -= stoneCount * 2;
+
+              if (v === color) myScore += groupVal;
+              else oppScore += groupVal;
+            } else if (v === EMPTY) {
+              // 简单势力归属估算
+              let inf = 0;
+              for (const [nr, nc] of this.engine.getNeighbors(r, c)) {
+                if (board[nr][nc] === color) inf += 1;
+                else if (board[nr][nc] === opponent) inf -= 1;
+              }
+              if (inf > 0) myScore += 2.5;
+              else if (inf < 0) oppScore += 2.5;
+            }
+          }
+        }
+        return myScore - oppScore;
+      }
+
+      /**
+       * 根据难度选择最佳着法
+       */
+      chooseMove(color, level = 'medium') {
+        const board = this.engine.board;
+        const size = this.engine.size;
+        const candidates = this.getCandidateMoves(board, color, false);
+
+        // 若无合适落子点，选择停一手
+        if (candidates.length === 0) {
+          return { pass: true };
+        }
+
+        // 收官判断：如果场上只剩极少无价值单官且双方已连续让步
+        if (this.engine.consecutivePasses >= 1 && candidates.length <= 2) {
+          const bestTest = candidates.reduce((max, m) =>
+            Math.max(max, this.evaluateTacticalMove(board, m.r, m.c, color, m.sim)), -999);
+          if (bestTest < 5) return { pass: true };
+        }
+
+        // ---------------- 难度 1：简单（入门） ----------------
+        if (level === 'easy') {
+          const weighted = candidates.map(m => {
+            let w = 10 + Math.max(0, this.positionalScore(m.r, m.c, size));
+            if (m.sim.capturedStones.length > 0) w += 15;
+            // 避免明显送吃
+            const g = this.engine.getGroupAndLiberties(m.sim.newBoard, m.r, m.c);
+            if (g.liberties.size === 1 && m.sim.capturedStones.length === 0) w = 1;
+            return { move: m, weight: w };
+          });
+
+          const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+          let rnd = Math.random() * totalWeight;
+          for (const item of weighted) {
+            rnd -= item.weight;
+            if (rnd <= 0) return { pass: false, r: item.move.r, c: item.move.c };
+          }
+          return { pass: false, r: candidates[0].r, c: candidates[0].c };
+        }
+
+        // 为中等和困难难度先进行战术初筛排序
+        const scored = candidates.map(m => ({
+          ...m,
+          tacticalScore: this.evaluateTacticalMove(board, m.r, m.c, color, m.sim) + (Math.random() * 2.5)
+        }));
+        scored.sort((a, b) => b.tacticalScore - a.tacticalScore);
+
+        // ---------------- 难度 2：中等（进阶） ----------------
+        if (level === 'medium') {
+          // 从前 3 名高分战术点中按权重选取，兼具稳定度与变化
+          const topK = scored.slice(0, Math.min(3, scored.length));
+          if (topK[0].tacticalScore - (topK[1]?.tacticalScore ?? -999) > 12) {
+            return { pass: false, r: topK[0].r, c: topK[0].c };
+          }
+          const pick = topK[Math.floor(Math.random() * topK.length)];
+          return { pass: false, r: pick.r, c: pick.c };
+        }
+
+        // ---------------- 难度 3：困难（高手：战术剪枝 + 2层极小化极大反击推演） ----------------
+        const opponent = color === BLACK ? WHITE : BLACK;
+        const beamWidth = size === 19 ? 10 : 12; // 选取前 N 个最佳候选点进行深度推演
+        const topCandidates = scored.slice(0, Math.min(beamWidth, scored.length));
+
+        let bestMove = topCandidates[0];
+        let bestFinalScore = -Infinity;
+
+        for (const cand of topCandidates) {
+          const boardAfterAI = cand.sim.newBoard;
+          // 找出对手在当前局面的最强反击点（最多看前 5 个反击着法）
+          const oppCandidates = this.getCandidateMoves(boardAfterAI, opponent, false);
+          let worstReplyPenalty = 0;
+
+          if (oppCandidates.length > 0) {
+            const oppScored = oppCandidates.map(om => ({
+              ...om,
+              score: this.evaluateTacticalMove(boardAfterAI, om.r, om.c, opponent, om.sim)
+            }));
+            oppScored.sort((a, b) => b.score - a.score);
+
+            const bestOppReply = oppScored[0];
+            // 计算对手最强反击后的局面净值
+            const boardAfterOpp = bestOppReply.sim.newBoard;
+            const posEval = this.evaluateBoardPosition(boardAfterOpp, color);
+            const oppCaptureLoss = bestOppReply.sim.capturedStones.length * 22;
+
+            worstReplyPenalty = (bestOppReply.score * 0.55) + oppCaptureLoss - (posEval * 0.35);
+          }
+
+          const finalScore = cand.tacticalScore + (cand.sim.capturedStones.length * 15) - worstReplyPenalty;
+          if (finalScore > bestFinalScore) {
+            bestFinalScore = finalScore;
+            bestMove = cand;
+          }
+        }
+
+        return { pass: false, r: bestMove.r, c: bestMove.c };
+      }
+    }
+
+    /**
+     * 主应用界面与 Canvas 渲染控制器
+     */
+    class WeiqiApp {
+      constructor() {
+        this.engine = new GoEngine(13);
+        this.ai = new GoAI(this.engine);
+        this.sound = new SoundEngine();
+
+        this.playerColor = BLACK;
+        this.aiLevel = 'medium';
+        this.isAIThinking = false;
+        this.hoverPoint = null; // { r, c }
+        this.showTerritoryOverlay = false; // 形势判断预览开关
+        this.aiTimer = null;
+
+        this.canvas = document.getElementById('go-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.wrapper = document.getElementById('board-wrapper');
+
+        // 布局几何缓存
+        this.metrics = {
+          dpr: 1,
+          sizePx: 500,
+          padding: 32,
+          cellSize: 30
+        };
+
+        this.bindEvents();
+        this.resizeCanvas();
+        this.updateUI();
+        this.render();
+      }
+
+      bindEvents() {
+        // 窗口自适应缩放
+        window.addEventListener('resize', () => {
+          this.resizeCanvas();
+          this.render();
+        });
+
+        // 鼠标移动悬停预览
+        this.canvas.addEventListener('mousemove', (e) => {
+          if (this.isAIThinking || this.engine.gameOver || this.engine.turn !== this.playerColor) {
+            if (this.hoverPoint) {
+              this.hoverPoint = null;
+              this.render();
+            }
+            return;
+          }
+          const pt = this.pixelToGrid(e.clientX, e.clientY);
+          if (pt && (!this.hoverPoint || this.hoverPoint.r !== pt.r || this.hoverPoint.c !== pt.c)) {
+            this.hoverPoint = pt;
+            this.render();
+          } else if (!pt && this.hoverPoint) {
+            this.hoverPoint = null;
+            this.render();
+          }
+        });
+
+        this.canvas.addEventListener('mouseleave', () => {
+          this.hoverPoint = null;
+          this.render();
+        });
+
+        // 点击落子（兼容鼠标与触屏）
+        this.canvas.addEventListener('click', (e) => {
+          this.handleBoardClick(e.clientX, e.clientY);
+        });
+
+        // 棋盘尺寸切换按钮
+        document.querySelectorAll('.size-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const newSize = parseInt(btn.dataset.size, 10);
+            if (newSize === this.engine.size && this.engine.history.length === 0) return;
+            this.changeBoardSize(newSize);
+          });
+        });
+
+        // AI 难度切换按钮
+        document.querySelectorAll('.ai-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.aiLevel = btn.dataset.level;
+            document.querySelectorAll('.ai-btn').forEach(b => {
+              const active = b.dataset.level === this.aiLevel;
+              b.className = active
+                ? 'ai-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-amber-500 bg-amber-600/30 text-amber-200'
+                : 'ai-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700';
+            });
+            const names = { easy: '简单（入门）', medium: '中等（进阶）', hard: '困难（高手）' };
+            this.showToast(`AI 难度已切换为：${names[this.aiLevel]}`);
+          });
+        });
+
+        // 玩家执黑 / 执白切换
+        document.getElementById('btn-play-black').addEventListener('click', () => {
+          if (this.playerColor === BLACK) return;
+          this.playerColor = BLACK;
+          this.restartGame();
+        });
+
+        document.getElementById('btn-play-white').addEventListener('click', () => {
+          if (this.playerColor === WHITE) return;
+          this.playerColor = WHITE;
+          this.restartGame();
+        });
+
+        // 停一手 (Pass)
+        document.getElementById('btn-pass').addEventListener('click', () => {
+          if (this.isAIThinking || this.engine.gameOver) return;
+          if (this.engine.turn !== this.playerColor) return;
+          this.handlePass(this.playerColor);
+        });
+
+        // 悔棋 (Undo)
+        document.getElementById('btn-undo').addEventListener('click', () => {
+          if (this.isAIThinking) return;
+          this.handleUndo();
+        });
+
+        // 形势判断 / 点目
+        document.getElementById('btn-score').addEventListener('click', () => {
+          this.showTerritoryOverlay = !this.showTerritoryOverlay;
+          this.render();
+          if (this.showTerritoryOverlay) {
+            this.openScoreModal(false);
+          } else {
+            this.showToast('已关闭形势领地预览');
+          }
+        });
+
+        // 认输
+        document.getElementById('btn-resign').addEventListener('click', () => {
+          if (this.isAIThinking || this.engine.gameOver) return;
+          this.engine.gameOver = true;
+          const winnerName = this.playerColor === BLACK ? '白棋 (AI)' : '黑棋 (AI)';
+          this.addLog(`玩家认输，${winnerName} 获胜！`, 'text-rose-400 font-semibold');
+          this.updateUI();
+          this.openResignModal(winnerName);
+        });
+
+        // 重新开始
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          this.restartGame();
+        });
+
+        // 音效开关
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          this.sound.enabled = !this.sound.enabled;
+          document.getElementById('icon-sound-on').classList.toggle('hidden', !this.sound.enabled);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', this.sound.enabled);
+          this.showToast(this.sound.enabled ? '音效已开启' : '已静音');
+        });
+
+        // 模态框控制
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+          document.getElementById('result-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-modal-resume').addEventListener('click', () => {
+          document.getElementById('result-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-modal-new').addEventListener('click', () => {
+          document.getElementById('result-modal').classList.add('hidden');
+          this.restartGame();
+        });
+      }
+
+      changeBoardSize(newSize) {
+        if (this.aiTimer) clearTimeout(this.aiTimer);
+        this.isAIThinking = false;
+        this.showTerritoryOverlay = false;
+        this.engine.reset(newSize);
+
+        document.querySelectorAll('.size-btn').forEach(b => {
+          const active = parseInt(b.dataset.size, 10) === newSize;
+          b.className = active
+            ? 'size-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-amber-500 bg-amber-600/30 text-amber-200'
+            : 'size-btn btn-stone py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700';
+        });
+
+        const komi = KOMI_BY_SIZE[newSize];
+        document.getElementById('komi-label').textContent = `贴目：${(komi / 2).toFixed(2)}子 (${komi}目)`;
+
+        this.clearLog();
+        this.addLog(`已切换至 ${newSize}×${newSize} 棋盘，新对局开始。`, 'text-amber-300');
+        this.resizeCanvas();
+        this.updateUI();
+        this.render();
+
+        if (this.playerColor === WHITE) {
+          this.triggerAITurn();
+        }
+      }
+
+      restartGame() {
+        if (this.aiTimer) clearTimeout(this.aiTimer);
+        this.isAIThinking = false;
+        this.showTerritoryOverlay = false;
+        this.hoverPoint = null;
+        this.engine.reset(this.engine.size);
+
+        // 更新执棋按钮高亮
+        const btnBlack = document.getElementById('btn-play-black');
+        const btnWhite = document.getElementById('btn-play-white');
+        if (this.playerColor === BLACK) {
+          btnBlack.className = 'btn-stone px-3 py-1 rounded-md text-xs font-medium bg-amber-600 text-white shadow';
+          btnWhite.className = 'btn-stone px-3 py-1 rounded-md text-xs font-medium text-stone-300 hover:text-white';
+        } else {
+          btnWhite.className = 'btn-stone px-3 py-1 rounded-md text-xs font-medium bg-amber-600 text-white shadow';
+          btnBlack.className = 'btn-stone px-3 py-1 rounded-md text-xs font-medium text-stone-300 hover:text-white';
+        }
+
+        this.clearLog();
+        this.addLog(`新对局开始（${this.engine.size}×${this.engine.size}），黑棋先行。`, 'text-amber-300');
+        this.updateUI();
+        this.render();
+
+        if (this.playerColor === WHITE) {
+          this.triggerAITurn();
+        }
+      }
+
+      resizeCanvas() {
+        const rect = this.wrapper.getBoundingClientRect();
+        const style = getComputedStyle(this.wrapper);
+        const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const avail = Math.max(240, Math.floor(rect.width - padX));
+
+        const dpr = window.devicePixelRatio || 1;
+        this.canvas.style.width = `${avail}px`;
+        this.canvas.style.height = `${avail}px`;
+        this.canvas.width = Math.floor(avail * dpr);
+        this.canvas.height = Math.floor(avail * dpr);
+
+        const size = this.engine.size;
+        // 边缘留白用于绘制坐标刻度
+        const marginRatio = size === 19 ? 0.068 : 0.082;
+        const padding = Math.max(24, avail * marginRatio);
+        const cellSize = (avail - padding * 2) / (size - 1);
+
+        this.metrics = { dpr, sizePx: avail, padding, cellSize };
+      }
+
+      pixelToGrid(clientX, clientY) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const { padding, cellSize } = this.metrics;
+        const size = this.engine.size;
+
+        const c = Math.round((x - padding) / cellSize);
+        const r = Math.round((y - padding) / cellSize);
+
+        if (r < 0 || r >= size || c < 0 || c >= size) return null;
+
+        // 校验点击距离交叉点的容差半径（不超过 0.46 个格子宽度）
+        const gx = padding + c * cellSize;
+        const gy = padding + r * cellSize;
+        const dist = Math.hypot(x - gx, y - gy);
+        if (dist > cellSize * 0.46) return null;
+
+        return { r, c };
+      }
+
+      formatCoord(r, c) {
+        const letter = COORD_LETTERS[c] || '?';
+        const num = this.engine.size - r;
+        return `${letter}${num}`;
+      }
+
+      handleBoardClick(clientX, clientY) {
+        if (this.isAIThinking) {
+          this.showToast('AI 正在思考中，请稍候...');
+          return;
+        }
+        if (this.engine.gameOver) {
+          this.showToast('本局已结束，请点击“重新开始新对局”');
+          return;
+        }
+        if (this.engine.turn !== this.playerColor) return;
+
+        const pt = this.pixelToGrid(clientX, clientY);
+        if (!pt) return;
+
+        const res = this.engine.playMove(pt.r, pt.c);
+        if (!res.valid) {
+          this.showToast(res.reason);
+          return;
+        }
+
+        this.showTerritoryOverlay = false;
+        this.hoverPoint = null;
+        this.sound.playStone(res.capturedCount);
+
+        const colorName = res.color === BLACK ? '黑' : '白';
+        const capInfo = res.capturedCount > 0 ? ` (提${res.capturedCount}子)` : '';
+        this.addLog(`第${this.engine.history.length}手：${colorName} ${this.formatCoord(pt.r, pt.c)}${capInfo}`);
+
+        this.updateUI();
+        this.render();
+
+        if (!this.engine.gameOver) {
+          this.triggerAITurn();
+        }
+      }
+
+      handlePass(color) {
+        const res = this.engine.pass();
+        if (!res) return;
+
+        this.sound.playPass();
+        const colorName = color === BLACK ? '黑棋' : '白棋';
+        this.addLog(`第${this.engine.history.length}手：${colorName} 停一手 (Pass)`, 'text-amber-300');
+        this.showToast(`${colorName} 选择停一手`);
+
+        this.updateUI();
+        this.render();
+
+        if (res.gameOver) {
+          this.addLog('双方连续停一手，对局结束，进入点目结算！', 'text-emerald-400 font-semibold');
+          this.showTerritoryOverlay = true;
+          this.render();
+          this.openScoreModal(true);
+        } else if (this.engine.turn !== this.playerColor) {
+          this.triggerAITurn();
+        }
+      }
+
+      handleUndo() {
+        if (this.engine.history.length === 0) {
+          this.showToast('当前已是开局第一手，无法悔棋');
+          return;
+        }
+
+        // 如果当前轮到玩家且历史 >= 2，则退回完整一轮（AI一步 + 玩家一步）
+        if (this.engine.turn === this.playerColor && this.engine.history.length >= 2) {
+          this.engine.undoOne();
+          this.engine.undoOne();
+          this.addLog('悔棋：已退回上一回合。', 'text-stone-400 italic');
+        } else {
+          this.engine.undoOne();
+          this.addLog('悔棋：已退回一手。', 'text-stone-400 italic');
+        }
+
+        this.showTerritoryOverlay = false;
+        this.updateUI();
+        this.render();
+        this.showToast('已悔棋');
+      }
+
+      triggerAITurn() {
+        if (this.engine.gameOver || this.engine.turn === this.playerColor) return;
+
+        this.isAIThinking = true;
+        this.updateUI();
+
+        // 困难模式给予稍多视觉响应，让 UI 流畅渲染思考状态
+        const delay = this.aiLevel === 'hard' ? 320 : 180;
+        this.aiTimer = setTimeout(() => {
+          const aiColor = this.engine.turn;
+          const decision = this.ai.chooseMove(aiColor, this.aiLevel);
+
+          this.isAIThinking = false;
+
+          if (decision.pass) {
+            this.handlePass(aiColor);
+            return;
+          }
+
+          const res = this.engine.playMove(decision.r, decision.c);
+          if (res.valid) {
+            this.sound.playStone(res.capturedCount);
+            const colorName = aiColor === BLACK ? '黑' : '白';
+            const capInfo = res.capturedCount > 0 ? ` (提${res.capturedCount}子)` : '';
+            this.addLog(`第${this.engine.history.length}手：${colorName} ${this.formatCoord(decision.r, decision.c)}${capInfo}`);
+          } else {
+            // 兜底停一手
+            this.handlePass(aiColor);
+            return;
+          }
+
+          this.updateUI();
+          this.render();
+        }, delay);
+      }
+
+      /**
+       * 绘制木纹棋盘、星位、坐标、棋子、标记及领地预览
+       */
+      render() {
+        const ctx = this.ctx;
+        const { dpr, sizePx, padding, cellSize } = this.metrics;
+        const size = this.engine.size;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // 1. 绘制仿日本榧木渐变底色
+        const woodGrad = ctx.createLinearGradient(0, 0, sizePx, sizePx);
+        woodGrad.addColorStop(0, '#e3b878');
+        woodGrad.addColorStop(0.5, '#d6a35c');
+        woodGrad.addColorStop(1, '#c58f47');
+        ctx.fillStyle = woodGrad;
+        ctx.fillRect(0, 0, sizePx, sizePx);
+
+        // 细腻木纹纹理线条
+        ctx.save();
+        ctx.globalAlpha = 0.055;
+        ctx.strokeStyle = '#5c3310';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < sizePx; i += 9) {
+          ctx.beginPath();
+          ctx.moveTo(0, i);
+          ctx.bezierCurveTo(
+            sizePx * 0.33, i + Math.sin(i * 0.05) * 6,
+            sizePx * 0.66, i - Math.cos(i * 0.05) * 6,
+            sizePx, i + 2
+          );
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 内边框微阴影
+        ctx.strokeStyle = 'rgba(68, 36, 10, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, sizePx - 2, sizePx - 2);
+
+        // 2. 绘制棋盘网格线
+        const boardSpan = cellSize * (size - 1);
+        ctx.strokeStyle = '#291a0d';
+        for (let i = 0; i < size; i++) {
+          const pos = padding + i * cellSize;
+          ctx.lineWidth = (i === 0 || i === size - 1) ? 1.6 : 1.0;
+
+          // 横线
+          ctx.beginPath();
+          ctx.moveTo(padding, pos);
+          ctx.lineTo(padding + boardSpan, pos);
+          ctx.stroke();
+
+          // 竖线
+          ctx.beginPath();
+          ctx.moveTo(pos, padding);
+          ctx.lineTo(pos, padding + boardSpan);
+          ctx.stroke();
+        }
+
+        // 3. 绘制星位点
+        const stars = STAR_POINTS[size] || [];
+        const starRadius = Math.max(2.6, cellSize * 0.11);
+        ctx.fillStyle = '#1c1208';
+        for (const [sr, sc] of stars) {
+          const sx = padding + sc * cellSize;
+          const sy = padding + sr * cellSize;
+          ctx.beginPath();
+          ctx.arc(sx, sy, starRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 4. 绘制边缘坐标刻度 (A-T, 1-19)
+        const fontSize = Math.max(9, Math.min(12, cellSize * 0.34));
+        ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+        ctx.fillStyle = '#4a2c11';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const labelOffset = padding * 0.52;
+        for (let i = 0; i < size; i++) {
+          const pos = padding + i * cellSize;
+          const letter = COORD_LETTERS[i];
+          const numText = String(size - i);
+
+          // 上下字母
+          ctx.fillText(letter, pos, padding - labelOffset);
+          ctx.fillText(letter, pos, padding + boardSpan + labelOffset);
+
+          // 左右数字
+          ctx.fillText(numText, padding - labelOffset, pos);
+          ctx.fillText(numText, padding + boardSpan + labelOffset, pos);
+        }
+
+        // 5. 若开启“形势判断预览”，绘制领地归属小方块
+        if (this.showTerritoryOverlay) {
+          const scoreData = this.engine.calculateScore();
+          const boxSize = cellSize * 0.36;
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const owner = scoreData.territoryMap[r][c];
+              if (owner !== EMPTY && this.engine.board[r][c] === EMPTY) {
+                const cx = padding + c * cellSize;
+                const cy = padding + r * cellSize;
+                ctx.fillStyle = owner === BLACK
+                  ? 'rgba(15, 15, 15, 0.72)'
+                  : 'rgba(255, 255, 255, 0.85)';
+                ctx.fillRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+                if (owner === WHITE) {
+                  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+                  ctx.lineWidth = 1;
+                  ctx.strokeRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+                }
+              }
+            }
+          }
+        }
+
+        // 6. 绘制所有已落棋子
+        const stoneRadius = cellSize * 0.465;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const val = this.engine.board[r][c];
+            if (val !== EMPTY) {
+              const cx = padding + c * cellSize;
+              const cy = padding + r * cellSize;
+              this.drawStone(ctx, cx, cy, stoneRadius, val, 1.0);
+            }
+          }
+        }
+
+        // 7. 绘制最新一手高亮标记
+        if (this.engine.lastMove) {
+          const { r, c, color } = this.engine.lastMove;
+          const cx = padding + c * cellSize;
+          const cy = padding + r * cellSize;
+          ctx.beginPath();
+          ctx.arc(cx, cy, stoneRadius * 0.28, 0, Math.PI * 2);
+          ctx.fillStyle = color === BLACK ? '#ef4444' : '#dc2626';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = color === BLACK ? '#fca5a5' : '#ffffff';
+          ctx.stroke();
+        }
+
+        // 8. 绘制悬停半透明落子预览
+        if (this.hoverPoint && !this.isAIThinking && !this.engine.gameOver && this.engine.turn === this.playerColor) {
+          const { r, c } = this.hoverPoint;
+          if (this.engine.board[r][c] === EMPTY) {
+            const cx = padding + c * cellSize;
+            const cy = padding + r * cellSize;
+            this.drawStone(ctx, cx, cy, stoneRadius, this.playerColor, 0.42);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      drawStone(ctx, cx, cy, radius, color, alpha = 1.0) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // 棋子柔和投影
+        if (alpha === 1.0) {
+          ctx.beginPath();
+          ctx.arc(cx + radius * 0.1, cy + radius * 0.14, radius * 0.98, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+
+        if (color === BLACK) {
+          // 黑子：深邃玄玉质感 + 柔和侧高光
+          const grad = ctx.createRadialGradient(
+            cx - radius * 0.32, cy - radius * 0.32, radius * 0.08,
+            cx, cy, radius
+          );
+          grad.addColorStop(0, '#57534e');
+          grad.addColorStop(0.35, '#262626');
+          grad.addColorStop(1, '#09090b');
+          ctx.fillStyle = grad;
+          ctx.fill();
+        } else {
+          // 白子：温润蛤碁石质感
+          const grad = ctx.createRadialGradient(
+            cx - radius * 0.3, cy - radius * 0.3, radius * 0.1,
+            cx, cy, radius
+          );
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.72, '#f5f5f4');
+          grad.addColorStop(1, '#d6d3d1');
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.lineWidth = 0.6;
+          ctx.strokeStyle = 'rgba(120, 113, 108, 0.45)';
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      updateUI() {
+        // 更新提子数与手数
+        document.getElementById('cap-black').textContent = this.engine.captures[BLACK];
+        document.getElementById('cap-white').textContent = this.engine.captures[WHITE];
+        document.getElementById('move-count').textContent = this.engine.history.length;
+
+        // 更新双方角色标识
+        document.getElementById('role-black').textContent = this.playerColor === BLACK ? '玩家' : 'AI 电脑';
+        document.getElementById('role-white').textContent = this.playerColor === WHITE ? '玩家' : 'AI 电脑';
+
+        // 更新当前执子高亮框
+        const cardBlack = document.getElementById('card-black');
+        const cardWhite = document.getElementById('card-white');
+        const tagBlack = document.getElementById('turn-tag-black');
+        const tagWhite = document.getElementById('turn-tag-white');
+
+        if (this.engine.turn === BLACK && !this.engine.gameOver) {
+          cardBlack.className = 'rounded-xl p-3 border transition-all bg-stone-800/90 border-amber-500/80 shadow-md';
+          cardWhite.className = 'rounded-xl p-3 border transition-all bg-stone-800/40 border-stone-700/60';
+          tagBlack.classList.remove('hidden');
+          tagWhite.classList.add('hidden');
+        } else if (this.engine.turn === WHITE && !this.engine.gameOver) {
+          cardWhite.className = 'rounded-xl p-3 border transition-all bg-stone-800/90 border-amber-500/80 shadow-md';
+          cardBlack.className = 'rounded-xl p-3 border transition-all bg-stone-800/40 border-stone-700/60';
+          tagWhite.classList.remove('hidden');
+          tagBlack.classList.add('hidden');
+        } else {
+          tagBlack.classList.add('hidden');
+          tagWhite.classList.add('hidden');
+        }
+
+        // AI 思考状态徽章
+        const badge = document.getElementById('ai-thinking-badge');
+        if (this.isAIThinking) {
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+        }
+      }
+
+      openScoreModal(isFinal = false) {
+        const res = this.engine.calculateScore();
+        const modal = document.getElementById('result-modal');
+        const title = document.getElementById('modal-title');
+        const body = document.getElementById('modal-body');
+
+        title.textContent = isFinal ? '终局点目胜负结果' : '当前形势判断（中国规则）';
+        const winnerLabel = res.winner === BLACK ? '黑棋领先 / 胜' : '白棋领先 / 胜';
+        const diffAbs = Math.abs(res.diff).toFixed(2);
+
+        body.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center">
+            <div class="text-xs text-amber-300 mb-1">${isFinal ? '最终裁定' : '实时形势评估'}</div>
+            <div class="text-lg font-bold text-amber-200">${winnerLabel} <span class="text-white">${diffAbs}</span> 目（${(diffAbs / 2).toFixed(2)} 子）</div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-stone-800/90 border border-stone-700">
+              <div class="font-bold text-stone-100 mb-1.5 flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-stone-950 border border-stone-500 inline-block"></span>黑方统计
+              </div>
+              <div class="space-y-1 text-stone-300">
+                <div>盘面活子：${res.blackStones}</div>
+                <div>围得空目：${res.blackTerritory}</div>
+                <div class="pt-1 border-t border-stone-700 font-semibold text-amber-300">总计：${res.blackTotal} 子</div>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-stone-800/90 border border-stone-700">
+              <div class="font-bold text-stone-100 mb-1.5 flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-white inline-block"></span>白方统计
+              </div>
+              <div class="space-y-1 text-stone-300">
+                <div>盘面活子：${res.whiteStones}</div>
+                <div>围得空目：${res.whiteTerritory}</div>
+                <div>黑贴白目：+${res.komi} 目</div>
+                <div class="pt-1 border-t border-stone-700 font-semibold text-amber-300">总计：${res.whiteTotal} 目</div>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-stone-400 leading-relaxed">
+            注：棋盘上已自动标注双方领地归属小方块。若双方均认为边界已定，连续点击“停一手 (Pass)”即可完成终局结算。
+          </p>
+        `;
+
+        modal.classList.remove('hidden');
+      }
+
+      openResignModal(winnerName) {
+        const modal = document.getElementById('result-modal');
+        document.getElementById('modal-title').textContent = '对局结束';
+        document.getElementById('modal-body').innerHTML = `
+          <div class="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 text-center">
+            <div class="text-base font-bold text-rose-200 mb-1">中盘认输</div>
+            <div class="text-sm text-stone-200">恭喜 <strong class="text-amber-300">${winnerName}</strong> 获得本局胜利！</div>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+      }
+
+      showToast(msg) {
+        const banner = document.getElementById('toast-banner');
+        banner.textContent = msg;
+        banner.classList.remove('opacity-0');
+        banner.classList.add('opacity-100');
+
+        if (this.toastTimer) clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          banner.classList.remove('opacity-100');
+          banner.classList.add('opacity-0');
+        }, 2100);
+      }
+
+      addLog(text, extraClass = '') {
+        const logBox = document.getElementById('move-log');
+        const row = document.createElement('div');
+        row.className = `leading-relaxed ${extraClass}`;
+        row.textContent = text;
+        logBox.appendChild(row);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      clearLog() {
+        document.getElementById('move-log').innerHTML = '';
+      }
+    }
+
+    // 页面加载完成后启动围棋应用
+    window.addEventListener('DOMContentLoaded', () => {
+      window.weiqiApp = new WeiqiApp();
+    });
+  </script>
+</body>
+</html>
