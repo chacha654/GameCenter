@@ -26,5 +26,9 @@
   {
     "name": "pinball",
     "url": "./pinball/"
+  },
+  {
+    "name": "travian",
+    "url": "./travian/"
   }
 ]
