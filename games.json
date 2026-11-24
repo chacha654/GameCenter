@@ -8,6 +8,10 @@
     "url": "./contra/"
   },
   {
+    "name": "galaga",
+    "url": "./galaga/"
+  },
+  {
     "name": "galaxian",
     "url": "./galaxian/"
   },
@@ -26,9 +30,5 @@
   {
     "name": "pinball",
     "url": "./pinball/"
-  },
-  {
-    "name": "travian",
-    "url": "./travian/"
   }
 ]
