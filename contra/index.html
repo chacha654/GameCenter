@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CONTRA 魂斗罗 - 纯净游戏版 (1200x800)</title>
+    <title>CONTRA 魂斗罗 - 750列五Boss & F弹增强版</title>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
         * {
@@ -185,12 +185,13 @@
 <div class="arcade-shell">
     <div class="top-toolbar">
         <div class="brand-title">
-            CONTRA // 魂斗罗 <span id="stage-name-badge">STAGE 1</span>
+            CONTRA // 魂斗罗 <span id="stage-name-badge">750-COL MARATHON</span>
         </div>
         <div class="toolbar-actions">
             <button id="btn-load-json" class="btn primary">加载编辑器关卡 JSON</button>
+            <button id="btn-pause" class="btn">暂停 (P)</button>
             <button id="btn-restart" class="btn">重开本关 (R)</button>
-            <button id="btn-weapon-cycle" class="btn">测试武器 [R/M/S/L]</button>
+            <button id="btn-weapon-cycle" class="btn">测试武器 [R/M/S/L/F]</button>
             <button id="btn-sound" class="btn active-toggle">音效: 开</button>
         </div>
     </div>
@@ -203,7 +204,7 @@
         <div>
             <b>WASD / 方向键</b> 移动与8向瞄准 &nbsp;|&nbsp; <b>J / Z</b> 射击 &nbsp;|&nbsp; <b>K / X / SPACE</b> 跳跃 (<b>下+跳</b> 穿过平台速降) &nbsp;|&nbsp; <b>R</b> 重开
         </div>
-        <div style="color:#64748b;">支持导入 contra_level_editor.html 导出的关卡数据</div>
+        <div style="color:#64748b;">750列长关卡 · 每150列强化Boss · 新增螺旋火球F弹</div>
     </div>
 </div>
 
@@ -216,209 +217,130 @@
         </div>
         <textarea id="json-textarea" placeholder="在此粘贴关卡 JSON..." spellcheck="false"></textarea>
         <div class="modal-footer">
-            <button id="btn-restore-default" class="btn">恢复默认第一关</button>
+            <button id="btn-restore-default" class="btn">恢复默认750列关卡</button>
             <button id="btn-apply-json" class="btn primary">开始游玩此关卡</button>
             <button id="btn-close-modal" class="btn">关闭</button>
         </div>
     </div>
 </div>
 
-<script>
-/**
- * ============================================================================
- * CONTRA 魂斗罗游戏本体 (1200x800) - 精细像素动画 & 激光光束增强版
- * ============================================================================
- */
-const W = 1200;
-const H = 800;
-const TILE = 40;
-const ROWS = 20;
-
-const WEAPONS = {
-    R: { name: 'RIFLE',   code: 'R', cooldown: 0.16, speed: 780,  color: '#fef08a', radius: 5, damage: 1 },
-    M: { name: 'MACHINE', code: 'M', cooldown: 0.09, speed: 920,  color: '#38bdf8', radius: 6, damage: 1.2 },
-    S: { name: 'SPREAD',  code: 'S', cooldown: 0.22, speed: 760,  color: '#f97316', radius: 7, damage: 1 },
-    L: { name: 'LASER',   code: 'L', cooldown: 0.24, speed: 1220, color: '#f43f5e', radius: 7, damage: 2.5 }
-};
-
-class ContraAudio {
-    constructor() {
-        this.ctx = null;
-        this.enabled = true;
-    }
-
-    init() {
-        if (!this.ctx) {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) this.ctx = new AC();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
-        }
-    }
-
-    playShoot(weaponCode) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            if (weaponCode === 'S') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(520, now);
-                osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
-                gain.gain.setValueAtTime(0.16, now);
-            } else if (weaponCode === 'L') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(1650, now);
-                osc.frequency.exponentialRampToValueAtTime(240, now + 0.17);
-                gain.gain.setValueAtTime(0.15, now);
-            } else {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(weaponCode === 'M' ? 880 : 720, now);
-                osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
-                gain.gain.setValueAtTime(0.12, now);
-            }
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.18);
-        } catch (e) {}
-    }
-
-    playExplosion(big = false) {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const dur = big ? 0.55 : 0.22;
-            const now = this.ctx.currentTime;
-            const len = Math.floor(this.ctx.sampleRate * dur);
-            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-            const data = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) {
-                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
-            }
-            const src = this.ctx.createBufferSource();
-            src.buffer = buf;
-
-            const filter = this.ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(big ? 650 : 950, now);
-            filter.frequency.exponentialRampToValueAtTime(70, now + dur);
-
-            const gain = this.ctx.createGain();
-            gain.gain.setValueAtTime(big ? 0.3 : 0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-            src.connect(filter);
-            filter.connect(gain);
-            gain.connect(this.ctx.destination);
-            src.start(now);
-        } catch (e) {}
-    }
-
-    playPowerup() {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const notes = [523.25, 659.25, 783.99, 1046.5];
-            const now = this.ctx.currentTime;
-            notes.forEach((f, idx) => {
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(f, now + idx * 0.055);
-                gain.gain.setValueAtTime(0.12, now + idx * 0.055);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.08);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now + idx * 0.055);
-                osc.stop(now + idx * 0.055 + 0.09);
-            });
-        } catch (e) {}
-    }
-
-    playJump() {
-        if (!this.enabled || !this.ctx) return;
-        try {
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(180, now);
-            osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.13);
-        } catch (e) {}
-    }
-}
+<script type="module">
+import { ContraAudio } from "./js/ContraAudio.js";
+import { W, H, TILE, ROWS, WEAPONS } from "./js/Config.js";
+import { ContraRenderer } from "./js/ContraRenderer.js";
 
 function createDefaultLevelData() {
-    const cols = 150;
+    const cols = 750;
     const grid = Array.from({ length: ROWS }, () => Array(cols).fill(0));
-
-    for (let c = 0; c < cols; c++) {
-        if ((c >= 24 && c <= 34) || (c >= 62 && c <= 72)) {
-            grid[17][c] = 3;
-            grid[18][c] = 3;
-            grid[19][c] = 1;
-        } else if (c >= 44 && c <= 47) {
-            // 深渊跳台缺口
-        } else {
-            grid[17][c] = 1;
-            grid[18][c] = 1;
-            grid[19][c] = 1;
-        }
-    }
+    const spawns = [];
 
     const addPlatform = (startCol, endCol, row) => {
         for (let c = startCol; c <= endCol; c++) {
-            if (c >= 0 && c < cols) grid[row][c] = 2;
+            if (c >= 0 && c < cols && row >= 0 && row < ROWS) {
+                grid[row][c] = 2;
+            }
         }
     };
 
-    addPlatform(6, 14, 13);
-    addPlatform(11, 20, 9);
-    addPlatform(17, 23, 13);
-    addPlatform(25, 33, 13);
-    addPlatform(36, 43, 12);
-    addPlatform(49, 58, 13);
-    addPlatform(52, 60, 9);
-    addPlatform(63, 71, 13);
-    addPlatform(75, 86, 13);
-    addPlatform(79, 90, 9);
-    addPlatform(93, 104, 12);
-    addPlatform(107, 118, 13);
-    addPlatform(111, 122, 9);
-    addPlatform(128, 135, 13);
-    addPlatform(130, 136, 9);
+    const weaponRotation = ['S', 'F', 'M', 'L', 'F'];
+    const bossCols = [143, 293, 443, 593, 740];
 
-    const spawns = [
-        { type: 'capsule_S', col: 10, row: 7 },
-        { type: 'runner',    col: 18, row: 16 },
-        { type: 'sniper',    col: 21, row: 12 },
-        { type: 'runner',    col: 29, row: 12 },
-        { type: 'turret',    col: 38, row: 16 },
-        { type: 'capsule_M', col: 42, row: 7 },
-        { type: 'sniper',    col: 55, row: 8 },
-        { type: 'runner',    col: 60, row: 16 },
-        { type: 'turret',    col: 67, row: 12 },
-        { type: 'capsule_L', col: 78, row: 6 },
-        { type: 'sniper',    col: 84, row: 8 },
-        { type: 'runner',    col: 92, row: 16 },
-        { type: 'turret',    col: 98, row: 11 },
-        { type: 'capsule_S', col: 110, row: 6 },
-        { type: 'sniper',    col: 116, row: 8 },
-        { type: 'runner',    col: 124, row: 16 },
-        { type: 'boss',      col: 143, row: 16 }
-    ];
+    // 将 750 列划分为 5 个 150 列的战区，每区末放置一座强化 Boss
+    for (let zone = 0; zone < 5; zone++) {
+        const base = zone * 150;
+        const bossCol = bossCols[zone];
+
+        // 1. 地形生成（Boss 战区前 18 列至后 6 列保证平整地面以便走位）
+        for (let offset = 0; offset < 150; offset++) {
+            const c = base + offset;
+            if (c >= cols) break;
+
+            const nearBoss = Math.abs(c - bossCol) <= 14;
+            const nearStart = c < 12;
+
+            if (!nearBoss && !nearStart && ((offset >= 24 && offset <= 34) || (offset >= 64 && offset <= 75) || (offset >= 102 && offset <= 110))) {
+                // 水域战壕
+                grid[17][c] = 3;
+                grid[18][c] = 3;
+                grid[19][c] = 1;
+            } else if (!nearBoss && !nearStart && ((offset >= 45 && offset <= 48) || (offset >= 88 && offset <= 91 && zone >= 1))) {
+                // 深渊跳台缺口（随关卡深入略增）
+            } else {
+                grid[17][c] = 1;
+                grid[18][c] = 1;
+                grid[19][c] = 1;
+            }
+        }
+
+        // 2. 分层跳跃平台（方便打击高处 Boss 炮台与弱点）
+        addPlatform(base + 6,   base + 14, 13);
+        addPlatform(base + 12,  base + 21, 9);
+        addPlatform(base + 18,  base + 24, 13);
+        addPlatform(base + 26,  base + 34, 13);
+        addPlatform(base + 37,  base + 44, 12);
+        addPlatform(base + 50,  base + 59, 13);
+        addPlatform(base + 53,  base + 62, 9);
+        addPlatform(base + 65,  base + 74, 13);
+        addPlatform(base + 77,  base + 87, 13);
+        addPlatform(base + 81,  base + 92, 9);
+        addPlatform(base + 94,  base + 106, 12);
+        addPlatform(base + 109, base + 120, 13);
+        addPlatform(base + 113, base + 124, 9);
+
+        // Boss 战区前水平对齐炮台的阶梯跳台（站立平射即可命中各层炮台）
+        addPlatform(bossCol - 18, bossCol - 10, 14); // 底层台：平射命中低位炮台与核心
+        addPlatform(bossCol - 15, bossCol - 7,  11); // 中层台：平射命中中位炮台
+        if (zone >= 1) {
+            addPlatform(bossCol - 13, bossCol - 5, 8); // 高层台：平射命中高位炮台
+        }
+        if (zone >= 3) {
+            addPlatform(bossCol - 11, bossCol - 4, 5); // 顶层台：应对 LV.4~5 最高处炮台
+        }
+
+        // 3. 武器胶囊投放（种类完全随机）
+        const weaponPool = ['M', 'S', 'L', 'F'];
+        const pickRandomWeapon = () => weaponPool[Math.floor(Math.random() * weaponPool.length)];
+
+        spawns.push({ type: `capsule_${pickRandomWeapon()}`, col: base + 10,    row: 7 });
+        spawns.push({ type: `capsule_${pickRandomWeapon()}`, col: base + 42,    row: 7 });
+        spawns.push({ type: `capsule_${pickRandomWeapon()}`, col: base + 76,    row: 6 });
+        spawns.push({ type: `capsule_${pickRandomWeapon()}`, col: bossCol - 16, row: 8 });
+
+        // 4. 沿途小兵配置（随区域推进略增密度）
+        spawns.push({ type: 'runner', col: base + 20,  row: 16 });
+        spawns.push({ type: 'sniper', col: base + 22,  row: 12 });
+        spawns.push({ type: 'runner', col: base + 31,  row: 12 });
+        spawns.push({ type: 'turret', col: base + 39,  row: 16 });
+        spawns.push({ type: 'sniper', col: base + 57,  row: 8 });
+        spawns.push({ type: 'runner', col: base + 62,  row: 16 });
+        spawns.push({ type: 'turret', col: base + 69,  row: 12 });
+        spawns.push({ type: 'sniper', col: base + 85,  row: 8 });
+        spawns.push({ type: 'runner', col: base + 95,  row: 16 });
+        spawns.push({ type: 'turret', col: base + 100, row: 11 });
+        spawns.push({ type: 'sniper', col: base + 117, row: 8 });
+        spawns.push({ type: 'runner', col: base + 124, row: 16 });
+
+        if (zone >= 1) {
+            spawns.push({ type: 'runner', col: base + 79, row: 16 });
+        }
+        if (zone >= 2) {
+            spawns.push({ type: 'turret', col: base + 115, row: 16 });
+        }
+        if (zone >= 3) {
+            spawns.push({ type: 'sniper', col: base + 41, row: 11 });
+        }
+
+        // 5. 每隔 150 列放置一座逐步进化的 Boss
+        spawns.push({
+            type: 'boss',
+            col: bossCol,
+            row: 16,
+            tier: zone + 1
+        });
+    }
 
     return {
-        name: "STAGE 1 - JUNGLE & BASE WALL",
+        name: "750-COL FORTRESS MARATHON",
         cols,
         grid,
         spawns
@@ -430,6 +352,7 @@ class ContraGame {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.audio = new ContraAudio();
+        this.renderer = new ContraRenderer(this);
 
         this.level = createDefaultLevelData();
         this.cameraX = 0;
@@ -437,15 +360,92 @@ class ContraGame {
         this.score = 0;
         this.stageClear = false;
         this.gameOver = false;
+        this.paused = false;
 
         this.resetPlaySession();
         this.bindEvents();
+    }
+
+    createBossFromSpawn(sp, index, totalBosses) {
+        const tier = sp.tier || (index + 1);
+        const groundY = (sp.row + 1) * TILE;
+
+        // 体积、血量、炮台数量、弱点数量随等级逐步递增
+        const width = 132 + (tier - 1) * 14;
+        const height = 260 + (tier - 1) * 48; // 260 -> 308 -> 356 -> 404 -> 452
+        const maxCoreHp = 60 + (tier - 1) * 42; // 60 -> 102 -> 144 -> 186 -> 228
+        const turretCount = Math.min(5, 1 + tier); // 2, 3, 4, 5, 5 座炮台
+        const coreCount = Math.min(3, Math.ceil(tier / 2)); // 1, 1, 2, 2, 3 个核心弱点
+
+        const turrets = [];
+        const turretZoneTop = 44;
+        const turretZoneBottom = height * 0.56;
+        for (let t = 0; t < turretCount; t++) {
+            const ratio = turretCount === 1 ? 0.5 : t / (turretCount - 1);
+            const relY = turretZoneTop + ratio * (turretZoneBottom - turretZoneTop);
+            const hp = 16 + (tier - 1) * 6;
+            turrets.push({
+                relX: -12,
+                relY,
+                hp,
+                maxHp: hp,
+                spread: tier >= 3 && t % 2 === 1
+            });
+        }
+
+        const cores = [];
+        const coreZoneTop = height * 0.62;
+        const coreZoneBottom = height - 42;
+        const perCoreHp = Math.ceil(maxCoreHp / coreCount);
+        for (let c = 0; c < coreCount; c++) {
+            const ratio = coreCount === 1 ? 0.5 : c / (coreCount - 1);
+            const relY = coreZoneTop + ratio * (coreZoneBottom - coreZoneTop);
+            cores.push({
+                relX: 12,
+                relY,
+                hp: perCoreHp,
+                maxHp: perCoreHp,
+                radius: 24 + Math.min(6, tier)
+            });
+        }
+
+        const titles = [
+            'DEFENSE WALL MK-I',
+            'HEAVY BASTION MK-II',
+            'CITADEL GATE MK-III',
+            'IRON FORTRESS MK-IV',
+            'OMEGA REACTOR CORE'
+        ];
+
+        return {
+            tier,
+            title: titles[tier - 1] || `BOSS MK-${tier}`,
+            isFinal: index === totalBosses - 1,
+            x: sp.col * TILE,
+            y: groundY - height,
+            width,
+            height,
+            coreHp: maxCoreHp,
+            maxCoreHp,
+            turrets,
+            cores,
+            fireTimer: 1.4,
+            flashTimer: 0,
+            alive: true
+        };
     }
 
     resetPlaySession() {
         this.cameraX = 0;
         this.stageClear = false;
         this.gameOver = false;
+        this.score = 0;
+        this.paused = false;
+        const btnPause = document.getElementById('btn-pause');
+        if (btnPause) {
+            btnPause.textContent = '暂停 (P)';
+            btnPause.classList.remove('active-toggle');
+        }
         document.getElementById('stage-name-badge').textContent = this.level.name || 'CUSTOM STAGE';
 
         this.player = {
@@ -465,16 +465,19 @@ class ContraGame {
             coyoteTimer: 0,
             jumpBufferTimer: 0,
             dropThroughTimer: 0,
-            weapon: 'R',
+            weapon: 'R',   
+            weaponLevel: 1,
             fireCooldown: 0,
             muzzleFlashTimer: 0,
             muzzleX: 0,
             muzzleY: 0,
             muzzleAngle: 0,
             somersaultAngle: 0,
-            lives: 3,
+            lives: 5,
             invulnTimer: 2.0,
-            animTimer: 0
+            animTimer: 0,
+            jumpHoldTimer: 0,
+            jumpTier: 0,
         };
 
         this.playerBullets = [];
@@ -482,7 +485,10 @@ class ContraGame {
         this.enemies = [];
         this.capsules = [];
         this.particles = [];
-        this.boss = null;
+        this.bosses = [];
+
+        const bossSpawns = this.level.spawns.filter(s => s.type === 'boss');
+        let bossIdx = 0;
 
         for (const sp of this.level.spawns) {
             const wx = sp.col * TILE + TILE / 2;
@@ -502,19 +508,7 @@ class ContraGame {
                     vy: 0
                 });
             } else if (sp.type === 'boss') {
-                this.boss = {
-                    x: sp.col * TILE,
-                    y: (sp.row + 1) * TILE - 280,
-                    width: 140,
-                    height: 280,
-                    coreHp: 65,
-                    maxCoreHp: 65,
-                    turret1Hp: 18,
-                    turret2Hp: 18,
-                    fireTimer: 1.5,
-                    flashTimer: 0,
-                    alive: true
-                };
+                this.bosses.push(this.createBossFromSpawn(sp, bossIdx++, bossSpawns.length));
             } else {
                 this.enemies.push({
                     type: sp.type,
@@ -522,8 +516,8 @@ class ContraGame {
                     y: wy,
                     vx: sp.type === 'runner' ? -150 : 0,
                     vy: 0,
-                    width: sp.type === 'turret' ? 36 : 28,
-                    height: sp.type === 'turret' ? 36 : (sp.type === 'sniper' ? 38 : 60),
+                    width: sp.type === 'turret' ? 50 : 28,
+                    height: sp.type === 'turret' ? 54 : (sp.type === 'sniper' ? 38 : 60),
                     hp: sp.type === 'turret' ? 6 : 1,
                     facing: -1,
                     aimAngle: Math.PI,
@@ -532,6 +526,23 @@ class ContraGame {
                     alive: true,
                     activated: false
                 });
+            }
+        }
+    }
+
+    togglePause() {
+        if (this.gameOver || this.stageClear) return;
+        this.paused = !this.paused;
+        const btnPause = document.getElementById('btn-pause');
+        if (btnPause) {
+            btnPause.textContent = this.paused ? '继续 (P)' : '暂停 (P)';
+            btnPause.classList.toggle('active-toggle', this.paused);
+        }
+        if (this.audio && this.audio.ctx) {
+            if (this.paused && this.audio.ctx.state === 'running') {
+                this.audio.ctx.suspend();
+            } else if (!this.paused && this.audio.ctx.state === 'suspended') {
+                this.audio.ctx.resume();
             }
         }
     }
@@ -545,6 +556,13 @@ class ContraGame {
 
             if (e.code === 'KeyR' && document.activeElement.tagName !== 'TEXTAREA') {
                 this.resetPlaySession();
+                return;
+            }
+            if ((e.code === 'KeyP' || e.code === 'Escape') && document.activeElement.tagName !== 'TEXTAREA') {
+                const modal = document.getElementById('json-modal');
+                if (!modal.classList.contains('open')) {
+                    this.togglePause();
+                }
                 return;
             }
 
@@ -564,6 +582,11 @@ class ContraGame {
             this.keys[e.code] = false;
         });
 
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            this.audio.init();
+            this.togglePause();
+        });
+
         document.getElementById('btn-restart').addEventListener('click', () => {
             this.audio.init();
             this.resetPlaySession();
@@ -571,7 +594,7 @@ class ContraGame {
 
         document.getElementById('btn-weapon-cycle').addEventListener('click', () => {
             this.audio.init();
-            const order = ['R', 'M', 'S', 'L'];
+            const order = ['R', 'M', 'S', 'L', 'F'];
             this.player.weapon = order[(order.indexOf(this.player.weapon) + 1) % order.length];
             this.audio.playPowerup();
         });
@@ -600,7 +623,7 @@ class ContraGame {
         document.getElementById('btn-restore-default').addEventListener('click', () => {
             this.level = createDefaultLevelData();
             this.resetPlaySession();
-            statusEl.textContent = '已恢复默认第一关！';
+            statusEl.textContent = '已恢复默认750列关卡！';
             setTimeout(() => modal.classList.remove('open'), 500);
         });
 
@@ -637,7 +660,9 @@ class ContraGame {
             }
         }
 
-        p.vy = -820;
+        p.vy = -520;
+        p.jumpHoldTimer = 0;
+        p.jumpTier = 1;
         p.onGround = false;
         p.inWater = false;
         p.submerged = false;
@@ -648,18 +673,33 @@ class ContraGame {
         this.audio.playJump();
     }
 
+    getActiveBlockingBoss() {
+        for (const bs of this.bosses) {
+            if (bs.alive && bs.x < this.cameraX + W + 40) {
+                return bs;
+            }
+        }
+        return null;
+    }
+
     update(dt) {
-        if (this.gameOver || this.stageClear) return;
+        if (this.paused || this.gameOver || this.stageClear) return;
 
         this.updatePlayer(dt);
         this.updatePlayerBullets(dt);
         this.updateCapsules(dt);
         this.updateEnemies(dt);
-        this.updateBoss(dt);
+        this.updateBosses(dt);
         this.updateEnemyBullets(dt);
         this.updateParticles(dt);
 
-        const maxCamX = Math.max(0, this.level.cols * TILE - W);
+        // 若前方有存活的 Boss，镜头锁定在 Boss 战区域直到击毁它
+        const activeBoss = this.getActiveBlockingBoss();
+        let maxCamX = Math.max(0, this.level.cols * TILE - W);
+        if (activeBoss) {
+            maxCamX = Math.min(maxCamX, activeBoss.x + activeBoss.width + 60 - W);
+        }
+
         const targetCam = this.player.x - W * 0.42;
         if (targetCam > this.cameraX) {
             this.cameraX = Math.min(maxCamX, targetCam);
@@ -683,6 +723,22 @@ class ContraGame {
 
         if (p.jumpBufferTimer > 0 && (p.onGround || p.coyoteTimer > 0)) {
             this.executeJump();
+        }
+
+        const jumpHeld = this.keys['KeyK'] || this.keys['KeyX'] || this.keys['Space'];
+        if (!p.onGround && p.vy < 0 && p.jumpTier > 0) {
+            if (jumpHeld) {
+                p.jumpHoldTimer += dt;
+                if (p.jumpTier === 1 && p.jumpHoldTimer >= 0.07) {
+                    p.vy = -600; // 第2档：中跳
+                    p.jumpTier = 2;
+                } else if (p.jumpTier === 2 && p.jumpHoldTimer >= 0.14) {
+                    p.vy = -675; // 第3档：最高跳（原高度）
+                    p.jumpTier = 3;
+                }
+            } else {
+                p.jumpTier = 0; // 松开按键即锁定当前高度
+            }
         }
 
         const moveSpeed = 285;
@@ -719,7 +775,7 @@ class ContraGame {
             p.aimY = 0;
         }
 
-        // 水平位移与左侧防回退 + 实心砖块侧面碰撞
+        // 水平位移与左侧防回退 + 存活 Boss 墙体阻挡
         p.x += p.vx * dt;
         if (p.x - p.width / 2 < this.cameraX + 16) {
             p.x = this.cameraX + 16 + p.width / 2;
@@ -727,6 +783,16 @@ class ContraGame {
         if (p.x + p.width / 2 > this.level.cols * TILE - 16) {
             p.x = this.level.cols * TILE - 16 - p.width / 2;
         }
+
+        for (const bs of this.bosses) {
+            if (!bs.alive) continue;
+            const wallLeft = bs.x + 22;
+            const wallRight = bs.x + bs.width;
+            if (p.x + p.width / 2 > wallLeft && p.x - p.width / 2 < wallRight && p.y > bs.y) {
+                if (p.vx >= 0) p.x = wallLeft - p.width / 2;
+            }
+        }
+
         this.resolveHorizontalSolidCollision(p);
 
         // 垂直位移
@@ -736,13 +802,10 @@ class ContraGame {
         if (p.vy > 860) p.vy = 860;
         p.y += p.vy * dt;
 
-        // 向上跳跃顶到实心绿色砖块底部碰撞
         if (p.vy < 0) {
             this.resolveCeilingSolidCollision(p, prevTop);
         }
 
-        // 脚底地面支撑探测
-        const wasOnGround = p.onGround;
         p.onGround = false;
         p.inWater = false;
 
@@ -782,7 +845,6 @@ class ContraGame {
             }
         }
 
-        // 空中旋转翻滚跳角度更新
         if (!p.onGround && !p.inWater) {
             p.somersaultAngle += p.facing * 15.5 * dt;
         } else {
@@ -850,7 +912,14 @@ class ContraGame {
     firePlayerWeapon() {
         const p = this.player;
         const wCfg = WEAPONS[p.weapon] || WEAPONS.R;
-        p.fireCooldown = wCfg.cooldown;
+        const lv = p.weaponLevel || 1;
+
+        // 等级倍率：LV.1 = 1.0x，LV.2 = 1.45x，LV.3 = 2.0x（正好为 1 级的 2 倍）
+        const dmgMult  = lv === 3 ? 2.0 : (lv === 2 ? 1.45 : 1.0);
+        const cdMult   = lv === 3 ? 0.82 : (lv === 2 ? 0.90 : 1.0);
+        const sizeMult = lv === 3 ? 1.45 : (lv === 2 ? 1.22 : 1.0);
+
+        p.fireCooldown = wCfg.cooldown * cdMult;
         this.audio.playShoot(wCfg.code);
 
         const muzzleX = p.x + p.aimX * 26;
@@ -862,8 +931,14 @@ class ContraGame {
         p.muzzleY = muzzleY;
         p.muzzleAngle = baseAngle;
 
+        const finalDamage = wCfg.damage * dmgMult;
+        const finalRadius = wCfg.radius * sizeMult;
+
         if (wCfg.code === 'S') {
-            const spreads = [-0.34, -0.17, 0, 0.17, 0.34];
+            // LV.1~2 为 5 向扇形，LV.3 扩展为 7 向扇形
+            const spreads = lv >= 3
+                ? [-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42]
+                : [-0.34, -0.17, 0, 0.17, 0.34];
             for (const offset of spreads) {
                 const a = baseAngle + offset;
                 this.playerBullets.push({
@@ -873,9 +948,29 @@ class ContraGame {
                     vx: Math.cos(a) * wCfg.speed,
                     vy: Math.sin(a) * wCfg.speed,
                     angle: a,
-                    radius: wCfg.radius,
+                    radius: finalRadius,
                     color: wCfg.color,
-                    damage: wCfg.damage,
+                    damage: finalDamage,
+                    pierce: false
+                });
+            }
+        } else if (wCfg.code === 'F') {
+            // LV.3 发射双股相位互补的螺旋烈焰球
+            const phases = lv >= 3 ? [0, Math.PI] : [0];
+            for (const ph of phases) {
+                this.playerBullets.push({
+                    type: 'F',
+                    originX: muzzleX,
+                    originY: muzzleY,
+                    x: muzzleX,
+                    y: muzzleY,
+                    baseAngle,
+                    speed: wCfg.speed,
+                    dist: 0,
+                    spiralPhase: ph,
+                    radius: finalRadius,
+                    color: wCfg.color,
+                    damage: lv >= 3 ? finalDamage * 0.65 : finalDamage, // 双球合计高于 2 倍压制力
                     pierce: false
                 });
             }
@@ -887,19 +982,57 @@ class ContraGame {
                 vx: Math.cos(baseAngle) * wCfg.speed,
                 vy: Math.sin(baseAngle) * wCfg.speed,
                 angle: baseAngle,
-                radius: wCfg.radius,
+                radius: finalRadius,
                 color: wCfg.color,
-                damage: wCfg.damage,
+                damage: finalDamage,
                 pierce: wCfg.code === 'L'
             });
+        }
+    }
+    triggerFireballSplash(x, y, splashDamage) {
+        this.spawnExplosion(x, y, ['#f97316', '#facc15', '#ef4444'], 14);
+        for (const en of this.enemies) {
+            if (!en.alive) continue;
+            if (Math.hypot(x - en.x, y - (en.y - en.height / 2)) < 58) {
+                en.hp -= splashDamage;
+                if (en.hp <= 0) {
+                    en.alive = false;
+                    this.score += en.type === 'turret' ? 500 : 100;
+                    this.spawnExplosion(en.x, en.y - en.height / 2, ['#ef4444', '#fbbf24'], 12);
+                }
+            }
         }
     }
 
     updatePlayerBullets(dt) {
         for (let i = this.playerBullets.length - 1; i >= 0; i--) {
             const b = this.playerBullets[i];
-            b.x += b.vx * dt;
-            b.y += b.vy * dt;
+
+            if (b.type === 'F') {
+                b.dist += b.speed * dt;
+                b.spiralPhase += dt * 24;
+                const spiralRadius = Math.min(24, b.dist * 0.08 + 6);
+                const perpAngle = b.baseAngle + Math.PI / 2;
+                const offset = Math.sin(b.spiralPhase) * spiralRadius;
+                b.x = b.originX + Math.cos(b.baseAngle) * b.dist + Math.cos(perpAngle) * offset;
+                b.y = b.originY + Math.sin(b.baseAngle) * b.dist + Math.sin(perpAngle) * offset;
+
+                // 火焰尾迹粒子
+                if (Math.random() < 0.65) {
+                    this.particles.push({
+                        x: b.x + (Math.random() - 0.5) * 6,
+                        y: b.y + (Math.random() - 0.5) * 6,
+                        vx: (Math.random() - 0.5) * 40,
+                        vy: -20 - Math.random() * 40,
+                        size: 3 + Math.random() * 3,
+                        color: Math.random() < 0.5 ? '#f97316' : '#fef08a',
+                        life: 0.14
+                    });
+                }
+            } else {
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+            }
 
             if (b.x < this.cameraX - 60 || b.x > this.cameraX + W + 60 || b.y < -60 || b.y > H + 60) {
                 this.playerBullets.splice(i, 1);
@@ -908,6 +1041,7 @@ class ContraGame {
 
             let consumed = false;
 
+            // 击落武器胶囊
             for (const cap of this.capsules) {
                 if (!cap.active || cap.dropped) continue;
                 if (Math.hypot(b.x - cap.x, b.y - cap.y) < b.radius + 20) {
@@ -920,6 +1054,7 @@ class ContraGame {
                 }
             }
 
+            // 命中常规敌兵
             if (!consumed) {
                 for (const en of this.enemies) {
                     if (!en.alive) continue;
@@ -927,6 +1062,7 @@ class ContraGame {
                     const hitY = b.y > en.y - en.height - b.radius && b.y < en.y + b.radius;
                     if (hitX && hitY) {
                         en.hp -= b.damage;
+                        if (b.type === 'F') this.triggerFireballSplash(b.x, b.y, 1.0);
                         if (en.hp <= 0) {
                             en.alive = false;
                             this.score += en.type === 'turret' ? 500 : 100;
@@ -941,54 +1077,88 @@ class ContraGame {
                 }
             }
 
-            if (!consumed && this.boss && this.boss.alive) {
-                const bs = this.boss;
-                const coreX = bs.x + 12;
-                const coreY = bs.y + 185;
-                const t1X = bs.x - 4;
-                const t1Y = bs.y + 75;
-                const t2X = bs.x - 4;
-                const t2Y = bs.y + 125;
+            // 命中五座渐进强化 Boss
+            if (!consumed) {
+                for (const bs of this.bosses) {
+                    if (!bs.alive) continue;
 
-                if (Math.hypot(b.x - coreX, b.y - coreY) < b.radius + 34) {
-                    bs.coreHp -= b.damage;
-                    bs.flashTimer = 0.08;
-                    this.spawnExplosion(b.x, b.y, ['#f43f5e', '#fef08a'], 6);
-                    if (bs.coreHp <= 0) {
-                        bs.alive = false;
-                        this.score += 10000;
-                        this.stageClear = true;
-                        this.audio.playExplosion(true);
-                        this.spawnExplosion(coreX + 40, coreY, ['#ef4444', '#fbbf24', '#38bdf8', '#ffffff'], 85);
+                    // 1. 检测多核心弱点
+                    for (const core of bs.cores) {
+                        if (core.hp <= 0) continue;
+                        const cx = bs.x + core.relX;
+                        const cy = bs.y + core.relY;
+                        if (Math.hypot(b.x - cx, b.y - cy) < b.radius + core.radius + 6) {
+                            core.hp = Math.max(0, core.hp - b.damage);
+                            bs.coreHp = Math.max(0, bs.coreHp - b.damage);
+                            bs.flashTimer = 0.08;
+                            this.spawnExplosion(b.x, b.y, b.type === 'F' ? ['#fb923c', '#fef08a'] : ['#f43f5e', '#fef08a'], 7);
+
+                            if (core.hp <= 0) {
+                                this.score += 2000 * bs.tier;
+                                this.audio.playExplosion(true);
+                                this.spawnExplosion(cx, cy, ['#ef4444', '#fbbf24', '#ffffff'], 34);
+                            }
+
+                            if (bs.coreHp <= 0) {
+                                this.destroyBoss(bs);
+                            }
+                            if (!b.pierce) consumed = true;
+                            break;
+                        }
                     }
-                    if (!b.pierce) consumed = true;
-                } else if (bs.turret1Hp > 0 && Math.hypot(b.x - t1X, b.y - t1Y) < b.radius + 22) {
-                    bs.turret1Hp -= b.damage;
-                    this.spawnExplosion(b.x, b.y, ['#fbbf24', '#ffffff'], 6);
-                    if (bs.turret1Hp <= 0) {
-                        this.score += 1500;
-                        this.audio.playExplosion(false);
-                        this.spawnExplosion(t1X, t1Y, ['#ef4444', '#fbbf24'], 24);
+
+                    // 2. 检测多炮台
+                    if (!consumed && bs.alive) {
+                        for (const tur of bs.turrets) {
+                            if (tur.hp <= 0) continue;
+                            const tx = bs.x + tur.relX;
+                            const ty = bs.y + tur.relY;
+                            if (Math.hypot(b.x - tx, b.y - ty) < b.radius + 22) {
+                                tur.hp -= b.damage;
+                                this.spawnExplosion(b.x, b.y, ['#fbbf24', '#ffffff'], 6);
+                                if (tur.hp <= 0) {
+                                    this.score += 1200 * bs.tier;
+                                    this.audio.playExplosion(false);
+                                    this.spawnExplosion(tx, ty, ['#ef4444', '#fbbf24'], 24);
+                                }
+                                if (!b.pierce) consumed = true;
+                                break;
+                            }
+                        }
                     }
-                    if (!b.pierce) consumed = true;
-                } else if (bs.turret2Hp > 0 && Math.hypot(b.x - t2X, b.y - t2Y) < b.radius + 22) {
-                    bs.turret2Hp -= b.damage;
-                    this.spawnExplosion(b.x, b.y, ['#fbbf24', '#ffffff'], 6);
-                    if (bs.turret2Hp <= 0) {
-                        this.score += 1500;
-                        this.audio.playExplosion(false);
-                        this.spawnExplosion(t2X, t2Y, ['#ef4444', '#fbbf24'], 24);
+
+                    // 3. 命中 Boss 装甲主体（跳弹火花）
+                    if (!consumed && bs.alive) {
+                        if (b.x > bs.x + 24 && b.x < bs.x + bs.width && b.y > bs.y && b.y < bs.y + bs.height) {
+                            this.spawnExplosion(b.x, b.y, b.type === 'F' ? ['#fb923c', '#fde047'] : ['#94a3b8'], 4);
+                            if (!b.pierce) consumed = true;
+                        }
                     }
-                    if (!b.pierce) consumed = true;
-                } else if (b.x > bs.x + 28 && b.x < bs.x + bs.width && b.y > bs.y && b.y < bs.y + 150) {
-                    this.spawnExplosion(b.x, b.y, ['#94a3b8'], 3);
-                    if (!b.pierce) consumed = true;
+
+                    if (consumed) break;
                 }
             }
 
             if (consumed) {
                 this.playerBullets.splice(i, 1);
             }
+        }
+    }
+
+    destroyBoss(bs) {
+        bs.alive = false;
+        this.score += 8000 * bs.tier;
+        this.audio.playExplosion(true);
+
+        // 沿整个 Boss 高度触发连环大爆炸
+        for (let k = 0; k < 5; k++) {
+            const ex = bs.x + 30 + Math.random() * (bs.width - 40);
+            const ey = bs.y + (bs.height / 5) * k + 20;
+            this.spawnExplosion(ex, ey, ['#ef4444', '#fbbf24', '#38bdf8', '#ffffff'], 28);
+        }
+
+        if (bs.isFinal) {
+            this.stageClear = true;
         }
     }
 
@@ -1017,10 +1187,18 @@ class ContraGame {
 
             if (Math.hypot(this.player.x - cap.x, (this.player.y - 30) - cap.y) < 38) {
                 cap.active = false;
-                this.player.weapon = cap.weapon;
-                this.score += 1000;
+                if (this.player.weapon === cap.weapon) {
+                    // 重复吃到相同子弹：提升等级，最高 3 级
+                    this.player.weaponLevel = Math.min(3, (this.player.weaponLevel || 1) + 1);
+                    this.score += 1500;
+                } else {
+                    // 吃到新武器：切换武器并重置为 1 级
+                    this.player.weapon = cap.weapon;
+                    this.player.weaponLevel = 1;
+                    this.score += 1000;
+                }
                 this.audio.playPowerup();
-                this.spawnExplosion(cap.x, cap.y, ['#4ade80', '#fbbf24'], 20);
+                this.spawnExplosion(cap.x, cap.y, ['#4ade80', '#fbbf24', '#38bdf8'], 22);
             }
         }
     }
@@ -1054,18 +1232,28 @@ class ContraGame {
             } else if (en.type === 'sniper' || en.type === 'turret') {
                 en.facing = this.player.x < en.x ? -1 : 1;
                 const originY = en.y - en.height * 0.65;
-                en.aimAngle = Math.atan2((this.player.y - 28) - originY, this.player.x - en.x);
+                const rawAngle = Math.atan2((this.player.y - 28) - originY, this.player.x - en.x);
 
-                en.fireTimer -= dt;
-                if (en.fireTimer <= 0 && Math.abs(en.x - this.player.x) < 760) {
-                    en.fireTimer = en.type === 'turret' ? 1.65 : 2.1;
-                    this.enemyBullets.push({
-                        x: en.x + Math.cos(en.aimAngle) * 18,
-                        y: originY + Math.sin(en.aimAngle) * 18,
-                        vx: Math.cos(en.aimAngle) * 310,
-                        vy: Math.sin(en.aimAngle) * 310,
-                        radius: 6
-                    });
+                if (en.type === 'turret') {
+                    // 8 个方向，每档 45 度 (Math.PI / 4)
+                    const step = Math.PI / 4;
+                    const snappedAngle = Math.round(rawAngle / step) * step;
+
+                    // 让炮台按“旋转档位”逐步转向目标 8 向角度（不想渐变可直接用 en.aimAngle = snappedAngle）
+                    en.rotTimer = (en.rotTimer || 0) + dt;
+                    if (en.rotTimer >= 0.14 && en.aimAngle !== snappedAngle) {
+                        en.rotTimer = 0;
+                        let diff = snappedAngle - en.aimAngle;
+                        while (diff > Math.PI) diff -= Math.PI * 2;
+                        while (diff < -Math.PI) diff += Math.PI * 2;
+                        if (Math.abs(diff) <= step + 0.01) {
+                            en.aimAngle = snappedAngle;
+                        } else {
+                            en.aimAngle += Math.sign(diff) * step;
+                        }
+                    }
+                } else {
+                    en.aimAngle = rawAngle;
                 }
             }
 
@@ -1079,29 +1267,48 @@ class ContraGame {
         }
     }
 
-    updateBoss(dt) {
-        if (!this.boss || !this.boss.alive) return;
-        const bs = this.boss;
-        if (bs.flashTimer > 0) bs.flashTimer = Math.max(0, bs.flashTimer - dt);
+    updateBosses(dt) {
+        for (const bs of this.bosses) {
+            if (!bs.alive) continue;
+            if (bs.flashTimer > 0) bs.flashTimer = Math.max(0, bs.flashTimer - dt);
 
-        if (bs.x < this.cameraX + W + 40) {
-            bs.fireTimer -= dt;
-            if (bs.fireTimer <= 0) {
-                bs.fireTimer = 1.45;
-                const muzzlePositions = [];
-                if (bs.turret1Hp > 0) muzzlePositions.push({ x: bs.x - 10, y: bs.y + 75 });
-                if (bs.turret2Hp > 0) muzzlePositions.push({ x: bs.x - 10, y: bs.y + 125 });
+            if (bs.x < this.cameraX + W + 40) {
+                bs.fireTimer -= dt;
+                if (bs.fireTimer <= 0) {
+                    // 等级越高射速略快
+                    bs.fireTimer = Math.max(0.95, 1.55 - bs.tier * 0.11);
+                    const bulletSpeed = 330 + bs.tier * 22;
 
-                for (const m of muzzlePositions) {
-                    const spread = (Math.random() - 0.5) * 0.35;
-                    const angle = Math.atan2((this.player.y - 24) - m.y, this.player.x - m.x) + spread;
-                    this.enemyBullets.push({
-                        x: m.x,
-                        y: m.y,
-                        vx: Math.cos(angle) * 340,
-                        vy: Math.sin(angle) * 340,
-                        radius: 7
-                    });
+                    for (const tur of bs.turrets) {
+                        if (tur.hp <= 0) continue;
+                        const mx = bs.x + tur.relX - 10;
+                        const my = bs.y + tur.relY;
+                        const baseAngle = Math.atan2((this.player.y - 24) - my, this.player.x - mx);
+                        const baseSpd = 330 + bs.tier * 22;
+
+                        if (tur.spread) {
+                            for (const off of [-0.18, 0.18]) {
+                                const spd = baseSpd + (Math.random() - 0.5) * 100; // 每发子弹独立随机速度
+                                this.enemyBullets.push({
+                                    x: mx,
+                                    y: my,
+                                    vx: Math.cos(baseAngle + off) * spd,
+                                    vy: Math.sin(baseAngle + off) * spd,
+                                    radius: 7
+                                });
+                            }
+                        } else {
+                            const jitter = (Math.random() - 0.5) * 0.28;
+                            const spd = baseSpd + (Math.random() - 0.5) * 100; // 单发随机弹速
+                            this.enemyBullets.push({
+                                x: mx,
+                                y: my,
+                                vx: Math.cos(baseAngle + jitter) * spd,
+                                vy: Math.sin(baseAngle + jitter) * spd,
+                                radius: 7
+                            });
+                        }
+                    }
                 }
             }
         }
@@ -1155,6 +1362,9 @@ class ContraGame {
         this.spawnExplosion(p.x, p.y - 30, ['#ef4444', '#38bdf8', '#ffffff'], 35);
         p.lives--;
         p.weapon = 'R';
+        p.weaponLevel = 1;
+        p.jumpTier = 0;
+        p.jumpHoldTimer = 0;
         if (p.lives <= 0) {
             this.gameOver = true;
         } else {
@@ -1200,421 +1410,6 @@ class ContraGame {
             if (pt.life <= 0) this.particles.splice(i, 1);
         }
     }
-
-    render() {
-        const ctx = this.ctx;
-        ctx.save();
-
-        const sky = ctx.createLinearGradient(0, 0, 0, H);
-        sky.addColorStop(0, '#04091a');
-        sky.addColorStop(0.65, '#0b1d3a');
-        sky.addColorStop(1, '#092426');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.fillStyle = '#07142b';
-        for (let i = 0; i < 12; i++) {
-            const mx = ((i * 260 - this.cameraX * 0.25) % (W + 300)) - 150;
-            ctx.beginPath();
-            ctx.moveTo(mx, H);
-            ctx.lineTo(mx + 140, 340 + (i % 3) * 55);
-            ctx.lineTo(mx + 290, H);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-        const startCol = Math.max(0, Math.floor(this.cameraX / TILE));
-        const endCol = Math.min(this.level.cols - 1, Math.ceil((this.cameraX + W) / TILE));
-
-        for (let r = 0; r < ROWS; r++) {
-            for (let c = startCol; c <= endCol; c++) {
-                const t = this.level.grid[r][c];
-                if (t === 0) continue;
-                const sx = Math.floor(c * TILE - this.cameraX);
-                const sy = r * TILE;
-
-                if (t === 1) {
-                    ctx.fillStyle = '#3f6212';
-                    ctx.fillRect(sx, sy, TILE, TILE);
-                    ctx.fillStyle = '#65a30d';
-                    ctx.fillRect(sx, sy, TILE, 7);
-                    ctx.strokeStyle = '#1a2e05';
-                    ctx.lineWidth = 2;
-                    ctx.strokeRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-                } else if (t === 2) {
-                    ctx.fillStyle = '#b45309';
-                    ctx.fillRect(sx, sy, TILE, 14);
-                    ctx.fillStyle = '#facc15';
-                    ctx.fillRect(sx, sy, TILE, 4);
-                } else if (t === 3) {
-                    const wave = Math.sin(performance.now() * 0.006 + c) * 3;
-                    ctx.fillStyle = 'rgba(2, 132, 199, 0.75)';
-                    ctx.fillRect(sx, sy + 6 + wave, TILE, TILE - 6 - wave);
-                    ctx.fillStyle = '#7dd3fc';
-                    ctx.fillRect(sx, sy + 6 + wave, TILE, 3);
-                }
-            }
-        }
-
-        // 1. 关底基地防御墙 Boss
-        if (this.boss && this.boss.alive) {
-            const bs = this.boss;
-            const bx = bs.x - this.cameraX;
-            ctx.fillStyle = bs.flashTimer > 0 ? '#ffffff' : '#334155';
-            ctx.fillRect(bx + 26, bs.y, bs.width - 26, bs.height);
-            ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(bx + 26, bs.y, bs.width - 26, bs.height);
-
-            // 上方双炮塔
-            if (bs.turret1Hp > 0) {
-                ctx.fillStyle = '#475569';
-                ctx.fillRect(bx - 16, bs.y + 64, 46, 22);
-                ctx.fillStyle = '#ef4444';
-                ctx.fillRect(bx - 16, bs.y + 68, 8, 14);
-            }
-            if (bs.turret2Hp > 0) {
-                ctx.fillStyle = '#475569';
-                ctx.fillRect(bx - 16, bs.y + 114, 46, 22);
-                ctx.fillStyle = '#ef4444';
-                ctx.fillRect(bx - 16, bs.y + 118, 8, 14);
-            }
-
-            // 前沿脉冲核心弱点
-            const pulse = 24 + Math.sin(performance.now() * 0.015) * 4;
-            ctx.beginPath();
-            ctx.arc(bx + 12, bs.y + 185, pulse, 0, Math.PI * 2);
-            ctx.fillStyle = '#ef4444';
-            ctx.fill();
-            ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 4;
-            ctx.stroke();
-
-            // Boss 核心血条
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(bx + 20, bs.y - 18, 110, 10);
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(bx + 20, bs.y - 18, 110 * Math.max(0, bs.coreHp / bs.maxCoreHp), 10);
-        }
-
-        // 2. 武器胶囊
-        for (const cap of this.capsules) {
-            if (!cap.active) continue;
-            const cx = cap.x - this.cameraX;
-            if (cx < -50 || cx > W + 50) continue;
-
-            ctx.save();
-            ctx.translate(cx, cap.y);
-            ctx.fillStyle = '#dc2626';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 22, 14, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 15px "Press Start 2P", monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(cap.weapon, 0, 6);
-            ctx.restore();
-        }
-
-        // 3. 精细像素敌兵、狙击手与旋转炮台
-        for (const en of this.enemies) {
-            if (!en.alive) continue;
-            const ex = en.x - this.cameraX;
-            if (ex < -60 || ex > W + 60) continue;
-            this.drawEnemySprite(ctx, en, ex);
-        }
-
-        // 4. 精细像素主角动画 + 空中旋转翻滚跳 + 枪口火光
-        const p = this.player;
-        const blink = p.invulnTimer > 0 && Math.floor(performance.now() / 70) % 2 === 0;
-        if (!blink) {
-            const px = p.x - this.cameraX;
-            this.drawPlayerSprite(ctx, p, px);
-        }
-
-        if (p.muzzleFlashTimer > 0) {
-            this.drawMuzzleFlash(ctx, p.muzzleX - this.cameraX, p.muzzleY, p.muzzleAngle);
-        }
-
-        // 5. 玩家子弹渲染（含全新高能贯穿激光光束 L）
-        for (const b of this.playerBullets) {
-            const bx = b.x - this.cameraX;
-            if (b.type === 'L') {
-                ctx.save();
-                ctx.translate(bx, b.y);
-                ctx.rotate(b.angle);
-
-                // 外层红粉光晕
-                ctx.shadowColor = '#f43f5e';
-                ctx.shadowBlur = 16;
-                ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
-                ctx.fillRect(-52, -8, 104, 16);
-
-                // 中层高亮激光体
-                ctx.fillStyle = '#fb7185';
-                ctx.fillRect(-46, -4, 92, 8);
-
-                // 内层炽白激光核心
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(-42, -1.8, 84, 3.6);
-                ctx.restore();
-            } else {
-                ctx.fillStyle = b.color;
-                ctx.beginPath();
-                ctx.arc(bx, b.y, b.radius, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-
-        // 6. 敌方子弹
-        for (const b of this.enemyBullets) {
-            ctx.fillStyle = '#ff4d6d';
-            ctx.beginPath();
-            ctx.arc(b.x - this.cameraX, b.y, b.radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(b.x - this.cameraX, b.y, b.radius * 0.45, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // 7. 爆炸粒子
-        for (const pt of this.particles) {
-            ctx.fillStyle = pt.color;
-            ctx.fillRect(pt.x - this.cameraX - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
-        }
-
-        // 8. 通关 / 阵亡提示
-        if (this.stageClear || this.gameOver) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-            ctx.fillRect(260, 290, 680, 210);
-            ctx.strokeStyle = this.stageClear ? '#4ade80' : '#ef4444';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(260, 290, 680, 210);
-
-            ctx.textAlign = 'center';
-            ctx.fillStyle = this.stageClear ? '#4ade80' : '#ef4444';
-            ctx.font = '32px "Press Start 2P", monospace';
-            ctx.fillText(this.stageClear ? 'STAGE CLEAR!' : 'GAME OVER', W / 2, 370);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '15px "Press Start 2P", monospace';
-            ctx.fillText(`FINAL SCORE: ${this.score}`, W / 2, 420);
-            ctx.fillStyle = '#fbbf24';
-            ctx.fillText('PRESS [R] OR [SPACE] TO PLAY AGAIN', W / 2, 465);
-        }
-
-        // 9. 顶部 HUD
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
-        ctx.fillRect(0, 0, W, 46);
-
-        ctx.font = '14px "Press Start 2P", monospace';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#ef4444';
-        ctx.fillText(`1UP: ${String(this.score).padStart(6, '0')}`, 24, 30);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`LIVES: ${Math.max(0, this.player.lives)}`, 310, 30);
-
-        ctx.fillStyle = '#fbbf24';
-        const wInfo = WEAPONS[this.player.weapon];
-        ctx.fillText(`WEAPON: [${wInfo.code}] ${wInfo.name}`, 510, 30);
-
-        ctx.restore();
-    }
-
-    drawMuzzleFlash(ctx, x, y, angle) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.lineTo(18, 0);
-        ctx.lineTo(0, 10);
-        ctx.lineTo(6, 0);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(4, 0, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-    }
-
-    drawPlayerSprite(ctx, p, px) {
-        ctx.save();
-
-        if (p.submerged) {
-            ctx.strokeStyle = '#bae6fd';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(px, p.y - 10, 6, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(px - 5, p.y - 4, 10, 3);
-            ctx.restore();
-            return;
-        }
-
-        if (p.prone) {
-            const f = p.facing;
-            // 靴子与蓝色作战长裤
-            ctx.fillStyle = '#1e3a8a';
-            ctx.fillRect(px - f * 30, p.y - 10, f * 10, 10);
-            ctx.fillStyle = '#2563eb';
-            ctx.fillRect(px - f * 24, p.y - 14, f * 26, 14);
-            // 赤膊上身与手臂
-            ctx.fillStyle = '#fdba74';
-            ctx.fillRect(px + f * 2, p.y - 16, f * 16, 13);
-            // 头部与红头带
-            ctx.fillRect(px + f * 12, p.y - 25, f * 14, 12);
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(px + f * 12, p.y - 25, f * 14, 4);
-            ctx.fillRect(px + f * 8, p.y - 24, f * 5, 3);
-            // 步枪
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(px + f * 16, p.y - 15, f * 26, 5);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(px + f * 34, p.y - 14, f * 10, 3);
-            ctx.restore();
-            return;
-        }
-
-        // 空中旋转翻滚跳姿态
-        if (!p.onGround && !p.inWater) {
-            ctx.translate(px, p.y - 32);
-            ctx.rotate(p.somersaultAngle);
-
-            ctx.fillStyle = '#2563eb';
-            ctx.fillRect(-14, -6, 28, 16);
-            ctx.fillStyle = '#1e3a8a';
-            ctx.fillRect(-14, 6, 12, 8);
-            ctx.fillRect(2, 6, 12, 8);
-
-            ctx.fillStyle = '#fdba74';
-            ctx.fillRect(-12, -16, 24, 14);
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(-12, -16, 24, 4);
-            ctx.restore();
-            return;
-        }
-
-        // 地面站立 / 奔跑双腿摆动动画
-        const f = p.facing;
-        const isRunning = Math.abs(p.vx) > 0;
-        const stride = isRunning ? Math.sin(p.animTimer) * 11 : 0;
-
-        // 后腿
-        ctx.fillStyle = '#1d4ed8';
-        ctx.fillRect(px - 5 - stride, p.y - 28, 9, 22);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px - 6 - stride, p.y - 6, 11, 6);
-
-        // 前腿
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(px - 4 + stride, p.y - 28, 9, 22);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(px - 5 + stride, p.y - 6, 11, 6);
-
-        // 腰带
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(px - 11, p.y - 31, 22, 4);
-
-        // 肌肉上身
-        ctx.fillStyle = '#fdba74';
-        ctx.fillRect(px - 11, p.y - 51, 22, 20);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(px - 7, p.y - 46, 14, 2);
-
-        // 头部与飘动红色头带
-        ctx.fillStyle = '#fdba74';
-        ctx.fillRect(px - 8, p.y - 64, 16, 13);
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(px - 8, p.y - 65, 16, 4);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(px - 9, p.y - 61, 18, 4);
-        const tailWave = isRunning ? Math.sin(p.animTimer * 1.5) * 3 : 0;
-        ctx.fillRect(px - f * 15, p.y - 60 + tailWave, 7, 3);
-
-        // 8方向枪械与握枪手臂
-        ctx.save();
-        ctx.translate(px, p.y - 42);
-        const gunAngle = Math.atan2(p.aimY, p.aimX);
-        ctx.rotate(gunAngle);
-
-        ctx.fillStyle = '#fdba74';
-        ctx.fillRect(0, -4, 14, 7);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(8, -5, 22, 7);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(22, -3, 12, 3);
-        ctx.restore();
-
-        ctx.restore();
-    }
-
-    drawEnemySprite(ctx, en, ex) {
-        ctx.save();
-        if (en.type === 'turret') {
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(ex - 18, en.y - 12, 36, 12);
-            ctx.fillStyle = '#6b21a8';
-            ctx.beginPath();
-            ctx.arc(ex, en.y - 20, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#e879f9';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-
-            ctx.translate(ex, en.y - 20);
-            ctx.rotate(en.aimAngle);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(6, -4, 18, 8);
-            ctx.fillStyle = '#ef4444';
-            ctx.beginPath();
-            ctx.arc(0, 0, 5, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (en.type === 'sniper') {
-            const f = en.facing;
-            ctx.fillStyle = '#15803d';
-            ctx.fillRect(ex - 12, en.y - 16, 24, 16);
-            ctx.fillStyle = '#ea580c';
-            ctx.fillRect(ex - 10, en.y - 30, 20, 14);
-            ctx.fillStyle = '#fed7aa';
-            ctx.fillRect(ex - 7, en.y - 40, 14, 10);
-            ctx.fillStyle = '#166534';
-            ctx.fillRect(ex - 8, en.y - 42, 16, 4);
-
-            ctx.translate(ex, en.y - 24);
-            ctx.rotate(en.aimAngle);
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(4, -3, 24, 5);
-        } else {
-            const f = en.facing;
-            const stride = Math.sin(en.animTimer) * 9;
-            ctx.fillStyle = '#166534';
-            ctx.fillRect(ex - 4 - stride, en.y - 26, 8, 26);
-            ctx.fillStyle = '#15803d';
-            ctx.fillRect(ex - 4 + stride, en.y - 26, 8, 26);
-
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(ex - 10, en.y - 48, 20, 22);
-            ctx.fillStyle = '#fed7aa';
-            ctx.fillRect(ex - 7, en.y - 60, 14, 12);
-            ctx.fillStyle = '#7f1d1d';
-            ctx.fillRect(ex - 8, en.y - 61, 16, 4);
-
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(ex + f * 4, en.y - 40, f * 18, 5);
-        }
-        ctx.restore();
-    }
 }
 
 window.onload = function () {
@@ -1627,7 +1422,7 @@ window.onload = function () {
         lastTime = now;
 
         game.update(dt);
-        game.render();
+        game.renderer.render();
 
         requestAnimationFrame(loop);
     }
