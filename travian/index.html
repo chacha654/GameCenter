@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Travian 部落战争纯种田版</title>
+  <title>Travian 经济建设模拟器 - 双线双排队纯种田版</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -110,6 +110,49 @@
       cursor: grabbing;
     }
 
+    /* 移动端/窄屏 (< 960px) 底部悬浮抽屉与响应式控制 */
+    @media (max-width: 959px) {
+      #inspector-panel {
+        position: fixed;
+        left: 0.5rem;
+        right: 0.5rem;
+        bottom: 0.5rem;
+        z-index: 45;
+        max-height: 76vh;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
+        transform: translateY(115%);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      }
+      #inspector-panel.sheet-open {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #inspector-body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+    }
+
+    @media (min-width: 960px) {
+      .desktop-grid-12 {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 0.75rem;
+        align-items: start;
+      }
+      .desktop-col-7 {
+        grid-column: span 7 / span 7;
+      }
+      .desktop-col-5 {
+        grid-column: span 5 / span 5;
+      }
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -124,164 +167,162 @@
   </style>
 </head>
 <body class="p-2 md:p-4 flex flex-col items-center">
+  <div id="app" class="w-full max-w-7xl flex flex-col gap-2 md:gap-3 pb-4">
 
-  <div id="app" class="w-full max-w-7xl flex flex-col gap-3">
-
-    <!-- 顶部栏：标题、文明度、村庄切换、时间流速 -->
+    <!-- 顶部栏：标题、文明度、村庄切换、时间流速（移动端紧凑布局） -->
     <header class="parchment-panel rounded-xl overflow-hidden">
-      <div class="wood-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-xl shadow-inner">
+      <div class="wood-header px-3 py-2 md:px-4 md:py-2.5 flex flex-wrap items-center justify-between gap-1.5 md:gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-base md:text-xl shadow-inner shrink-0">
             🌾
           </div>
           <div>
-            <h1 class="font-serif-sc font-bold text-base md:text-lg tracking-wide text-amber-100 leading-tight">
-              Travian 部落战争纯种田版
+            <h1 class="font-serif-sc font-bold text-sm md:text-lg tracking-wide text-amber-100 leading-tight">
+              TRAVIAN · 部落建设模拟器
             </h1>
-            <p class="text-[11px] text-amber-200/80">双轨独立建造（各含1施工+1排队） · 18资源田 · 50×50地图</p>
+            <p class="hidden sm:block text-[11px] text-amber-200/80">双轨独立建造（各含1施工+1排队） · 18资源田 · 50×50地图</p>
           </div>
         </div>
 
         <!-- 文明度与村庄切换 -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-lg border border-amber-200/20 text-xs tabular-nums">
-            <span class="text-amber-300">🏛️ 文明度:</span>
+        <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+          <div class="flex items-center gap-1 bg-black/30 px-2 py-0.5 md:px-2.5 md:py-1 rounded-lg border border-amber-200/20 text-[11px] md:text-xs tabular-nums">
+            <span class="text-amber-300">🏛️ 文明:</span>
             <span id="cp-display" class="font-bold text-white">0 / 500</span>
-            <span id="cp-rate-display" class="text-emerald-300 text-[11px]">(+0/天)</span>
+            <span id="cp-rate-display" class="text-emerald-300 text-[10px]">(+0/天)</span>
           </div>
 
-          <div class="flex items-center gap-1.5 bg-black/30 px-2 py-1 rounded-lg border border-amber-200/20">
-            <span class="text-xs text-amber-200">当前村庄:</span>
-            <select id="village-selector" class="bg-[#3d2612] text-amber-100 text-xs font-semibold px-2 py-1 rounded border border-amber-500/40 focus:outline-none">
+          <div class="flex items-center gap-1 bg-black/30 px-1.5 py-0.5 md:px-2 md:py-1 rounded-lg border border-amber-200/20">
+            <select id="village-selector" class="bg-[#3d2612] text-amber-100 text-[11px] md:text-xs font-semibold px-1.5 py-0.5 rounded border border-amber-500/40 focus:outline-none max-w-[140px] sm:max-w-none">
             </select>
           </div>
         </div>
 
         <!-- 流速与快进 -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <div class="flex items-center bg-black/35 rounded-lg p-0.5 border border-amber-200/20 text-xs tabular-nums">
-            <button onclick="setTimeScale(1)" data-scale="1" class="scale-btn px-2 py-1 rounded-md font-medium transition">1x</button>
-            <button onclick="setTimeScale(2)" data-scale="2" class="scale-btn px-2 py-1 rounded-md font-medium transition">2x</button>
-            <button onclick="setTimeScale(5)" data-scale="5" class="scale-btn px-2 py-1 rounded-md font-medium transition">5x</button>
-            <button onclick="setTimeScale(10)" data-scale="10" class="scale-btn px-2 py-1 rounded-md font-medium transition">10x</button>
+        <div class="flex items-center gap-1 md:gap-1.5 ml-auto sm:ml-0">
+          <div class="flex items-center bg-black/35 rounded-lg p-0.5 border border-amber-200/20 text-[11px] md:text-xs tabular-nums">
+            <button onclick="setTimeScale(1)" data-scale="1" class="scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-medium transition">1x</button>
+            <button onclick="setTimeScale(2)" data-scale="2" class="scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-medium transition">2x</button>
+            <button onclick="setTimeScale(5)" data-scale="5" class="scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-medium transition">5x</button>
+            <button onclick="setTimeScale(10)" data-scale="10" class="scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-medium transition">10x</button>
           </div>
-          <button onclick="fastForwardOneHour()" class="travian-btn-gold px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 shadow">
-            ⏩ +1小时
+          <button onclick="fastForwardOneHour()" class="travian-btn-gold px-2 py-1 md:px-2.5 md:py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-0.5 shadow">
+            ⏩ +1h
           </button>
-          <button onclick="confirmResetModal()" class="bg-red-900/80 hover:bg-red-800 text-red-100 border border-red-400/30 px-2.5 py-1.5 rounded-lg text-xs font-medium transition">
-            重置存档
+          <button onclick="confirmResetModal()" class="bg-red-900/80 hover:bg-red-800 text-red-100 border border-red-400/30 px-2 py-1 md:px-2.5 md:py-1.5 rounded-lg text-[11px] md:text-xs font-medium transition">
+            重置
           </button>
         </div>
       </div>
 
-      <!-- 顶部四大资源常驻条 -->
-      <div class="p-2.5 md:px-5 bg-[#efe2c6] grid grid-cols-2 lg:grid-cols-5 gap-2.5 items-center tabular-nums">
+      <!-- 顶部四大资源常驻条（手机端超紧凑两行四格+人口横条） -->
+      <div class="p-1.5 md:p-2.5 md:px-5 bg-[#efe2c6] grid grid-cols-2 lg:grid-cols-5 gap-1.5 md:gap-2.5 items-center tabular-nums">
         <!-- 木材 -->
-        <div class="parchment-card rounded-lg px-3 py-1.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">🪵</span>
+        <div class="parchment-card rounded-lg px-2 py-1 md:px-3 md:py-1.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base md:text-xl">🪵</span>
             <div>
-              <div class="text-[11px] font-semibold text-stone-600">木材 (Wood)</div>
-              <div id="res-wood-wrap" class="text-sm font-bold text-stone-900">
-                <span id="res-wood">0</span> <span class="text-xs font-normal text-stone-500">/ <span id="cap-warehouse">800</span></span>
+              <div class="hidden md:block text-[11px] font-semibold text-stone-600">木材 (Wood)</div>
+              <div id="res-wood-wrap" class="text-xs md:text-sm font-bold text-stone-900 leading-tight">
+                <span id="res-wood">0</span> <span class="text-[10px] md:text-xs font-normal text-stone-500">/<span id="cap-warehouse">800</span></span>
               </div>
             </div>
           </div>
-          <span id="prod-wood" class="text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
+          <span id="prod-wood" class="text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
         </div>
 
         <!-- 泥土 -->
-        <div class="parchment-card rounded-lg px-3 py-1.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">🧱</span>
+        <div class="parchment-card rounded-lg px-2 py-1 md:px-3 md:py-1.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base md:text-xl">🧱</span>
             <div>
-              <div class="text-[11px] font-semibold text-stone-600">泥土 (Clay)</div>
-              <div id="res-clay-wrap" class="text-sm font-bold text-stone-900">
-                <span id="res-clay">0</span> <span class="text-xs font-normal text-stone-500">/ <span id="cap-warehouse-2">800</span></span>
+              <div class="hidden md:block text-[11px] font-semibold text-stone-600">泥土 (Clay)</div>
+              <div id="res-clay-wrap" class="text-xs md:text-sm font-bold text-stone-900 leading-tight">
+                <span id="res-clay">0</span> <span class="text-[10px] md:text-xs font-normal text-stone-500">/<span id="cap-warehouse-2">800</span></span>
               </div>
             </div>
           </div>
-          <span id="prod-clay" class="text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
+          <span id="prod-clay" class="text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
         </div>
 
         <!-- 铁矿 -->
-        <div class="parchment-card rounded-lg px-3 py-1.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">⛏️</span>
+        <div class="parchment-card rounded-lg px-2 py-1 md:px-3 md:py-1.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base md:text-xl">⛏️</span>
             <div>
-              <div class="text-[11px] font-semibold text-stone-600">铁矿 (Iron)</div>
-              <div id="res-iron-wrap" class="text-sm font-bold text-stone-900">
-                <span id="res-iron">0</span> <span class="text-xs font-normal text-stone-500">/ <span id="cap-warehouse-3">800</span></span>
+              <div class="hidden md:block text-[11px] font-semibold text-stone-600">铁矿 (Iron)</div>
+              <div id="res-iron-wrap" class="text-xs md:text-sm font-bold text-stone-900 leading-tight">
+                <span id="res-iron">0</span> <span class="text-[10px] md:text-xs font-normal text-stone-500">/<span id="cap-warehouse-3">800</span></span>
               </div>
             </div>
           </div>
-          <span id="prod-iron" class="text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
+          <span id="prod-iron" class="text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
         </div>
 
         <!-- 粮食 -->
-        <div class="parchment-card rounded-lg px-3 py-1.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">🌾</span>
+        <div class="parchment-card rounded-lg px-2 py-1 md:px-3 md:py-1.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base md:text-xl">🌾</span>
             <div>
-              <div class="text-[11px] font-semibold text-stone-600">粮食 (Crop)</div>
-              <div id="res-crop-wrap" class="text-sm font-bold text-stone-900">
-                <span id="res-crop">0</span> <span class="text-xs font-normal text-stone-500">/ <span id="cap-granary">800</span></span>
+              <div class="hidden md:block text-[11px] font-semibold text-stone-600">粮食 (Crop)</div>
+              <div id="res-crop-wrap" class="text-xs md:text-sm font-bold text-stone-900 leading-tight">
+                <span id="res-crop">0</span> <span class="text-[10px] md:text-xs font-normal text-stone-500">/<span id="cap-granary">800</span></span>
               </div>
             </div>
           </div>
-          <span id="prod-crop" class="text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
+          <span id="prod-crop" class="text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">+0/h</span>
         </div>
 
         <!-- 人口 / 坐标概览 -->
-        <div class="col-span-2 lg:col-span-1 parchment-card rounded-lg px-3 py-1.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">👥</span>
-            <div>
-              <div class="text-[11px] font-semibold text-stone-600">人口耗粮</div>
-              <div class="text-sm font-bold text-stone-900">
+        <div class="col-span-2 lg:col-span-1 parchment-card rounded-lg px-2.5 py-1 md:px-3 md:py-1.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm md:text-xl">👥</span>
+            <div class="flex items-center gap-1.5 lg:block">
+              <div class="text-[10px] md:text-[11px] font-semibold text-stone-600">耗粮:</div>
+              <div class="text-xs md:text-sm font-bold text-stone-900">
                 <span id="village-pop">0</span> 人
               </div>
             </div>
           </div>
-          <div class="text-right">
-            <div id="village-coords-badge" class="text-xs font-bold text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded">(25 | 25)</div>
-            <div id="village-type-badge" class="text-[10px] text-stone-600 mt-0.5">4-4-4-6 主村</div>
+          <div class="flex items-center gap-1.5 lg:block lg:text-right">
+            <div id="village-coords-badge" class="text-[11px] md:text-xs font-bold text-amber-900 bg-amber-200/80 px-1.5 py-0.5 rounded">(25 | 25)</div>
+            <div id="village-type-badge" class="text-[10px] text-stone-600 lg:mt-0.5">4-4-4-6 主村</div>
           </div>
         </div>
       </div>
     </header>
 
     <!-- 三大核心视图切换导航 -->
-    <nav class="flex items-center justify-center gap-2 md:gap-4">
-      <button onclick="switchTab('resources')" id="tab-resources" class="nav-tab flex-1 max-w-[230px] py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md border-2 transition">
-        <span>🌲</span> 资源田 (18格)
+    <nav class="flex items-center justify-center gap-1.5 md:gap-4">
+      <button onclick="switchTab('resources')" id="tab-resources" class="nav-tab flex-1 max-w-[230px] py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl font-bold text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-md border-2 transition">
+        <span>🌲</span> 资源田 (18)
       </button>
-      <button onclick="switchTab('village')" id="tab-village" class="nav-tab flex-1 max-w-[230px] py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md border-2 transition">
-        <span>🏛️</span> 村庄内政 (20槽)
+      <button onclick="switchTab('village')" id="tab-village" class="nav-tab flex-1 max-w-[230px] py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl font-bold text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-md border-2 transition">
+        <span>🏛️</span> 村庄内政 (20)
       </button>
-      <button onclick="switchTab('map')" id="tab-map" class="nav-tab flex-1 max-w-[230px] py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md border-2 transition">
-        <span>🗺️</span> 世界地图 (50×50)
+      <button onclick="switchTab('map')" id="tab-map" class="nav-tab flex-1 max-w-[230px] py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl font-bold text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-md border-2 transition">
+        <span>🗺️</span> 地图 (50×50)
       </button>
     </nav>
 
-    <!-- 主内容区域 (左侧 7列视图 + 右侧 5列双轨队列与详情面板) -->
-    <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+    <!-- 主内容区域 (宽屏 >=960px 左右 7:5 分栏；窄屏 <960px 单列首屏视图 + 底部悬浮抽屉) -->
+    <main class="desktop-grid-12 flex flex-col gap-2.5">
 
-      <!-- 左侧主视图区 (7列) -->
-      <section class="lg:col-span-7 parchment-panel rounded-xl p-3 md:p-4 min-h-[540px] flex flex-col justify-between">
+      <!-- 左侧主视图区 (宽屏 7列) -->
+      <section class="desktop-col-7 parchment-panel rounded-xl p-2.5 md:p-4 flex flex-col justify-between">
         
         <!-- 视图 1：18格资源田视图 -->
         <div id="view-resources" class="view-section">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#d4c2a1]">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-1.5 border-b border-[#d4c2a1]">
             <div>
-              <h2 class="font-serif-sc font-bold text-base md:text-lg text-[#4a2e16]">郊外资源田分布</h2>
-              <p class="text-xs text-stone-600">使用【资源田施工队】(1施工+1排队)，主村最高 12 级，分村 10 级</p>
+              <h2 class="font-serif-sc font-bold text-sm md:text-lg text-[#4a2e16]">郊外资源田分布</h2>
+              <p class="text-[11px] md:text-xs text-stone-600">点击任意资源田即可呼出升级操作，支持 1施工 + 1排队</p>
             </div>
-            <div id="field-distribution-summary" class="flex gap-1.5 text-xs font-semibold"></div>
+            <div id="field-distribution-summary" class="flex gap-1 text-[11px] md:text-xs font-semibold"></div>
           </div>
 
           <!-- 经典 Travian 环形资源田画布 -->
-          <div class="relative w-full aspect-square max-w-[440px] mx-auto my-2 rounded-full bg-gradient-to-br from-[#d9e5b8] via-[#c7d99b] to-[#b3c980] border-4 border-[#8c734b] shadow-inner overflow-hidden">
+          <div class="relative w-full aspect-square max-w-[360px] md:max-w-[440px] mx-auto my-1.5 rounded-full bg-gradient-to-br from-[#d9e5b8] via-[#c7d99b] to-[#b3c980] border-4 border-[#8c734b] shadow-inner overflow-hidden">
             <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-35" viewBox="0 0 400 400">
               <circle cx="200" cy="200" r="155" fill="none" stroke="#7d643c" stroke-width="14" stroke-dasharray="6 4"/>
               <circle cx="200" cy="200" r="95" fill="none" stroke="#7d643c" stroke-width="10"/>
@@ -291,30 +332,30 @@
 
             <!-- 中央村庄入口快捷按钮 -->
             <button onclick="switchTab('village')" title="点击进入村庄中心"
-              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-b from-[#f5ebd6] to-[#dec9a4] border-4 border-[#6e4726] shadow-lg flex flex-col items-center justify-center hover:scale-105 transition z-10 cursor-pointer">
-              <span class="text-2xl md:text-3xl">🏘️</span>
-              <span class="text-[11px] font-bold text-[#4a2e16] mt-0.5">进入村庄</span>
+              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 md:w-24 md:h-24 rounded-full bg-gradient-to-b from-[#f5ebd6] to-[#dec9a4] border-4 border-[#6e4726] shadow-lg flex flex-col items-center justify-center hover:scale-105 transition z-10 cursor-pointer">
+              <span class="text-xl md:text-3xl">🏘️</span>
+              <span class="text-[10px] md:text-[11px] font-bold text-[#4a2e16] mt-0.5">进入村庄</span>
             </button>
 
             <div id="resource-fields-container" class="absolute inset-0"></div>
           </div>
 
           <!-- 产量加成一览条 -->
-          <div class="mt-3 parchment-card rounded-lg p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
-            <div class="flex items-center justify-between px-2 py-1 bg-amber-50/70 rounded">
-              <span class="text-stone-600">🪵 木材加成:</span>
+          <div class="mt-2 parchment-card rounded-lg p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] md:text-xs tabular-nums">
+            <div class="flex items-center justify-between px-2 py-0.5 bg-amber-50/70 rounded">
+              <span class="text-stone-600">🪵 木加成:</span>
               <span id="bonus-wood" class="font-bold text-emerald-700">+0%</span>
             </div>
-            <div class="flex items-center justify-between px-2 py-1 bg-amber-50/70 rounded">
-              <span class="text-stone-600">🧱 泥土加成:</span>
+            <div class="flex items-center justify-between px-2 py-0.5 bg-amber-50/70 rounded">
+              <span class="text-stone-600">🧱 泥加成:</span>
               <span id="bonus-clay" class="font-bold text-emerald-700">+0%</span>
             </div>
-            <div class="flex items-center justify-between px-2 py-1 bg-amber-50/70 rounded">
-              <span class="text-stone-600">⛏️ 铁矿加成:</span>
+            <div class="flex items-center justify-between px-2 py-0.5 bg-amber-50/70 rounded">
+              <span class="text-stone-600">⛏️ 铁加成:</span>
               <span id="bonus-iron" class="font-bold text-emerald-700">+0%</span>
             </div>
-            <div class="flex items-center justify-between px-2 py-1 bg-amber-50/70 rounded">
-              <span class="text-stone-600">🌾 粮食加成:</span>
+            <div class="flex items-center justify-between px-2 py-0.5 bg-amber-50/70 rounded">
+              <span class="text-stone-600">🌾 粮加成:</span>
               <span id="bonus-crop" class="font-bold text-emerald-700">+0%</span>
             </div>
           </div>
@@ -322,45 +363,45 @@
 
         <!-- 视图 2：20槽位村庄内政视图 -->
         <div id="view-village" class="view-section hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b border-[#d4c2a1]">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-[#d4c2a1]">
             <div>
-              <h2 class="font-serif-sc font-bold text-base md:text-lg text-[#4a2e16]">村庄内政中心 (20建筑槽)</h2>
-              <p class="text-xs text-stone-600">使用【村内建筑施工队】(1施工+1排队)，无军事建筑，专注基建与扩张</p>
+              <h2 class="font-serif-sc font-bold text-sm md:text-lg text-[#4a2e16]">村庄内政中心 (20建筑槽)</h2>
+              <p class="text-[11px] md:text-xs text-stone-600">点击任意建筑或空地呼出建造升级面板（支持 1施工 + 1排队）</p>
             </div>
-            <div class="flex items-center gap-2 text-xs tabular-nums">
-              <span class="bg-amber-100 border border-amber-300 text-amber-900 px-2.5 py-1 rounded-lg font-semibold">
-                ⚡ 建造耗时系数: <span id="mb-speed-bonus">100%</span>
+            <div class="flex items-center gap-1.5 text-[11px] md:text-xs tabular-nums">
+              <span class="bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded-lg font-semibold">
+                ⚡ 耗时系数: <span id="mb-speed-bonus">100%</span>
               </span>
             </div>
           </div>
 
           <!-- 20槽位建筑网格 -->
-          <div id="village-slots-grid" class="grid grid-cols-4 sm:grid-cols-5 gap-2.5 my-1"></div>
+          <div id="village-slots-grid" class="grid grid-cols-4 sm:grid-cols-5 gap-1.5 md:gap-2.5 my-1"></div>
 
           <!-- 快捷功能卡片 -->
-          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="parchment-card rounded-lg p-2.5 flex items-center justify-between">
+          <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="parchment-card rounded-lg p-2 flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <span class="text-2xl">⚖️</span>
+                <span class="text-xl md:text-2xl">⚖️</span>
                 <div>
                   <div class="text-xs font-bold text-stone-800">市场与商人调度</div>
-                  <div id="market-quick-status" class="text-[11px] text-stone-500">建造市场后解锁NPC 1:1置换与运输</div>
+                  <div id="market-quick-status" class="text-[10px] md:text-[11px] text-stone-500">建造市场后解锁NPC 1:1置换</div>
                 </div>
               </div>
-              <button onclick="openMarketModal()" class="travian-btn px-3 py-1.5 rounded-lg text-xs font-semibold">
+              <button onclick="openMarketModal()" class="travian-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0">
                 打开市场
               </button>
             </div>
 
-            <div class="parchment-card rounded-lg p-2.5 flex items-center justify-between">
+            <div class="parchment-card rounded-lg p-2 flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <span class="text-2xl">🚩</span>
+                <span class="text-xl md:text-2xl">🚩</span>
                 <div>
                   <div class="text-xs font-bold text-stone-800">行宫 / 拓荒者</div>
-                  <div id="settler-quick-status" class="text-[11px] text-stone-500">当前拓荒者: 0 / 3 名</div>
+                  <div id="settler-quick-status" class="text-[10px] md:text-[11px] text-stone-500">当前拓荒者: 0 / 3 名</div>
                 </div>
               </div>
-              <button onclick="selectResidenceSlot()" class="travian-btn-gold px-3 py-1.5 rounded-lg text-xs font-semibold">
+              <button onclick="selectResidenceSlot()" class="travian-btn-gold px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0">
                 管理拓荒
               </button>
             </div>
@@ -369,51 +410,48 @@
 
         <!-- 视图 3：50x50 世界地图视图 -->
         <div id="view-map" class="view-section hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#d4c2a1]">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-[#d4c2a1]">
             <div>
-              <h2 class="font-serif-sc font-bold text-base md:text-lg text-[#4a2e16]">世界版图 (50 × 50 格)</h2>
-              <p class="text-xs text-stone-600">坐标范围 (1, 1) 至 (50, 50)，拖拽平移或点击小地图跳转</p>
+              <h2 class="font-serif-sc font-bold text-sm md:text-lg text-[#4a2e16]">世界版图 (50 × 50 格)</h2>
+              <p class="text-[11px] md:text-xs text-stone-600">拖拽平移或点击小地图跳转，点击地块查看绿洲与拓荒</p>
             </div>
             <!-- 坐标快速跳转 -->
-            <div class="flex items-center gap-1.5 text-xs tabular-nums">
-              <span class="text-stone-600 font-medium">坐标:</span>
-              <input type="number" id="jump-x" min="1" max="50" value="25" class="w-12 px-1.5 py-1 rounded border border-[#b8a27e] bg-white text-center font-mono">
+            <div class="flex items-center gap-1 text-xs tabular-nums">
+              <input type="number" id="jump-x" min="1" max="50" value="25" class="w-11 px-1 py-0.5 rounded border border-[#b8a27e] bg-white text-center font-mono">
               <span>,</span>
-              <input type="number" id="jump-y" min="1" max="50" value="25" class="w-12 px-1.5 py-1 rounded border border-[#b8a27e] bg-white text-center font-mono">
-              <button onclick="jumpToInputCoords()" class="travian-btn px-2.5 py-1 rounded font-semibold">定位</button>
-              <button onclick="centerMapOnCurrentVillage()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 px-2 py-1 rounded font-semibold">回本村</button>
+              <input type="number" id="jump-y" min="1" max="50" value="25" class="w-11 px-1 py-0.5 rounded border border-[#b8a27e] bg-white text-center font-mono">
+              <button onclick="jumpToInputCoords()" class="travian-btn px-2 py-0.5 rounded font-semibold">定位</button>
+              <button onclick="centerMapOnCurrentVillage()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 px-2 py-0.5 rounded font-semibold">回本村</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
             <!-- 地图视口 (9x9 可视窗口) -->
             <div class="md:col-span-8 flex flex-col items-center">
-              <div id="map-viewport" class="map-viewport relative w-full aspect-square max-w-[390px] bg-[#c7d69b] border-4 border-[#6e4726] rounded-lg overflow-hidden shadow-inner">
+              <div id="map-viewport" class="map-viewport relative w-full aspect-square max-w-[360px] md:max-w-[390px] bg-[#c7d69b] border-4 border-[#6e4726] rounded-lg overflow-hidden shadow-inner">
                 <div id="map-grid-container" class="w-full h-full grid grid-cols-9 grid-rows-9"></div>
               </div>
               <!-- 图例 -->
-              <div class="mt-2 flex flex-wrap justify-center gap-2 text-[11px] text-stone-700">
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>我的村庄</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>自然绿洲</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block"></span>中立商站</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-200 border border-amber-500 inline-block"></span>稀有9/15田</span>
-                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#d8e3b8] border border-stone-400 inline-block"></span>普通谷地</span>
+              <div class="mt-1.5 flex flex-wrap justify-center gap-2 text-[10px] md:text-[11px] text-stone-700">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-amber-500 inline-block"></span>我方村庄</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-emerald-600 inline-block"></span>绿洲</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-sky-600 inline-block"></span>中立商站</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-amber-200 border border-amber-500 inline-block"></span>9/15田</span>
               </div>
             </div>
 
             <!-- 迷你小地图 + 本村绿洲/勘探状态 -->
-            <div class="md:col-span-4 flex flex-col gap-2.5">
+            <div class="md:col-span-4 flex flex-col gap-2">
               <div class="parchment-card rounded-lg p-2 flex flex-col items-center">
                 <div class="w-full flex justify-between items-center text-[11px] font-bold text-stone-700 mb-1 tabular-nums">
-                  <span>🧭 全局小地图 (50×50)</span>
+                  <span>🧭 小地图 (50×50)</span>
                   <span id="map-center-label" class="font-mono text-amber-900">(25, 25)</span>
                 </div>
-                <canvas id="minimap-canvas" width="150" height="150" class="w-[150px] h-[150px] border-2 border-[#6e4726] rounded cursor-pointer bg-[#bfd18e]"></canvas>
-                <span class="text-[10px] text-stone-500 mt-1">点击小地图任意位置快速跳转</span>
+                <canvas id="minimap-canvas" width="150" height="150" class="w-[130px] h-[130px] md:w-[150px] md:h-[150px] border-2 border-[#6e4726] rounded cursor-pointer bg-[#bfd18e]"></canvas>
               </div>
 
-              <div class="parchment-card rounded-lg p-2.5 space-y-1.5">
-                <div class="text-xs font-bold text-[#4a2e16]">🌿 本村附属绿洲 (<span id="village-oasis-count">0</span>/3)</div>
+              <div class="parchment-card rounded-lg p-2 space-y-1">
+                <div class="text-xs font-bold text-[#4a2e16]">🌿 本村绿洲 (<span id="village-oasis-count">0</span>/3)</div>
                 <div id="village-oasis-list" class="text-[11px] text-stone-600 space-y-1"></div>
               </div>
             </div>
@@ -422,61 +460,64 @@
 
       </section>
 
-      <!-- 右侧双轨建造队列 + 详情操作面板 (5列) -->
-      <aside class="lg:col-span-5 flex flex-col gap-3">
+      <!-- 右侧（桌面端）双轨建造队列 + 详情操作面板 (宽屏 5列) -->
+      <aside class="desktop-col-5 flex flex-col gap-2.5">
         
-        <!-- 双轨独立建造队列面板 -->
-        <div class="parchment-panel rounded-xl overflow-hidden">
-          <div class="wood-header px-3.5 py-2 flex items-center justify-between">
-            <span class="font-bold text-xs md:text-sm flex items-center gap-1.5">
-              🔨 双轨施工队列 (各 1施工 + 1排队)
+        <!-- 智能显隐：双轨独立建造队列面板（无任何任务时整体 hidden 不占空间） -->
+        <div id="construction-queues-panel" class="parchment-panel rounded-xl overflow-hidden hidden">
+          <div class="wood-header px-3 py-1.5 flex items-center justify-between">
+            <span class="font-bold text-xs flex items-center gap-1.5">
+              🔨 正在施工与排队
             </span>
-            <span class="text-[11px] text-amber-200/90">双线并行 · 独立排队</span>
+            <span class="text-[10px] text-amber-200/90">资源/内政双轨独立</span>
           </div>
 
-          <div class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5 tabular-nums">
-            <!-- 轨道 1：资源田施工队 -->
-            <div class="parchment-card rounded-lg p-2.5 border-emerald-700/30 bg-[#f6f9ee] flex flex-col justify-between gap-2">
+          <div id="active-tracks-grid" class="p-2.5 grid grid-cols-1 gap-2 tabular-nums">
+            <!-- 轨道 1：资源田施工队（仅在有任务时显示） -->
+            <div id="res-track-card" class="parchment-card rounded-lg p-2 border-emerald-700/30 bg-[#f6f9ee] flex flex-col gap-1.5 hidden">
               <div class="flex items-center justify-between border-b border-emerald-800/15 pb-1">
                 <span class="font-bold text-xs text-emerald-950 flex items-center gap-1">
                   🌲 资源田施工队
                 </span>
-                <span id="res-track-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                  0 / 2
+                <span id="res-track-badge" class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                  1 / 2
                 </span>
               </div>
-              <div id="res-track-body" class="space-y-2 text-xs">
-                <!-- 动态渲染 1施工 + 1排队 -->
-              </div>
+              <div id="res-track-body" class="space-y-1.5 text-xs"></div>
             </div>
 
-            <!-- 轨道 2：村内建筑施工队 -->
-            <div class="parchment-card rounded-lg p-2.5 border-amber-700/30 bg-[#fbf5e8] flex flex-col justify-between gap-2">
+            <!-- 轨道 2：村内建筑施工队（仅在有任务时显示） -->
+            <div id="bld-track-card" class="parchment-card rounded-lg p-2 border-amber-700/30 bg-[#fbf5e8] flex flex-col gap-1.5 hidden">
               <div class="flex items-center justify-between border-b border-amber-800/15 pb-1">
                 <span class="font-bold text-xs text-amber-950 flex items-center gap-1">
                   🏛️ 村内建筑施工队
                 </span>
-                <span id="bld-track-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
-                  0 / 2
+                <span id="bld-track-badge" class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
+                  1 / 2
                 </span>
               </div>
-              <div id="bld-track-body" class="space-y-2 text-xs">
-                <!-- 动态渲染 1施工 + 1排队 -->
-              </div>
+              <div id="bld-track-body" class="space-y-1.5 text-xs"></div>
             </div>
           </div>
         </div>
 
-        <!-- 选中目标详情与操作面板 -->
-        <div class="parchment-panel rounded-xl overflow-hidden flex-1">
-          <div class="wood-header px-3.5 py-2 flex items-center justify-between">
-            <span id="inspector-title" class="font-bold text-xs md:text-sm">📋 详情与操作面板</span>
-            <span id="inspector-subtitle" class="text-[11px] text-amber-200/80">请选择目标</span>
+        <!-- 选中目标详情与操作面板（桌面端常驻右侧；移动端 <960px 自动变为底部悬浮抽屉） -->
+        <div id="inspector-panel" class="parchment-panel rounded-xl overflow-hidden flex-1">
+          <div class="wood-header px-3.5 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="inspector-title" class="font-bold text-xs md:text-sm truncate">📋 详情与操作面板</span>
+              <span id="inspector-subtitle" class="text-[11px] text-amber-200/90 shrink-0">请选择目标</span>
+            </div>
+            <!-- 移动端底部抽屉关闭按钮 -->
+            <button onclick="closeMobileSheet()" aria-label="关闭详情抽屉"
+              class="min-[960px]:hidden w-7 h-7 rounded-lg bg-black/35 hover:bg-black/55 text-amber-100 flex items-center justify-center text-sm font-bold shrink-0">
+              ✕
+            </button>
           </div>
-          <div id="inspector-body" class="p-3.5 text-sm">
-            <div class="text-center py-8 text-stone-500 text-xs space-y-2">
-              <div class="text-3xl">👆</div>
-              <p>点击左侧的 <strong>资源田</strong>、<strong>村庄空地</strong> 或 <strong>世界地图格</strong> 查看详细信息并加入施工队列。</p>
+          <div id="inspector-body" class="p-3 md:p-3.5 text-sm">
+            <div class="text-center py-6 text-stone-500 text-xs space-y-2">
+              <div class="text-2xl">👆</div>
+              <p>点击 <strong>资源田</strong>、<strong>村庄槽位</strong> 或 <strong>地图格</strong> 查看详情与升级操作。</p>
             </div>
           </div>
         </div>
@@ -484,6 +525,9 @@
       </aside>
     </main>
   </div>
+
+  <!-- 移动端底部抽屉半透明背景遮罩（点击空白区域收起抽屉） -->
+  <div id="mobile-sheet-backdrop" onclick="closeMobileSheet()" class="fixed inset-0 bg-black/40 z-40 hidden min-[960px]:hidden transition-opacity"></div>
 
   <!-- 市场交易与运输模态框 -->
   <div id="market-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs hidden items-center justify-center z-50 p-3">
@@ -709,6 +753,7 @@
     let gameState = null;
     let activeTab = 'resources';
     let selectedTarget = null; // { kind: 'field'|'slot'|'map', id/x/y }
+    let mobileSheetOpen = false; // 控制窄屏下底部抽屉是否弹出
     let mapCenter = { x: 25, y: 25 };
     let isDraggingMap = false;
     let dragStartMouse = { x: 0, y: 0 };
@@ -1646,38 +1691,76 @@
 
       document.getElementById('village-pop').textContent = stats.pop;
       document.getElementById('village-coords-badge').textContent = `(${village.x} | ${village.y})`;
-      const d = village.distribution;
-      document.getElementById('village-type-badge').textContent = `${d.wood}-${d.clay}-${d.iron}-${d.crop} ${village.isCapital ? '主村' : '分村'}`;
+      document.getElementById('village-type-badge').textContent = `${village.distribution.wood}-${village.distribution.clay}-${village.distribution.iron}-${village.distribution.crop} ${village.isCapital ? '主村' : '分村'}`;
 
-      const totalCpRate = gameState.villages.reduce((acc, v) => acc + getVillageStats(v).cpPerDay, 0);
-      document.getElementById('cp-display').textContent = `${Math.floor(gameState.culturePoints)} / ${getNextVillageCpRequirement()}`;
-      document.getElementById('cp-rate-display').textContent = `(+${totalCpRate}/天)`;
+      const reqCp = getNextVillageCpRequirement();
+      document.getElementById('cp-display').textContent = `${Math.floor(gameState.culturePoints).toLocaleString()} / ${reqCp.toLocaleString()}`;
+      document.getElementById('cp-rate-display').textContent = `(+${stats.cpPerDay}/天)`;
 
       const selector = document.getElementById('village-selector');
       if (selector.options.length !== gameState.villages.length) {
-        selector.innerHTML = '';
-        gameState.villages.forEach(v => {
-          const opt = document.createElement('option');
-          opt.value = v.id;
-          opt.textContent = `${v.name} (${v.x}|${v.y})`;
-          selector.appendChild(opt);
-        });
+        selector.innerHTML = gameState.villages.map(v =>
+          `<option value="${v.id}">${v.name} (${v.x}|${v.y})</option>`
+        ).join('');
       }
       selector.value = village.id;
 
       document.querySelectorAll('.scale-btn').forEach(btn => {
         const s = Number(btn.dataset.scale);
-        btn.className = s === gameState.timeScale
-          ? 'scale-btn px-2 py-1 rounded-md font-bold bg-amber-500 text-stone-950 shadow-xs'
-          : 'scale-btn px-2 py-1 rounded-md font-medium text-amber-200/80 hover:text-white';
+        if (s === gameState.timeScale) {
+          btn.className = 'scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-bold transition bg-amber-500 text-stone-950 shadow-xs';
+        } else {
+          btn.className = 'scale-btn px-1.5 md:px-2 py-0.5 md:py-1 rounded-md font-medium transition text-amber-100/80 hover:text-white';
+        }
       });
     }
 
-    // 渲染右侧【双轨独立施工队列】
+    // 渲染右侧/移动端【智能显隐双轨施工队列】
     function renderDualTracks() {
       const village = getCurrentVillage();
-      renderSingleTrack(village.resourceTrack, 'resourceTrack', 'res-track-badge', 'res-track-body');
-      renderSingleTrack(village.buildingTrack, 'buildingTrack', 'bld-track-badge', 'bld-track-body');
+      const resTrack = village.resourceTrack;
+      const bldTrack = village.buildingTrack;
+
+      const hasResTask = Boolean(resTrack.active || resTrack.queued);
+      const hasBldTask = Boolean(bldTrack.active || bldTrack.queued);
+
+      const wrapperPanel = document.getElementById('construction-queues-panel');
+      const resCard = document.getElementById('res-track-card');
+      const bldCard = document.getElementById('bld-track-card');
+      const tracksGrid = document.getElementById('active-tracks-grid');
+
+      // 1. 两条轨道都没有任何任务时，隐藏整个监控区，释放全部纵向空间
+      if (!hasResTask && !hasBldTask) {
+        wrapperPanel.classList.add('hidden');
+        resCard.classList.add('hidden');
+        bldCard.classList.add('hidden');
+        return;
+      }
+
+      wrapperPanel.classList.remove('hidden');
+
+      // 如果两条轨道同时有任务，在宽屏或中等屏幕采用双列并排更紧凑
+      if (hasResTask && hasBldTask) {
+        tracksGrid.className = 'p-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 tabular-nums';
+      } else {
+        tracksGrid.className = 'p-2.5 grid grid-cols-1 gap-2 tabular-nums';
+      }
+
+      // 2. 资源田施工队：仅在有任务时渲染
+      if (hasResTask) {
+        resCard.classList.remove('hidden');
+        renderSingleTrack(resTrack, 'resourceTrack', 'res-track-badge', 'res-track-body');
+      } else {
+        resCard.classList.add('hidden');
+      }
+
+      // 3. 村内建筑施工队：仅在有任务时渲染
+      if (hasBldTask) {
+        bldCard.classList.remove('hidden');
+        renderSingleTrack(bldTrack, 'buildingTrack', 'bld-track-badge', 'bld-track-body');
+      } else {
+        bldCard.classList.add('hidden');
+      }
     }
 
     function renderSingleTrack(track, trackKey, badgeId, bodyId) {
@@ -1695,12 +1778,12 @@
         }
       };
 
-      // 槽位 1：当前正在施工
+      // 槽位 1：当前正在施工（仅在存在 active 时渲染，不显示空占位）
       let activeHtml = '';
       if (track.active) {
         const pct = Math.min(100, Math.max(0, ((track.active.totalSec - track.active.remainingSec) / track.active.totalSec) * 100));
         activeHtml = `
-          <div class="bg-white/90 border border-stone-300 rounded-md p-2 space-y-1.5 shadow-2xs">
+          <div class="bg-white/95 border border-stone-300 rounded-md p-1.5 space-y-1 shadow-2xs">
             <div class="flex items-center justify-between gap-1">
               <span class="font-bold text-[11px] text-stone-900 truncate">
                 🔨 ${getTaskTitle(track.active)} <span class="text-emerald-700">→ Lv.${track.active.targetLevel}</span>
@@ -1709,10 +1792,10 @@
                 ${formatDuration(Math.ceil(track.active.remainingSec))}
               </span>
             </div>
-            <div class="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+            <div class="w-full h-1.5 bg-stone-200 rounded-full overflow-hidden">
               <div class="h-full bg-gradient-to-r from-emerald-600 to-lime-500 transition-all duration-200" style="width: ${pct}%"></div>
             </div>
-            <div class="flex items-center justify-end gap-1.5">
+            <div class="flex items-center justify-end gap-1.5 pt-0.5">
               <button onclick="cancelTrackTask('${trackKey}', 'active')" class="px-1.5 py-0.5 rounded bg-stone-200 hover:bg-stone-300 text-stone-700 text-[10px] font-semibold">
                 取消(返80%)
               </button>
@@ -1722,34 +1805,22 @@
             </div>
           </div>
         `;
-      } else {
-        activeHtml = `
-          <div class="border border-dashed border-stone-300 rounded-md p-2 text-center text-[11px] text-stone-400">
-            [施工槽] 空闲
-          </div>
-        `;
       }
 
-      // 槽位 2：排队等待中
+      // 槽位 2：排队等待中（仅在存在 queued 时渲染，空闲排队槽直接隐藏以省空间）
       let queuedHtml = '';
       if (track.queued) {
         queuedHtml = `
-          <div class="bg-amber-50/90 border border-amber-300/80 rounded-md p-2 flex items-center justify-between gap-1">
-            <div class="truncate">
-              <div class="text-[10px] font-bold text-amber-800">⏳ 排队等待中</div>
-              <div class="text-[11px] font-semibold text-stone-800 truncate">
+          <div class="bg-amber-50/95 border border-amber-300/80 rounded-md px-2 py-1 flex items-center justify-between gap-1">
+            <div class="truncate flex items-center gap-1">
+              <span class="text-[10px] font-bold text-amber-800 shrink-0">⏳ 排队:</span>
+              <span class="text-[11px] font-semibold text-stone-800 truncate">
                 ${getTaskTitle(track.queued)} <span class="text-amber-700">→ Lv.${track.queued.targetLevel}</span>
-              </div>
+              </span>
             </div>
-            <button onclick="cancelTrackTask('${trackKey}', 'queued')" class="px-1.5 py-1 rounded bg-stone-200 hover:bg-stone-300 text-stone-700 text-[10px] font-semibold shrink-0">
+            <button onclick="cancelTrackTask('${trackKey}', 'queued')" class="px-1.5 py-0.5 rounded bg-stone-200 hover:bg-stone-300 text-stone-700 text-[10px] font-semibold shrink-0">
               取消
             </button>
-          </div>
-        `;
-      } else {
-        queuedHtml = `
-          <div class="border border-dashed border-stone-300 rounded-md p-1.5 text-center text-[11px] text-stone-400">
-            [排队槽] 空闲可预约
           </div>
         `;
       }
@@ -1790,6 +1861,7 @@
         btn.style.top = `${pos.y}%`;
         btn.onclick = () => {
           selectedTarget = { kind: 'field', id: field.id };
+          openMobileSheet();
           renderResourcesView();
           renderInspector();
         };
@@ -1798,10 +1870,10 @@
         if (isActive) statusBadge = '🔨';
         else if (isQueued) statusBadge = '⏳';
 
-        btn.className = `res-node absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 md:w-13 md:h-13 rounded-full bg-gradient-to-b ${meta.bg} border-2 ${isSelected ? 'border-amber-300 ring-4 ring-amber-400/80' : meta.border} shadow-md flex flex-col items-center justify-center text-white cursor-pointer tabular-nums`;
+        btn.className = `res-node absolute -translate-x-1/2 -translate-y-1/2 w-10 h-10 md:w-13 md:h-13 rounded-full bg-gradient-to-b ${meta.bg} border-2 ${isSelected ? 'border-amber-300 ring-4 ring-amber-400/80' : meta.border} shadow-md flex flex-col items-center justify-center text-white cursor-pointer tabular-nums`;
         btn.innerHTML = `
-          <span class="text-sm md:text-base leading-none">${meta.icon}</span>
-          <span class="text-[11px] font-extrabold leading-tight mt-0.5 ${isActive ? 'text-amber-300 animate-pulse' : (isQueued ? 'text-sky-200' : 'text-white')}">
+          <span class="text-xs md:text-base leading-none">${meta.icon}</span>
+          <span class="text-[10px] md:text-[11px] font-extrabold leading-tight mt-0.5 ${isActive ? 'text-amber-300 animate-pulse' : (isQueued ? 'text-sky-200' : 'text-white')}">
             ${statusBadge}${field.level}
           </span>
         `;
@@ -1834,6 +1906,7 @@
         const card = document.createElement('button');
         card.onclick = () => {
           selectedTarget = { kind: 'slot', id: slot.id };
+          openMobileSheet();
           renderVillageView();
           renderInspector();
         };
@@ -1841,19 +1914,19 @@
         if (displayType) {
           const meta = BUILDINGS_META[displayType];
           const badgePrefix = isActive ? '🔨' : (isQueued ? '⏳' : 'Lv.');
-          card.className = `parchment-card rounded-xl p-2 flex flex-col items-center justify-between min-h-[84px] transition hover:border-amber-700 cursor-pointer relative tabular-nums ${isSelected ? 'ring-2 ring-amber-600 bg-amber-50' : ''}`;
+          card.className = `parchment-card rounded-xl p-1.5 md:p-2 flex flex-col items-center justify-between min-h-[72px] md:min-h-[84px] transition hover:border-amber-700 cursor-pointer relative tabular-nums ${isSelected ? 'ring-2 ring-amber-600 bg-amber-50' : ''}`;
           card.innerHTML = `
-            <span class="absolute top-1 right-1.5 text-[10px] font-bold px-1.5 py-0.2 rounded ${isActive ? 'bg-emerald-700 text-white' : (isQueued ? 'bg-amber-600 text-white' : 'bg-amber-800 text-amber-100')}">
+            <span class="absolute top-1 right-1 text-[9px] md:text-[10px] font-bold px-1 md:px-1.5 py-0.2 rounded ${isActive ? 'bg-emerald-700 text-white' : (isQueued ? 'bg-amber-600 text-white' : 'bg-amber-800 text-amber-100')}">
               ${badgePrefix}${slot.level}
             </span>
-            <span class="text-2xl mt-2">${meta.icon}</span>
-            <span class="text-[11px] font-bold text-stone-800 text-center leading-tight mt-1">${meta.name}</span>
+            <span class="text-xl md:text-2xl mt-2">${meta.icon}</span>
+            <span class="text-[10px] md:text-[11px] font-bold text-stone-800 text-center leading-tight mt-1">${meta.name}</span>
           `;
         } else {
-          card.className = `rounded-xl p-2 flex flex-col items-center justify-center min-h-[84px] border-2 border-dashed transition cursor-pointer ${isSelected ? 'border-amber-600 bg-amber-100/70' : 'border-[#bfa880] bg-[#efe3c8]/60 hover:bg-[#e8d7b5]'}`;
+          card.className = `rounded-xl p-1.5 md:p-2 flex flex-col items-center justify-center min-h-[72px] md:min-h-[84px] border-2 border-dashed transition cursor-pointer ${isSelected ? 'border-amber-600 bg-amber-100/70' : 'border-[#bfa880] bg-[#efe3c8]/60 hover:bg-[#e8d7b5]'}`;
           card.innerHTML = `
-            <span class="text-lg text-[#8c6d43] opacity-75">＋</span>
-            <span class="text-[10px] font-medium text-[#755832] mt-1">建筑空地 #${slot.id + 1}</span>
+            <span class="text-base md:text-lg text-[#8c6d43] opacity-75">＋</span>
+            <span class="text-[9px] md:text-[10px] font-medium text-[#755832] mt-1">空地 #${slot.id + 1}</span>
           `;
         }
 
@@ -1950,6 +2023,7 @@
           cell.onclick = () => {
             if (!isDraggingMap) {
               selectedTarget = { kind: 'map', x: gx, y: gy };
+              openMobileSheet();
               renderMapView();
               renderInspector();
             }
@@ -2001,7 +2075,7 @@
       ctx.strokeRect(vx, vy, 9 * scale, 9 * scale);
     }
 
-    // 渲染右侧详情操作面板
+    // 渲染右侧/底部抽屉详情操作面板
     function renderInspector() {
       const village = getCurrentVillage();
       const stats = getVillageStats(village);
@@ -2009,13 +2083,15 @@
       const subEl = document.getElementById('inspector-subtitle');
       const bodyEl = document.getElementById('inspector-body');
 
+      syncMobileSheetVisibility();
+
       if (!selectedTarget) {
         titleEl.textContent = '📋 详情与操作面板';
         subEl.textContent = '未选择目标';
         bodyEl.innerHTML = `
-          <div class="text-center py-8 text-stone-500 text-xs space-y-2">
-            <div class="text-3xl">👆</div>
-            <p>点击左侧任意 <strong>资源田</strong>、<strong>村庄槽位</strong> 或 <strong>地图坐标</strong> 查看详情与操作。</p>
+          <div class="text-center py-6 text-stone-500 text-xs space-y-2">
+            <div class="text-2xl">👆</div>
+            <p>点击任意 <strong>资源田</strong>、<strong>村庄槽位</strong> 或 <strong>地图坐标</strong> 查看详情与操作。</p>
           </div>
         `;
         return;
@@ -2452,14 +2528,15 @@
 
     function switchTab(tabName) {
       activeTab = tabName;
+      closeMobileSheet();
       document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
       document.getElementById(`view-${tabName}`).classList.remove('hidden');
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
-        btn.className = 'nav-tab flex-1 max-w-[230px] py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md border-2 transition bg-[#e8d9bc] text-[#5c3a1d] border-[#8c643b] hover:bg-[#f2e6cf]';
+        btn.className = 'nav-tab flex-1 max-w-[230px] py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl font-bold text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-md border-2 transition bg-[#e8d9bc] text-[#5c3a1d] border-[#8c643b] hover:bg-[#f2e6cf]';
       });
       const activeBtn = document.getElementById(`tab-${tabName}`);
-      activeBtn.className = 'nav-tab flex-1 max-w-[230px] py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg border-2 transition bg-gradient-to-b from-[#68963c] to-[#4a7027] text-white border-[#2e4716]';
+      activeBtn.className = 'nav-tab flex-1 max-w-[230px] py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl font-bold text-xs md:text-sm flex items-center justify-center gap-1.5 shadow-lg border-2 transition bg-gradient-to-b from-[#68963c] to-[#4a7027] text-white border-[#2e4716]';
 
       if (tabName === 'map') {
         const v = getCurrentVillage();
@@ -2468,9 +2545,34 @@
       renderAll();
     }
 
+    function openMobileSheet() {
+      mobileSheetOpen = true;
+      syncMobileSheetVisibility();
+    }
+
+    function closeMobileSheet() {
+      mobileSheetOpen = false;
+      syncMobileSheetVisibility();
+    }
+
+    function syncMobileSheetVisibility() {
+      const panel = document.getElementById('inspector-panel');
+      const backdrop = document.getElementById('mobile-sheet-backdrop');
+      if (!panel || !backdrop) return;
+
+      if (mobileSheetOpen && selectedTarget) {
+        panel.classList.add('sheet-open');
+        backdrop.classList.remove('hidden');
+      } else {
+        panel.classList.remove('sheet-open');
+        backdrop.classList.add('hidden');
+      }
+    }
+
     function switchCurrentVillage(villageId) {
       gameState.currentVillageId = villageId;
       selectedTarget = null;
+      closeMobileSheet();
       const v = getCurrentVillage();
       mapCenter = { x: v.x, y: v.y };
       saveGame();
@@ -2483,15 +2585,17 @@
       const resSlot = village.slots.find(s => s.type === 'residence');
       if (resSlot) {
         selectedTarget = { kind: 'slot', id: resSlot.id };
+        openMobileSheet();
         renderVillageView();
         renderInspector();
       } else {
         const emptySlot = village.slots.find(s => !s.type);
         if (emptySlot) {
           selectedTarget = { kind: 'slot', id: emptySlot.id };
+          openMobileSheet();
           renderVillageView();
           renderInspector();
-          showToast('💡 请在右侧列表中选择并建造【行宫】');
+          showToast('💡 请在列表中选择并建造【行宫】');
         }
       }
     }
@@ -2501,6 +2605,7 @@
       const y = Math.max(MAP_MIN, Math.min(MAP_MAX, parseInt(document.getElementById('jump-y').value, 10) || 25));
       mapCenter = { x, y };
       selectedTarget = { kind: 'map', x, y };
+      openMobileSheet();
       renderMapView();
       renderInspector();
     }
@@ -2509,6 +2614,7 @@
       const v = getCurrentVillage();
       mapCenter = { x: v.x, y: v.y };
       selectedTarget = { kind: 'map', x: v.x, y: v.y };
+      openMobileSheet();
       renderMapView();
       renderInspector();
     }
@@ -2619,6 +2725,7 @@
         const gy = Math.max(MAP_MIN, Math.min(MAP_MAX, Math.round(MAP_MAX - relY * (MAP_SIZE - 1))));
         mapCenter = { x: gx, y: gy };
         selectedTarget = { kind: 'map', x: gx, y: gy };
+        openMobileSheet();
         renderMapView();
         renderInspector();
       });
@@ -2632,7 +2739,9 @@
         switchCurrentVillage(e.target.value);
       });
 
+      // 默认选中 0号资源田供桌面端右侧展示，但不自动弹出移动端抽屉以免遮挡首屏视野
       selectedTarget = { kind: 'field', id: 0 };
+      mobileSheetOpen = false;
       switchTab('resources');
 
       let lastFrameTime = Date.now();
