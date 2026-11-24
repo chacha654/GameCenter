@@ -7,6 +7,106 @@
 <title>My Game Center</title>
 
 <style>
+
+/* GitHub 文件目录 */
+.directory-section {
+    width: 86%;
+    max-width: 820px;
+    margin: 24px auto 0;
+}
+
+.directory-box {
+    background: #1b2435;
+    border: 1px solid #2b374b;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.directory-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: #141c2b;
+    border-bottom: 1px solid #2b374b;
+}
+
+#directory-path {
+    color: #60a5fa;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+#directory-back {
+    background: #29364c;
+    color: #cbd5e1;
+    border: 1px solid #3b4b63;
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#directory-back:hover:not(:disabled) {
+    background: #3478db;
+    color: white;
+}
+
+#directory-back:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+#directory-list {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 50px;
+}
+
+.directory-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    background: #141c2b;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+    overflow-wrap: anywhere;
+}
+
+.directory-item:hover {
+    background: #26364d;
+    color: #60a5fa;
+}
+
+.directory-item.folder {
+    color: #60a5fa;
+}
+
+.directory-item.file {
+    color: #cbd5e1;
+}
+
+.directory-empty,
+.directory-error {
+    padding: 12px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+@media (max-width: 750px) {
+    .directory-section {
+        width: 92%;
+    }
+}
+
 * {
     box-sizing: border-box;
 }
@@ -324,10 +424,186 @@ footer {
 
 </main>
 
+<!-- GitHub目录浏览 -->
+<section class="directory-section">
+    <div class="section-title">项目文件</div>
+
+    <div class="directory-box">
+        <div class="directory-toolbar">
+            <div id="directory-path">📁 /</div>
+            <button id="directory-back" disabled>← 返回</button>
+        </div>
+
+        <div id="directory-list">
+            正在加载文件列表...
+        </div>
+    </div>
+</section>
+
 <footer>
     <p>MY GAME CENTER © 2026</p>
     <p>Made with ❤️ and imagination</p>
 </footer>
+
+<script>
+    (() => {
+        // ==============================
+        // GitHub 仓库配置（修改这里）
+        // ==============================
+        const OWNER = "chacha654";
+        const REPO = "GameCenter";
+        const BRANCH = "main";
+    
+        const API_URL =
+            `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
+    
+        const listEl = document.getElementById("directory-list");
+        const pathEl = document.getElementById("directory-path");
+        const backBtn = document.getElementById("directory-back");
+    
+        let allFiles = [];
+        let currentPath = "";
+    
+        // 读取仓库文件树
+        async function loadFiles() {
+            try {
+                listEl.innerHTML = '<div class="directory-empty">正在读取 GitHub 仓库...</div>';
+    
+                const response = await fetch(API_URL);
+    
+                if (!response.ok) {
+                    throw new Error("GitHub API 请求失败：" + response.status);
+                }
+    
+                const data = await response.json();
+    
+                if (!data.tree) {
+                    throw new Error("没有获取到文件目录");
+                }
+    
+                allFiles = data.tree.filter(item =>
+                    item.type === "blob" || item.type === "tree"
+                );
+    
+                renderDirectory("");
+    
+            } catch (error) {
+                listEl.innerHTML =
+                    `<div class="directory-error">
+                        ❌ 加载失败：${error.message}
+                    </div>`;
+            }
+        }
+    
+        // 显示指定目录
+        function renderDirectory(path) {
+            currentPath = path;
+    
+            pathEl.textContent = "📁 /" + (path ? path + "/" : "");
+    
+            backBtn.disabled = !path;
+    
+            listEl.innerHTML = "";
+    
+            const folders = new Map();
+            const files = [];
+    
+            allFiles.forEach(item => {
+                if (!item.path.startsWith(path ? path + "/" : "")) {
+                    return;
+                }
+    
+                const relativePath = path
+                    ? item.path.slice(path.length + 1)
+                    : item.path;
+    
+                if (!relativePath) return;
+    
+                // 如果有子目录，只显示第一层文件夹
+                if (relativePath.includes("/")) {
+                    const folderName = relativePath.split("/")[0];
+    
+                    if (!folders.has(folderName)) {
+                        folders.set(folderName, true);
+                    }
+                } else if (item.type === "blob") {
+                    files.push(item);
+                } else if (item.type === "tree") {
+                    folders.set(relativePath, true);
+                }
+            });
+    
+            // 文件夹排序
+            [...folders.keys()]
+                .sort((a, b) => a.localeCompare(b))
+                .forEach(folderName => {
+                    const item = document.createElement("div");
+                    item.className = "directory-item folder";
+                    item.innerHTML = `📁 <span>${escapeHTML(folderName)}</span>`;
+    
+                    item.onclick = () => {
+                        const nextPath = path
+                            ? path + "/" + folderName
+                            : folderName;
+    
+                        renderDirectory(nextPath);
+                    };
+    
+                    listEl.appendChild(item);
+                });
+    
+            // 文件排序
+            files.sort((a, b) => a.path.localeCompare(b.path));
+    
+            files.forEach(file => {
+                const fileName = file.path.split("/").pop();
+    
+                const item = document.createElement("a");
+                item.className = "directory-item file";
+                item.innerHTML = `📄 <span>${escapeHTML(fileName)}</span>`;
+    
+                // 打开 Cloudflare Pages 上对应的文件
+                item.href = "/" + file.path
+                    .split("/")
+                    .map(segment => encodeURIComponent(segment))
+                    .join("/");
+    
+                item.target = "_blank";
+                item.rel = "noopener";
+    
+                listEl.appendChild(item);
+            });
+    
+            if (folders.size === 0 && files.length === 0) {
+                listEl.innerHTML =
+                    '<div class="directory-empty">📭 此文件夹为空</div>';
+            }
+        }
+    
+        // 返回上一级
+        backBtn.onclick = () => {
+            if (!currentPath) return;
+    
+            const parts = currentPath.split("/");
+            parts.pop();
+    
+            renderDirectory(parts.join("/"));
+        };
+    
+        // 防止文件名中的 HTML 被执行
+        function escapeHTML(text) {
+            return text.replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[char]));
+        }
+    
+        loadFiles();
+    })();
+    </script>
 
 </body>
 </html>
