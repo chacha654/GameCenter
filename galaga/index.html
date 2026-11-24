@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GALAGA - NES 经典街机复刻</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --arcade-bg: #050508;
+            --cabinet-border: #1e2230;
+            --neon-red: #ff2a55;
+            --neon-blue: #00e5ff;
+            --neon-yellow: #ffd500;
+            --crt-scanline: rgba(0, 0, 0, 0.28);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: var(--arcade-bg);
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 街机外壳容器 */
+        #arcade-cabinet {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 540px;
+            height: 100vh;
+            max-height: 860px;
+            padding: 8px;
+            background: radial-gradient(circle at center, #111420 0%, #050508 100%);
+        }
+
+        /* 顶部功能栏 */
+        #top-controls {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 10px;
+            margin-bottom: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid #2a3045;
+            border-radius: 8px;
+            font-size: 10px;
+            z-index: 20;
+        }
+
+        .ctrl-btn {
+            background: linear-gradient(180deg, #2b3248 0%, #191d2b 100%);
+            color: #fff;
+            border: 2px solid #4a5578;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #0d0f17;
+            transition: transform 0.08s, box-shadow 0.08s, border-color 0.2s;
+        }
+
+        .ctrl-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0d0f17;
+        }
+
+        .ctrl-btn.active {
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+        }
+
+        /* 游戏屏幕外框 */
+        #screen-bezel {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            max-height: 680px;
+            aspect-ratio: 3 / 4;
+            background: #000;
+            border: 4px solid #2b3248;
+            border-radius: 14px;
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.15), inset 0 0 20px rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* CRT 扫描线特效层 */
+        #crt-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                var(--crt-scanline) 50%
+            ), linear-gradient(
+                90deg,
+                rgba(255, 0, 0, 0.03),
+                rgba(0, 255, 0, 0.01),
+                rgba(0, 0, 255, 0.03)
+            );
+            background-size: 100% 4px, 6px 100%;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.65);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        #crt-overlay.off {
+            opacity: 0;
+        }
+
+        /* 移动端/触屏虚拟手柄 */
+        #touch-controls {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 8px 6px;
+            gap: 12px;
+            z-index: 20;
+        }
+
+        .dpad-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .arcade-btn {
+            width: 64px;
+            height: 54px;
+            border-radius: 12px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 16px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+            position: relative;
+            transition: transform 0.05s;
+        }
+
+        .btn-dir {
+            background: linear-gradient(180deg, #3b4259 0%, #232736 100%);
+            border: 2px solid #5c678a;
+            box-shadow: 0 5px 0 #12151f;
+        }
+
+        .btn-dir:active, .btn-dir.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #12151f;
+            background: #4a5370;
+        }
+
+        .btn-fire {
+            width: 96px;
+            height: 56px;
+            border-radius: 28px;
+            background: linear-gradient(180deg, #ff3b63 0%, #b81435 100%);
+            border: 2px solid #ff7a95;
+            box-shadow: 0 5px 0 #66071b, 0 0 15px rgba(255, 42, 85, 0.4);
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .btn-fire:active, .btn-fire.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #66071b;
+            background: #ff5275;
+        }
+
+        @media (min-width: 768px) {
+            #arcade-cabinet {
+                padding: 12px;
+            }
+            .arcade-btn {
+                height: 46px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="arcade-cabinet">
+    <!-- 顶部街机功能按钮 -->
+    <div id="top-controls">
+        <span style="color: var(--neon-blue); letter-spacing: 1px;">GALAGA</span>
+        <div style="display: flex; gap: 6px;">
+            <button id="btn-crt" class="ctrl-btn active" title="切换CRT扫描线">CRT:ON</button>
+            <button id="btn-sound" class="ctrl-btn active" title="开启/静音音效">SFX:ON</button>
+            <button id="btn-pause" class="ctrl-btn" title="暂停游戏 (P)">PAUSE</button>
+        </div>
+    </div>
+
+    <!-- 主游戏画布区域 -->
+    <div id="screen-bezel">
+        <canvas id="gameCanvas" width="480" height="640"></canvas>
+        <div id="crt-overlay"></div>
+    </div>
+
+    <!-- 触屏/点击虚拟按键（兼顾手机与鼠标操作） -->
+    <div id="touch-controls">
+        <div class="dpad-group">
+            <button id="btn-left" class="arcade-btn btn-dir" aria-label="向左">◀</button>
+            <button id="btn-right" class="arcade-btn btn-dir" aria-label="向右">▶</button>
+        </div>
+        <div style="font-size: 8px; color: #6e7a9e; text-align: center; line-height: 1.5;">
+            A/D 或 ◀/▶ 移动<br>SPACE 射击
+        </div>
+        <button id="btn-fire" class="arcade-btn btn-fire" aria-label="射击">FIRE</button>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * GALAGA (NES 经典街机复刻版)
+ * 逻辑分辨率: 480 x 640 (经典 3:4 街机纵版比例)
+ * 包含完整特性:
+ * 1. 像素精灵矩阵渲染器 (Player, Captured Fighter, Boss Green/Blue, Butterfly, Bee, Badges)
+ * 2. Web Audio API 8-bit 芯片音效合成器 (开场旋律、射击、牵引光束、捕获、合体、爆炸、关卡结算)
+ * 3. 分批俯冲入场编队算法 (Bezier 贝塞尔曲线路径 + 阵型呼吸律动)
+ * 4. 核心机制: Boss 牵引光束捕获战机 -> 变为红色被俘战机 -> 俯冲时击毁Boss解救 -> 双机合体四连发
+ * 5. Challenging Stage (奖励关) 编队飞行与全灭奖励
+ * ============================================================================
+ */
+
+// ==================== 1. Web Audio API 8-Bit 音效合成器 ====================
+class RetroAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.beamOsc = null;
+        this.beamGain = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) this.stopTractorBeam();
+        return !this.muted;
+    }
+
+    playTone(freq, type, duration, startTime = 0, vol = 0.15, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime + startTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    playNoise(duration, vol = 0.25) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(120, now + duration);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        noise.start(now);
+        noise.stop(now + duration);
+    }
+
+    // 战机激光射击音效
+    shoot() {
+        this.playTone(1150, 'square', 0.11, 0, 0.12, 240);
+    }
+
+    // 敌机俯冲啸叫音效
+    dive() {
+        this.playTone(620, 'triangle', 0.35, 0, 0.1, 190);
+    }
+
+    // Boss 第一次受击（变蓝）
+    bossHit() {
+        this.playTone(300, 'square', 0.08, 0, 0.15, 520);
+        this.playTone(520, 'square', 0.08, 0.08, 0.15, 260);
+    }
+
+    // 敌机爆炸
+    enemyExplode() {
+        this.playNoise(0.22, 0.22);
+        this.playTone(160, 'sawtooth', 0.2, 0, 0.14, 45);
+    }
+
+    // 玩家爆炸
+    playerExplode() {
+        this.playNoise(0.65, 0.35);
+        this.playTone(140, 'sawtooth', 0.6, 0, 0.22, 32);
+    }
+
+    // 牵引光束持续波动音效
+    startTractorBeam() {
+        if (this.muted || this.beamOsc) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        this.beamOsc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        this.beamGain = this.ctx.createGain();
+
+        this.beamOsc.type = 'triangle';
+        this.beamOsc.frequency.setValueAtTime(340, now);
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(14, now);
+        lfoGain.gain.setValueAtTime(95, now);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(this.beamOsc.frequency);
+
+        this.beamGain.gain.setValueAtTime(0.14, now);
+
+        this.beamOsc.connect(this.beamGain);
+        this.beamGain.connect(this.ctx.destination);
+
+        this.beamOsc.start(now);
+        lfo.start(now);
+        this.beamLfo = lfo;
+    }
+
+    stopTractorBeam() {
+        if (this.beamOsc) {
+            try {
+                this.beamOsc.stop();
+                this.beamLfo.stop();
+            } catch (e) {}
+            this.beamOsc = null;
+            this.beamLfo = null;
+        }
+    }
+
+    // 战机被捕获警告音
+    captured() {
+        this.stopTractorBeam();
+        const notes = [523, 493, 466, 440, 392, 349, 311, 261];
+        notes.forEach((f, i) => {
+            this.playTone(f, 'square', 0.08, i * 0.075, 0.15);
+        });
+    }
+
+    // 双机合体成功欢快旋律
+    rescueMerge() {
+        const melody = [
+            { f: 523.25, t: 0.00, d: 0.10 },
+            { f: 659.25, t: 0.10, d: 0.10 },
+            { f: 783.99, t: 0.20, d: 0.10 },
+            { f: 1046.5, t: 0.30, d: 0.22 },
+            { f: 783.99, t: 0.54, d: 0.10 },
+            { f: 1046.5, t: 0.66, d: 0.32 }
+        ];
+        melody.forEach(n => this.playTone(n.f, 'square', n.d, n.t, 0.16));
+    }
+
+    // 经典 Galaga 开场主题旋律
+    playStartTheme() {
+        const notes = [
+            { f: 523.25, t: 0.00, d: 0.11 }, // C5
+            { f: 493.88, t: 0.13, d: 0.11 }, // B4
+            { f: 523.25, t: 0.26, d: 0.11 }, // C5
+            { f: 659.25, t: 0.39, d: 0.11 }, // E5
+            { f: 587.33, t: 0.52, d: 0.11 }, // D5
+            { f: 523.25, t: 0.65, d: 0.11 }, // C5
+            { f: 493.88, t: 0.78, d: 0.11 }, // B4
+            { f: 523.25, t: 0.91, d: 0.11 }, // C5
+            { f: 783.99, t: 1.04, d: 0.22 }, // G5
+            { f: 659.25, t: 1.30, d: 0.11 }, // E5
+            { f: 587.33, t: 1.43, d: 0.11 }, // D5
+            { f: 523.25, t: 1.56, d: 0.28 }  // C5
+        ];
+        notes.forEach(n => this.playTone(n.f, 'square', n.d, n.t, 0.14));
+    }
+
+    // 奖励关结算音效
+    stageClear() {
+        const notes = [440, 554, 659, 880, 659, 880];
+        notes.forEach((f, i) => {
+            this.playTone(f, 'triangle', i === 5 ? 0.3 : 0.1, i * 0.11, 0.16);
+        });
+    }
+
+    // 奖励 1UP 生命
+    extraLife() {
+        const notes = [659, 784, 1318, 1046, 1174, 1568];
+        notes.forEach((f, i) => {
+            this.playTone(f, 'square', 0.09, i * 0.09, 0.15);
+        });
+    }
+}
+
+const audio = new RetroAudio();
+
+// ==================== 2. 像素点阵精灵图库 ====================
+const PALETTE = {
+    '.': null,
+    'W': '#FFFFFF', // 纯白主装甲
+    'R': '#FF2233', // 街机红
+    'B': '#1E90FF', // 街机蓝
+    'C': '#00F0FF', // 亮青色
+    'Y': '#FFD700', // 亮黄色
+    'G': '#22DD55', // Boss 翠绿
+    'M': '#E040FB', // 紫红
+    'O': '#FF8800', // 橙色
+    'D': '#667799'  // 暗灰蓝阴影
+};
+
+const SPRITES = {
+    // 玩家白色双翼战机 (15x16)
+    player: [
+        ".......W.......",
+        ".......W.......",
+        ".......W.......",
+        "......WWW......",
+        "......WRW......",
+        "......WWW......",
+        "...R..WWW..R...",
+        "...W.WWBWW.W...",
+        "...W.WWBWW.W...",
+        "R..WWWWWWWWW..R",
+        "W..WWRWWWRWW..W",
+        "W.WWWRWWWRWWW.W",
+        "WWWWWWWWWWWWWWW",
+        "WW.WWW.W.WWW.WW",
+        "W..WW..W..WW..W",
+        ".......W......."
+    ],
+    // 被俘虏的红色战机 (15x16)
+    capturedFighter: [
+        ".......R.......",
+        ".......R.......",
+        ".......R.......",
+        "......RRR......",
+        "......RWR......",
+        "......RRR......",
+        "...B..RRR..B...",
+        "...R.RRBRR.R...",
+        "...R.RRBRR.R...",
+        "B..RRRRRRRRR..B",
+        "R..RRBRRRBRR..R",
+        "R.RRRBRRRBRRR.R",
+        "RRRRRRRRRRRRRRR",
+        "RR.RRR.R.RRR.RR",
+        "R..RR..R..RR..R",
+        ".......R......."
+    ],
+    // Boss Galaga (绿色满血 - 帧1) (15x16)
+    bossGreen1: [
+        "....Y.....Y....",
+        "...YY.....YY...",
+        "...Y.GGGGG.Y...",
+        "....GGGGGGG....",
+        "..GGGGGRGGGGG..",
+        ".GGBGGGGGGGBGG.",
+        "GGBBGGGGGGGBBGG",
+        "GGGGGGGGGGGGGGG",
+        "GG.GGGGGGGGG.GG",
+        "GG.GG.GGG.GG.GG",
+        "G..GG.GGG.GG..G",
+        "...GG..G..GG...",
+        "..GGG.....GGG..",
+        "..GG.......GG..",
+        "...............",
+        "..............."
+    ],
+    // Boss Galaga (绿色满血 - 帧2 振翅)
+    bossGreen2: [
+        "....Y.....Y....",
+        "...YY.....YY...",
+        "...Y.GGGGG.Y...",
+        "....GGGGGGG....",
+        "..GGGGGRGGGGG..",
+        ".GGBGGGGGGGBGG.",
+        "GGBBGGGGGGGBBGG",
+        ".GGGGGGGGGGGGG.",
+        "..GGGGGGGGGGG..",
+        "..GGG.GGG.GGG..",
+        "..GGG.GGG.GGG..",
+        "...GG..G..GG...",
+        "...GG.....GG...",
+        "...............",
+        "...............",
+        "..............."
+    ],
+    // Boss Galaga (蓝色半血 - 帧1)
+    bossBlue1: [
+        "....Y.....Y....",
+        "...YY.....YY...",
+        "...Y.BBBBB.Y...",
+        "....BBBBBBB....",
+        "..BBBBBRBBBBB..",
+        ".BBMBBBBBBBMBB.",
+        "BBMMBBBBBBBMMBB",
+        "BBBBBBBBBBBBBBB",
+        "BB.BBBBBBBBB.BB",
+        "BB.BB.BBB.BB.BB",
+        "B..BB.BBB.BB..B",
+        "...BB..B..BB...",
+        "..BBB.....BBB..",
+        "..BB.......BB..",
+        "...............",
+        "..............."
+    ],
+    // Boss Galaga (蓝色半血 - 帧2)
+    bossBlue2: [
+        "....Y.....Y....",
+        "...YY.....YY...",
+        "...Y.BBBBB.Y...",
+        "....BBBBBBB....",
+        "..BBBBBRBBBBB..",
+        ".BBMBBBBBBBMBB.",
+        "BBMMBBBBBBBMMBB",
+        ".BBBBBBBBBBBBB.",
+        "..BBBBBBBBBBB..",
+        "..BBB.BBB.BBB..",
+        "..BBB.BBB.BBB..",
+        "...BB..B..BB...",
+        "...BB.....BB...",
+        "...............",
+        "...............",
+        "..............."
+    ],
+    // 红蝴蝶 Butterfly (帧1) (13x12)
+    butterfly1: [
+        "...R.....R...",
+        "..RRR...RRR..",
+        ".RRRRR.RRRRR.",
+        "RRRRWWWRWWRRR",
+        "RRRRWWWWWRRRR",
+        ".RRRWWWWWRRR.",
+        "..RR.WWW.RR..",
+        ".RRR.WWW.RRR.",
+        "RRRR..W..RRRR",
+        "RRR.......RRR",
+        ".R.........R.",
+        "............."
+    ],
+    // 红蝴蝶 Butterfly (帧2)
+    butterfly2: [
+        "....R...R....",
+        "...RRR.RRR...",
+        "..RRRRRRRRR..",
+        "..RRRWWWRRR..",
+        "..RRRWWWRRR..",
+        "...RRWWWRR...",
+        "...RR.W.RR...",
+        "..RRR.W.RRR..",
+        "..RRR...RRR..",
+        "...R.....R...",
+        ".............",
+        "............."
+    ],
+    // 黄蜜蜂 Bee (帧1) (13x12)
+    bee1: [
+        ".....Y.Y.....",
+        "....YYYYY....",
+        "..CCYYYYYCC..",
+        ".CCCCYYYCCCC.",
+        "CCCCBYYYBCCCC",
+        ".CCYYYYYYYCC.",
+        "...YYBYYBY...",
+        "..YYYYYYYYY..",
+        "...YY...YY...",
+        "....Y...Y....",
+        ".............",
+        "............."
+    ],
+    // 黄蜜蜂 Bee (帧2)
+    bee2: [
+        ".....Y.Y.....",
+        "....YYYYY....",
+        "...CCYYYCC...",
+        "..CCCYYYCCC..",
+        "..CCBYYYBCC..",
+        "...CYYYYYC...",
+        "...YYBYYBY...",
+        "..YYYYYYYYY..",
+        "...YY...YY...",
+        "....Y...Y....",
+        ".............",
+        "............."
+    ]
+};
+
+/**
+ * 绘制像素矩阵精灵
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string[]} matrix 字符矩阵
+ * @param {number} cx 中心 X
+ * @param {number} cy 中心 Y
+ * @param {number} scale 像素放大倍数
+ * @param {number} angle 旋转弧度 (0 = 朝上)
+ */
+function drawPixelSprite(ctx, matrix, cx, cy, scale = 2.5, angle = 0) {
+    const h = matrix.length;
+    const w = matrix[0].length;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (angle !== 0) ctx.rotate(angle);
+
+    const offsetX = -(w * scale) / 2;
+    const offsetY = -(h * scale) / 2;
+
+    for (let r = 0; r < h; r++) {
+        const row = matrix[r];
+        for (let c = 0; c < w; c++) {
+            const ch = row[c];
+            const color = PALETTE[ch];
+            if (color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(
+                    Math.floor(offsetX + c * scale),
+                    Math.floor(offsetY + r * scale),
+                    Math.ceil(scale),
+                    Math.ceil(scale)
+                );
+            }
+        }
+    }
+    ctx.restore();
+}
+
+// ==================== 3. 游戏核心配置与状态管理 ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 480;
+const H = 640;
+
+const GAME_STATE = {
+    TITLE: 'TITLE',
+    STAGE_INTRO: 'STAGE_INTRO',
+    PLAYING: 'PLAYING',
+    CAPTURED_SEQ: 'CAPTURED_SEQ',
+    RESCUE_SEQ: 'RESCUE_SEQ',
+    STAGE_CLEAR: 'STAGE_CLEAR',
+    GAME_OVER: 'GAME_OVER'
+};
+
+// 输入状态
+const keys = {
+    left: false,
+    right: false,
+    fire: false
+};
+
+// 全局游戏数据
+let state = GAME_STATE.TITLE;
+let score = 0;
+let highScore = parseInt(localStorage.getItem('galaga_highscore') || '30000', 10);
+let extraLifeAwarded = false;
+let stage = 1;
+let lives = 3; // 初始3条命（当前1架 + 底部显示2架备用）
+let paused = false;
+let globalTick = 0;
+let stateTimer = 0;
+
+// 星空背景粒子
+const stars = Array.from({ length: 75 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    speed: 0.6 + Math.random() * 2.2,
+    size: Math.random() < 0.3 ? 3 : 2,
+    color: ['#FF3355', '#33CCFF', '#FFD700', '#FFFFFF', '#AA66FF'][Math.floor(Math.random() * 5)],
+    blinkOffset: Math.random() * 60
+}));
+
+// 玩家对象
+const player = {
+    x: W / 2,
+    y: H - 64,
+    speed: 4.3,
+    isDual: false,       // 是否双机合体状态
+    alive: true,
+    invulnTimer: 0,      // 复活无敌闪烁计时
+    respawnTimer: 0,
+    capturedLocked: false // 是否正在被牵引光束吸走
+};
+
+// 实体池
+let playerBullets = [];
+let enemyBullets = [];
+let enemies = [];
+let particles = [];
+let floatingTexts = [];
+let capturedShip = null; // 独立存在的被俘战机（跟随Boss或正在飞向玩家合体）
+
+// 阵型呼吸控制
+let formationSway = 0;
+let formationBreath = 0;
+let waveSpawnQueue = [];
+let waveTimer = 0;
+let attackTimer = 0;
+let challengeHits = 0;
+let challengeTotal = 0;
+
+// ==================== 4. 辅助函数与路径数学 ====================
+function addScore(pts, x = null, y = null, color = '#FFFFFF') {
+    score += pts;
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('galaga_highscore', highScore.toString());
+    }
+    if (!extraLifeAwarded && score >= 20000) {
+        extraLifeAwarded = true;
+        lives++;
+        audio.extraLife();
+        spawnFloatingText('1UP!', player.x, player.y - 30, '#00F0FF');
+    }
+    if (x !== null && y !== null) {
+        spawnFloatingText(pts.toString(), x, y, color);
+    }
+}
+
+function spawnFloatingText(text, x, y, color = '#FFF') {
+    floatingTexts.push({
+        text,
+        x,
+        y,
+        color,
+        life: 55
+    });
+}
+
+function spawnExplosion(x, y, isBig = false) {
+    const colors = ['#FF2233', '#FFD700', '#FFFFFF', '#FF8800', '#00F0FF'];
+    const count = isBig ? 34 : 18;
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = (isBig ? 1.5 : 1.0) + Math.random() * (isBig ? 4.5 : 3.2);
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: Math.random() < 0.5 ? 4 : 3,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: (isBig ? 35 : 22) + Math.random() * 14
+        });
+    }
+}
+
+// 三次贝塞尔曲线计算
+function cubicBezier(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+    return {
+        x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+        y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+    };
+}
+
+// ==================== 5. 关卡与敌方舰队生成 ====================
+function isChallengeStage(stg) {
+    return stg % 3 === 0; // 第3、6、9...关为奖励关
+}
+
+function initStage(stg) {
+    stage = stg;
+    enemies = [];
+    enemyBullets = [];
+    playerBullets = [];
+    waveSpawnQueue = [];
+    waveTimer = 0;
+    attackTimer = 140;
+    challengeHits = 0;
+
+    if (isChallengeStage(stage)) {
+        buildChallengingStage();
+    } else {
+        buildNormalStage();
+    }
+}
+
+// 构建常规关卡经典 40 机编队
+function buildNormalStage() {
+    // 阵型坐标计算 (10列 x 5行)
+    // 第0行: 4只 Boss Galaga (col 3,4,5,6)
+    // 第1-2行: 16只 红蝴蝶 Butterfly (每行8只 col 1..8)
+    // 第3-4行: 20只 黄蜜蜂 Bee (每行10只 col 0..9)
+    const startX = 72;
+    const colGap = 37;
+    const startY = 86;
+    const rowGap = 32;
+
+    const specs = [];
+
+    // Boss (4)
+    for (let c = 3; c <= 6; c++) {
+        specs.push({ type: 'boss', row: 0, col: c, hp: 2 });
+    }
+    // Butterfly (16)
+    for (let r = 1; r <= 2; r++) {
+        for (let c = 1; c <= 8; c++) {
+            specs.push({ type: 'butterfly', row: r, col: c, hp: 1 });
+        }
+    }
+    // Bee (20)
+    for (let r = 3; r <= 4; r++) {
+        for (let c = 0; c <= 9; c++) {
+            specs.push({ type: 'bee', row: r, col: c, hp: 1 });
+        }
+    }
+
+    // 分 5 个波次俯冲入场
+    const waves = [
+        { side: 'top-dual', list: specs.filter(s => (s.row === 1 && s.col >= 3 && s.col <= 6) || (s.row === 3 && s.col >= 3 && s.col <= 6)) },
+        { side: 'left-loop', list: specs.filter(s => s.row === 0 || (s.row === 1 && (s.col <= 2 || s.col >= 7))) },
+        { side: 'right-loop', list: specs.filter(s => s.row === 2) },
+        { side: 'top-left', list: specs.filter(s => s.row === 3 && (s.col <= 2 || s.col >= 7)) },
+        { side: 'top-right', list: specs.filter(s => s.row === 4) }
+    ];
+
+    waves.forEach((w, wIdx) => {
+        w.list.forEach((item, i) => {
+            const homeX = startX + item.col * colGap;
+            const homeY = startY + item.row * rowGap;
+            const fromLeft = (wIdx % 2 === 0) ? (i % 2 === 0) : (w.side.includes('left'));
+            waveSpawnQueue.push({
+                delay: wIdx * 115 + i * 9,
+                enemy: createEnemy(item.type, item.hp, homeX, homeY, fromLeft, false)
+            });
+        });
+    });
+}
+
+// 构建奖励关 (Challenging Stage)
+function buildChallengingStage() {
+    challengeTotal = 40;
+    for (let w = 0; w < 5; w++) {
+        const type = w === 1 ? 'boss' : (w % 2 === 0 ? 'bee' : 'butterfly');
+        const fromLeft = w % 2 === 0;
+        for (let i = 0; i < 8; i++) {
+            waveSpawnQueue.push({
+                delay: w * 135 + i * 10,
+                enemy: createEnemy(type, 1, -100, -100, fromLeft, true, w)
+            });
+        }
+    }
+}
+
+function createEnemy(type, hp, homeX, homeY, fromLeft, isChallenge = false, challengeWave = 0) {
+    const startX = fromLeft ? -25 : W + 25;
+    const startY = isChallenge ? (120 + challengeWave * 35) : -25;
+
+    // 入场贝塞尔控制点
+    const p0 = { x: startX, y: startY };
+    const p1 = isChallenge
+        ? { x: W * 0.5, y: H * 0.65 }
+        : { x: fromLeft ? W * 0.25 : W * 0.75, y: H * 0.58 };
+    const p2 = isChallenge
+        ? { x: fromLeft ? W * 0.85 : W * 0.15, y: H * 0.22 }
+        : { x: fromLeft ? W * 0.82 : W * 0.18, y: H * 0.45 };
+    const p3 = isChallenge
+        ? { x: fromLeft ? W + 40 : -40, y: 90 }
+        : { x: homeX, y: homeY };
+
+    return {
+        type,
+        hp,
+        maxHp: hp,
+        x: startX,
+        y: startY,
+        homeX,
+        homeY,
+        angle: Math.PI,
+        mode: 'ENTERING', // ENTERING, FORMATION, DIVING, TRACTOR_BEAM, RETURNING
+        t: 0,
+        speed: isChallenge ? 0.011 : (0.014 + Math.min(stage * 0.001, 0.008)),
+        path: [p0, p1, p2, p3],
+        isChallenge,
+        beamTimer: 0,
+        beamPhase: 0, // 0: 下降到光束位置, 1: 释放光束, 2: 收回并返回
+        hasCaptured: false,
+        escortBoss: null
+    };
+}
+
+// ==================== 6. 玩家射击与控制逻辑 ====================
+function firePlayerWeapon() {
+    if (!player.alive || player.capturedLocked) return;
+    if (state !== GAME_STATE.PLAYING && state !== GAME_STATE.STAGE_INTRO) return;
+
+    // 经典规则：单机最多同屏2发子弹，双机合体最多同屏4发子弹
+    const maxBullets = player.isDual ? 4 : 2;
+    if (playerBullets.length >= maxBullets) return;
+
+    audio.shoot();
+    if (player.isDual) {
+        playerBullets.push({ x: player.x - 17, y: player.y - 18, vy: -10.5 });
+        playerBullets.push({ x: player.x + 17, y: player.y - 18, vy: -10.5 });
+    } else {
+        playerBullets.push({ x: player.x, y: player.y - 18, vy: -10.5 });
+    }
+}
+
+// 启动新游戏
+function startNewGame() {
+    audio.init();
+    score = 0;
+    extraLifeAwarded = false;
+    lives = 3;
+    stage = 1;
+    player.x = W / 2;
+    player.y = H - 64;
+    player.isDual = false;
+    player.alive = true;
+    player.capturedLocked = false;
+    player.invulnTimer = 120;
+    capturedShip = null;
+    particles = [];
+    floatingTexts = [];
+
+    state = GAME_STATE.STAGE_INTRO;
+    stateTimer = 135; // 播放开场音乐期间
+    audio.playStartTheme();
+    initStage(1);
+}
+
+// ==================== 7. 敌机俯冲与牵引光束 AI ====================
+function triggerEnemyDive() {
+    const candidates = enemies.filter(e => e.mode === 'FORMATION');
+    if (candidates.length === 0) return;
+
+    // 优先挑选一只 Boss Galaga 尝试释放牵引光束（当玩家未合体且场上没有被俘战机时）
+    const bosses = candidates.filter(e => e.type === 'boss');
+    const canTractor = bosses.length > 0 && !player.isDual && !capturedShip && player.alive && Math.random() < 0.45;
+
+    if (canTractor) {
+        const boss = bosses[Math.floor(Math.random() * bosses.length)];
+        startTractorDive(boss);
+        return;
+    }
+
+    // 常规俯冲攻击（如果是 Boss，可能会带 1-2 只红蝴蝶护航）
+    const leader = candidates[Math.floor(Math.random() * candidates.length)];
+    startAttackDive(leader);
+
+    if (leader.type === 'boss') {
+        const wingmen = candidates.filter(e => e.type === 'butterfly' && Math.abs(e.homeX - leader.homeX) < 90);
+        wingmen.slice(0, 2).forEach((w, idx) => {
+            startAttackDive(w, (idx === 0 ? -28 : 28));
+        });
+    }
+}
+
+function startAttackDive(enemy, offsetX = 0) {
+    enemy.mode = 'DIVING';
+    enemy.t = 0;
+    enemy.speed = 0.0115 + Math.min(stage * 0.0012, 0.008);
+    audio.dive();
+
+    const targetX = Math.max(40, Math.min(W - 40, player.x + offsetX));
+    const dir = enemy.x < W / 2 ? 1 : -1;
+
+    enemy.path = [
+        { x: enemy.x, y: enemy.y },
+        { x: enemy.x + dir * 130, y: enemy.y + 160 },
+        { x: targetX - dir * 90, y: H - 170 },
+        { x: targetX, y: H + 35 }
+    ];
+    enemy.firedCount = 0;
+}
+
+function startTractorDive(boss) {
+    boss.mode = 'TRACTOR_BEAM';
+    boss.beamPhase = 0;
+    boss.beamTimer = 0;
+    boss.t = 0;
+    boss.speed = 0.013;
+    audio.dive();
+
+    const targetX = Math.max(75, Math.min(W - 75, player.x));
+    boss.path = [
+        { x: boss.x, y: boss.y },
+        { x: boss.x + (boss.x < targetX ? 70 : -70), y: boss.y + 120 },
+        { x: targetX, y: H - 220 },
+        { x: targetX, y: H - 195 }
+    ];
+}
+
+// ==================== 8. 核心主循环逻辑更新 ====================
+function update() {
+    globalTick++;
+
+    // 更新星空背景
+    stars.forEach(s => {
+        s.y += s.speed;
+        if (s.y > H) {
+            s.y = 0;
+            s.x = Math.random() * W;
+        }
+    });
+
+    // 更新粒子爆炸与浮动文字
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    floatingTexts.forEach(ft => {
+        ft.y -= 0.7;
+        ft.life--;
+    });
+    floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+    if (paused) return;
+
+    // 标题界面不推进战斗
+    if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) {
+        return;
+    }
+
+    // 关卡开场字幕倒计时
+    if (state === GAME_STATE.STAGE_INTRO) {
+        stateTimer--;
+        updatePlayerMovement();
+        if (stateTimer <= 0) {
+            state = GAME_STATE.PLAYING;
+        }
+        return;
+    }
+
+    // 战机被牵引光束捕获动画序列
+    if (state === GAME_STATE.CAPTURED_SEQ) {
+        updateCapturedSequence();
+        return;
+    }
+
+    // 解救被俘战机并与之合体动画序列
+    if (state === GAME_STATE.RESCUE_SEQ) {
+        updateRescueSequence();
+        return;
+    }
+
+    // 关卡结算画面
+    if (state === GAME_STATE.STAGE_CLEAR) {
+        stateTimer--;
+        if (stateTimer <= 0) {
+            state = GAME_STATE.STAGE_INTRO;
+            stateTimer = 95;
+            initStage(stage + 1);
+        }
+        return;
+    }
+
+    // ===== 正常游玩状态 (GAME_STATE.PLAYING) =====
+    updatePlayerMovement();
+    updateBullets();
+    updateWaveSpawning();
+    updateEnemies();
+    updateCapturedShip();
+    checkStageCompletion();
+}
+
+function updatePlayerMovement() {
+    if (!player.alive) {
+        player.respawnTimer--;
+        if (player.respawnTimer <= 0) {
+            if (lives > 0) {
+                player.alive = true;
+                player.isDual = false;
+                player.x = W / 2;
+                player.invulnTimer = 150;
+            } else {
+                state = GAME_STATE.GAME_OVER;
+                audio.stopTractorBeam();
+            }
+        }
+        return;
+    }
+
+    if (player.invulnTimer > 0) player.invulnTimer--;
+
+    if (!player.capturedLocked) {
+        const halfW = player.isDual ? 34 : 18;
+        if (keys.left) player.x = Math.max(halfW + 8, player.x - player.speed);
+        if (keys.right) player.x = Math.min(W - halfW - 8, player.x + player.speed);
+    }
+}
+
+function updateBullets() {
+    // 玩家子弹
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+        const b = playerBullets[i];
+        b.y += b.vy;
+        if (b.y < -10) {
+            playerBullets.splice(i, 1);
+            continue;
+        }
+
+        let hit = false;
+
+        // 检测是否误击被俘战机（经典规则：如果玩家不小心击中红色被俘战机，被俘战机会被摧毁）
+        if (capturedShip && capturedShip.state === 'CAPTURED') {
+            if (Math.abs(b.x - capturedShip.x) < 16 && Math.abs(b.y - capturedShip.y) < 16) {
+                spawnExplosion(capturedShip.x, capturedShip.y, true);
+                audio.enemyExplode();
+                capturedShip = null;
+                hit = true;
+            }
+        }
+
+        // 检测击中敌机
+        if (!hit) {
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const e = enemies[j];
+                const hitRadius = e.type === 'boss' ? 18 : 15;
+                if (Math.abs(b.x - e.x) < hitRadius && Math.abs(b.y - e.y) < hitRadius) {
+                    hit = true;
+                    e.hp--;
+                    if (e.hp <= 0) {
+                        handleEnemyDestroyed(e, j);
+                    } else {
+                        audio.bossHit();
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (hit) {
+            playerBullets.splice(i, 1);
+        }
+    }
+
+    // 敌机子弹
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i];
+        eb.x += eb.vx;
+        eb.y += eb.vy;
+        if (eb.y > H + 15 || eb.x < -15 || eb.x > W + 15) {
+            enemyBullets.splice(i, 1);
+            continue;
+        }
+
+        if (player.alive && player.invulnTimer <= 0 && !player.capturedLocked) {
+            if (checkPlayerHit(eb.x, eb.y, 6)) {
+                enemyBullets.splice(i, 1);
+                killPlayer(eb.x);
+            }
+        }
+    }
+}
+
+function checkPlayerHit(hx, hy, radius) {
+    if (player.isDual) {
+        // 双机合体判定两架飞机机身
+        const hitLeft = Math.abs(hx - (player.x - 17)) < (12 + radius) && Math.abs(hy - player.y) < (14 + radius);
+        const hitRight = Math.abs(hx - (player.x + 17)) < (12 + radius) && Math.abs(hy - player.y) < (14 + radius);
+        return hitLeft || hitRight;
+    } else {
+        return Math.abs(hx - player.x) < (12 + radius) && Math.abs(hy - player.y) < (14 + radius);
+    }
+}
+
+function killPlayer(hitX = player.x) {
+    audio.stopTractorBeam();
+    audio.playerExplode();
+
+    if (player.isDual) {
+        // 双机合体状态下中弹，损失一侧战机，恢复为单机并获得短暂无敌！
+        spawnExplosion(hitX < player.x ? player.x - 17 : player.x + 17, player.y, true);
+        player.isDual = false;
+        player.invulnTimer = 140;
+    } else {
+        spawnExplosion(player.x, player.y, true);
+        player.alive = false;
+        lives--;
+        player.respawnTimer = 110;
+    }
+}
+
+function handleEnemyDestroyed(enemy, index) {
+    audio.enemyExplode();
+    spawnExplosion(enemy.x, enemy.y, enemy.type === 'boss');
+
+    if (enemy.mode === 'TRACTOR_BEAM') {
+        audio.stopTractorBeam();
+    }
+
+    // 计算经典 Galaga 得分（俯冲状态击毁得分翻倍！）
+    const isDiving = enemy.mode !== 'FORMATION';
+    let pts = 0;
+    let color = '#FFFFFF';
+
+    if (enemy.type === 'bee') {
+        pts = isDiving ? 100 : 50;
+        color = '#FFD700';
+    } else if (enemy.type === 'butterfly') {
+        pts = isDiving ? 160 : 80;
+        color = '#FF4466';
+    } else if (enemy.type === 'boss') {
+        pts = isDiving ? 800 : 150;
+        color = '#00F0FF';
+    }
+
+    if (enemy.isChallenge) {
+        pts = 100;
+        challengeHits++;
+    }
+
+    addScore(pts, enemy.x, enemy.y, color);
+
+    // 核心机制：如果这只 Boss 俘虏了玩家战机
+    if (capturedShip && capturedShip.boss === enemy) {
+        if (isDiving) {
+            // 玩家在 Boss 俯冲时击毁 Boss -> 成功解救被俘战机，触发双机合体！
+            capturedShip.state = 'RESCUING';
+            state = GAME_STATE.RESCUE_SEQ;
+            audio.rescueMerge();
+        } else {
+            // 如果 Boss 还在顶部阵型中就被击毁，被俘战机也会变成敌机向下俯冲自爆
+            capturedShip.state = 'ROGUE_DIVE';
+            capturedShip.vy = 4.2;
+        }
+    }
+
+    enemies.splice(index, 1);
+}
+
+function updateWaveSpawning() {
+    if (waveSpawnQueue.length === 0) return;
+    waveTimer++;
+    for (let i = waveSpawnQueue.length - 1; i >= 0; i--) {
+        if (waveTimer >= waveSpawnQueue[i].delay) {
+            enemies.push(waveSpawnQueue[i].enemy);
+            waveSpawnQueue.splice(i, 1);
+        }
+    }
+}
+
+function updateEnemies() {
+    // 顶部阵型左右摇摆与呼吸扩张
+    formationSway = Math.sin(globalTick * 0.025) * 24;
+    formationBreath = Math.sin(globalTick * 0.05) * 4;
+
+    // 定期派遣敌机俯冲
+    if (waveSpawnQueue.length === 0 && !isChallengeStage(stage) && enemies.length > 0) {
+        attackTimer--;
+        if (attackTimer <= 0) {
+            triggerEnemyDive();
+            attackTimer = Math.max(75, 165 - stage * 12);
+        }
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+
+        if (e.mode === 'ENTERING') {
+            e.t += e.speed;
+            if (e.t >= 1) {
+                if (e.isChallenge) {
+                    enemies.splice(i, 1);
+                    continue;
+                }
+                e.mode = 'FORMATION';
+                e.angle = 0;
+            } else {
+                const pos = cubicBezier(e.path[0], e.path[1], e.path[2], e.path[3], e.t);
+                e.angle = Math.atan2(pos.y - e.y, pos.x - e.x) + Math.PI / 2;
+                e.x = pos.x;
+                e.y = pos.y;
+            }
+        } else if (e.mode === 'FORMATION') {
+            const offsetFactor = (e.homeX - W / 2) / 150;
+            const targetX = e.homeX + formationSway + offsetFactor * formationBreath;
+            const targetY = e.homeY + Math.abs(offsetFactor) * (formationBreath * 0.5);
+            e.x += (targetX - e.x) * 0.15;
+            e.y += (targetY - e.y) * 0.15;
+            e.angle = 0;
+        } else if (e.mode === 'DIVING') {
+            e.t += e.speed;
+            // 俯冲中途发射子弹
+            if (e.firedCount === 0 && e.t > 0.35 && player.alive) {
+                e.firedCount++;
+                const ang = Math.atan2(player.y - e.y, player.x - e.x);
+                const bSpd = 4.2 + Math.min(stage * 0.25, 2.0);
+                enemyBullets.push({
+                    x: e.x,
+                    y: e.y + 10,
+                    vx: Math.cos(ang) * bSpd,
+                    vy: Math.sin(ang) * bSpd
+                });
+            }
+
+            if (e.t >= 1) {
+                // 从屏幕底部飞出后，从顶部重新循环归队
+                e.y = -20;
+                e.mode = 'RETURNING';
+            } else {
+                const pos = cubicBezier(e.path[0], e.path[1], e.path[2], e.path[3], e.t);
+                e.angle = Math.atan2(pos.y - e.y, pos.x - e.x) + Math.PI / 2;
+                e.x = pos.x;
+                e.y = pos.y;
+            }
+        } else if (e.mode === 'TRACTOR_BEAM') {
+            if (e.beamPhase === 0) {
+                // 俯冲至释放光束悬停点
+                e.t += e.speed;
+                if (e.t >= 1) {
+                    e.beamPhase = 1;
+                    e.beamTimer = 155; // 光束持续约2.5秒
+                    e.angle = 0;
+                    audio.startTractorBeam();
+                } else {
+                    const pos = cubicBezier(e.path[0], e.path[1], e.path[2], e.path[3], e.t);
+                    e.angle = Math.atan2(pos.y - e.y, pos.x - e.x) + Math.PI / 2;
+                    e.x = pos.x;
+                    e.y = pos.y;
+                }
+            } else if (e.beamPhase === 1) {
+                // 释放牵引光束并检测玩家是否进入光束范围
+                e.beamTimer--;
+                if (player.alive && !player.isDual && player.invulnTimer <= 0 && !capturedShip) {
+                    if (Math.abs(player.x - e.x) < 34 && player.y > e.y) {
+                        // 玩家战机被牵引光束捕获！
+                        audio.captured();
+                        player.capturedLocked = true;
+                        e.hasCaptured = true;
+                        capturedShip = {
+                            boss: e,
+                            x: player.x,
+                            y: player.y,
+                            state: 'PULLING_UP',
+                            spinAngle: 0
+                        };
+                        state = GAME_STATE.CAPTURED_SEQ;
+                        return;
+                    }
+                }
+                if (e.beamTimer <= 0) {
+                    audio.stopTractorBeam();
+                    e.beamPhase = 2;
+                }
+            } else if (e.beamPhase === 2) {
+                // 收回光束，向上返回阵型
+                e.mode = 'RETURNING';
+            }
+        } else if (e.mode === 'RETURNING') {
+            const targetX = e.homeX + formationSway;
+            const targetY = e.homeY;
+            const dx = targetX - e.x;
+            const dy = targetY - e.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 6) {
+                e.mode = 'FORMATION';
+                e.angle = 0;
+            } else {
+                e.x += (dx / dist) * 4.2;
+                e.y += (dy / dist) * 4.2;
+                e.angle = Math.atan2(dy, dx) + Math.PI / 2;
+            }
+        }
+
+        // 检测敌机与玩家机体直接碰撞
+        if (player.alive && player.invulnTimer <= 0 && !player.capturedLocked) {
+            if (checkPlayerHit(e.x, e.y, 12)) {
+                killPlayer(e.x);
+                if (e.mode === 'TRACTOR_BEAM') audio.stopTractorBeam();
+                spawnExplosion(e.x, e.y);
+                enemies.splice(i, 1);
+            }
+        }
+    }
+}
+
+// 玩家被捕获过场动画
+function updateCapturedSequence() {
+    if (!capturedShip) {
+        state = GAME_STATE.PLAYING;
+        return;
+    }
+    const boss = capturedShip.boss;
+    const targetY = boss.y - 26;
+
+    capturedShip.x += (boss.x - capturedShip.x) * 0.1;
+    capturedShip.y -= 2.4;
+    capturedShip.spinAngle += 0.28;
+
+    if (capturedShip.y <= targetY) {
+        capturedShip.y = targetY;
+        capturedShip.spinAngle = 0;
+        capturedShip.state = 'CAPTURED';
+
+        // 战机被俘虏，玩家失去当前这架战机，准备生成下一架备用战机
+        boss.mode = 'RETURNING';
+        player.capturedLocked = false;
+        player.alive = false;
+        lives--;
+        player.respawnTimer = 60;
+        state = GAME_STATE.PLAYING;
+    }
+}
+
+// 解救被俘战机并与之合体过场动画
+function updateRescueSequence() {
+    if (!capturedShip) {
+        state = GAME_STATE.PLAYING;
+        return;
+    }
+
+    // 玩家自动向中央靠拢准备合体
+    const targetPlayerX = Math.max(55, Math.min(W - 55, player.x));
+    player.x += (targetPlayerX - player.x) * 0.15;
+
+    const dockX = player.x + 17;
+    const dockY = player.y;
+
+    const dx = dockX - capturedShip.x;
+    const dy = dockY - capturedShip.y;
+    const dist = Math.hypot(dx, dy);
+
+    capturedShip.spinAngle += 0.25;
+
+    if (dist < 6) {
+        // 合体成功！
+        player.x = (player.x + capturedShip.x) / 2;
+        player.isDual = true;
+        player.invulnTimer = 90;
+        capturedShip = null;
+        addScore(1000, player.x, player.y - 35, '#00F0FF');
+        state = GAME_STATE.PLAYING;
+    } else {
+        capturedShip.x += (dx / dist) * 4.5;
+        capturedShip.y += (dy / dist) * 4.5;
+    }
+}
+
+function updateCapturedShip() {
+    if (!capturedShip) return;
+
+    if (capturedShip.state === 'CAPTURED') {
+        const boss = capturedShip.boss;
+        capturedShip.x = boss.x;
+        capturedShip.y = boss.y - 26;
+        capturedShip.spinAngle = boss.angle;
+    } else if (capturedShip.state === 'ROGUE_DIVE') {
+        capturedShip.y += capturedShip.vy;
+        capturedShip.spinAngle = Math.PI;
+        if (player.alive && player.invulnTimer <= 0 && checkPlayerHit(capturedShip.x, capturedShip.y, 12)) {
+            killPlayer(capturedShip.x);
+            spawnExplosion(capturedShip.x, capturedShip.y);
+            capturedShip = null;
+            return;
+        }
+        if (capturedShip.y > H + 30) {
+            capturedShip = null;
+        }
+    }
+}
+
+function checkStageCompletion() {
+    if (waveSpawnQueue.length === 0 && enemies.length === 0 && !capturedShip) {
+        if (isChallengeStage(stage)) {
+            const bonus = challengeHits === challengeTotal ? 10000 : challengeHits * 100;
+            addScore(bonus);
+            audio.stageClear();
+            state = GAME_STATE.STAGE_CLEAR;
+            stateTimer = 170;
+        } else {
+            audio.stageClear();
+            state = GAME_STATE.STAGE_CLEAR;
+            stateTimer = 90;
+        }
+    }
+}
+
+// ==================== 9. 画面渲染引擎 ====================
+function render() {
+    // 1. 清空背景
+    ctx.fillStyle = '#030306';
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. 绘制闪烁彩色星空
+    stars.forEach(s => {
+        if (Math.sin((globalTick + s.blinkOffset) * 0.12) > -0.3) {
+            ctx.fillStyle = s.color;
+            ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
+        }
+    });
+
+    // 3. 标题界面
+    if (state === GAME_STATE.TITLE) {
+        renderTitleScreen();
+        return;
+    }
+
+    // 4. 绘制牵引光束 (Tractor Beam)
+    enemies.forEach(e => {
+        if (e.mode === 'TRACTOR_BEAM' && e.beamPhase === 1) {
+            renderTractorBeam(e.x, e.y + 14);
+        }
+    });
+
+    // 5. 绘制敌方舰队
+    const animFrame = Math.floor(globalTick / 16) % 2;
+    enemies.forEach(e => {
+        let sprite;
+        if (e.type === 'boss') {
+            if (e.hp >= 2) {
+                sprite = animFrame === 0 ? SPRITES.bossGreen1 : SPRITES.bossGreen2;
+            } else {
+                sprite = animFrame === 0 ? SPRITES.bossBlue1 : SPRITES.bossBlue2;
+            }
+        } else if (e.type === 'butterfly') {
+            sprite = animFrame === 0 ? SPRITES.butterfly1 : SPRITES.butterfly2;
+        } else {
+            sprite = animFrame === 0 ? SPRITES.bee1 : SPRITES.bee2;
+        }
+        drawPixelSprite(ctx, sprite, e.x, e.y, 2.5, e.angle);
+    });
+
+    // 6. 绘制被俘虏的红色战机
+    if (capturedShip) {
+        drawPixelSprite(ctx, SPRITES.capturedFighter, capturedShip.x, capturedShip.y, 2.3, capturedShip.spinAngle);
+    }
+
+    // 7. 绘制玩家双翼战机
+    if (player.alive && !player.capturedLocked) {
+        const blinkHide = player.invulnTimer > 0 && Math.floor(globalTick / 4) % 2 === 0;
+        if (!blinkHide) {
+            if (player.isDual) {
+                drawPixelSprite(ctx, SPRITES.player, player.x - 17, player.y, 2.3, 0);
+                drawPixelSprite(ctx, SPRITES.player, player.x + 17, player.y, 2.3, 0);
+            } else {
+                drawPixelSprite(ctx, SPRITES.player, player.x, player.y, 2.3, 0);
+            }
+        }
+    }
+
+    // 8. 绘制双方子弹
+    playerBullets.forEach(b => {
+        ctx.fillStyle = '#FF3344';
+        ctx.fillRect(Math.floor(b.x - 2), Math.floor(b.y - 8), 4, 14);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(Math.floor(b.x - 1), Math.floor(b.y - 6), 2, 10);
+    });
+
+    enemyBullets.forEach(eb => {
+        ctx.fillStyle = '#FFD700';
+        ctx.fillRect(Math.floor(eb.x - 3), Math.floor(eb.y - 5), 6, 10);
+        ctx.fillStyle = '#FF3344';
+        ctx.fillRect(Math.floor(eb.x - 2), Math.floor(eb.y - 3), 4, 6);
+    });
+
+    // 9. 绘制爆炸粒子与浮动得分
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+    });
+
+    floatingTexts.forEach(ft => {
+        ctx.fillStyle = ft.color;
+        ctx.font = '10px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(ft.y));
+    });
+
+    // 10. 绘制顶部 HUD 与底部生命/关卡徽章
+    renderHUD();
+
+    // 11. 绘制特殊状态横幅提示
+    renderOverlays();
+}
+
+// 渲染牵引光束扩散波纹
+function renderTractorBeam(bx, by) {
+    const beamH = H - by - 48;
+    const waveCount = 14;
+    const beamColors = ['#00F0FF', '#1E90FF', '#E040FB', '#FFFFFF'];
+
+    ctx.save();
+    for (let i = 0; i < waveCount; i++) {
+        const progress = ((i + (globalTick * 0.25)) % waveCount) / waveCount;
+        const y = by + progress * beamH;
+        const halfWidth = 10 + progress * 34;
+        const color = beamColors[Math.floor((i + globalTick * 0.3) % beamColors.length)];
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx - halfWidth, y);
+        ctx.lineTo(bx + halfWidth, y);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// 渲染顶部 HUD 与底部关卡徽章
+function renderHUD() {
+    ctx.textAlign = 'center';
+    ctx.font = '12px "Press Start 2P", monospace';
+
+    // 1UP 闪烁标签
+    if (Math.floor(globalTick / 20) % 2 === 0) {
+        ctx.fillStyle = '#FF2233';
+        ctx.fillText('1UP', 76, 22);
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(score.toString().padStart(2, '0'), 76, 40);
+
+    // HIGH SCORE
+    ctx.fillStyle = '#FF2233';
+    ctx.fillText('HIGH SCORE', W / 2, 22);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(highScore.toString(), W / 2, 40);
+
+    // 底部左侧：剩余备用战机图标
+    const reserveLives = Math.max(0, lives - 1);
+    for (let i = 0; i < Math.min(reserveLives, 5); i++) {
+        drawPixelSprite(ctx, SPRITES.player, 26 + i * 28, H - 20, 1.5, 0);
+    }
+
+    // 底部右侧：经典关卡徽章 (Stage Badges)
+    renderStageBadges();
+}
+
+function renderStageBadges() {
+    let rem = stage;
+    const badges = [];
+    while (rem >= 10) { badges.push(10); rem -= 10; }
+    while (rem >= 5) { badges.push(5); rem -= 5; }
+    while (rem >= 1) { badges.push(1); rem -= 1; }
+
+    let xCursor = W - 20;
+    badges.forEach(val => {
+        if (val === 10) {
+            // 10关金色大徽章
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(xCursor - 14, H - 32, 14, 22);
+            ctx.fillStyle = '#FF2233';
+            ctx.fillRect(xCursor - 11, H - 28, 8, 8);
+            xCursor -= 20;
+        } else if (val === 5) {
+            // 5关红蓝旗帜徽章
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(xCursor - 10, H - 32, 2, 22);
+            ctx.fillStyle = '#FF2233';
+            ctx.fillRect(xCursor - 8, H - 32, 10, 12);
+            ctx.fillStyle = '#1E90FF';
+            ctx.fillRect(xCursor - 8, H - 26, 10, 6);
+            xCursor -= 16;
+        } else {
+            // 1关红色小旗帜
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(xCursor - 8, H - 28, 2, 18);
+            ctx.fillStyle = '#FF2233';
+            ctx.fillRect(xCursor - 6, H - 28, 8, 9);
+            xCursor -= 13;
+        }
+    });
+}
+
+// 渲染开始界面（含得分表与玩法说明）
+function renderTitleScreen() {
+    renderHUD();
+
+    // 经典 GALAGA 艺术字标题
+    ctx.textAlign = 'center';
+    ctx.font = '44px "Press Start 2P", monospace';
+    ctx.fillStyle = '#0055AA';
+    ctx.fillText('GALAGA', W / 2 + 4, 134);
+    ctx.fillStyle = '#00F0FF';
+    ctx.fillText('GALAGA', W / 2, 130);
+
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#FFD700';
+    ctx.fillText('NES ARCADE EDITION', W / 2, 158);
+
+    // 得分说明表 (Score Table)
+    const tableY = 205;
+    ctx.font = '11px "Press Start 2P", monospace';
+    ctx.fillStyle = '#00F0FF';
+    ctx.fillText('-- SCORE TABLE --', W / 2, tableY);
+
+    const anim = Math.floor(globalTick / 18) % 2;
+
+    // 1. Bee
+    drawPixelSprite(ctx, anim === 0 ? SPRITES.bee1 : SPRITES.bee2, 145, tableY + 34, 2.2, 0);
+    ctx.fillStyle = '#FFD700';
+    ctx.textAlign = 'left';
+    ctx.fillText('50  / 100 PTS', 185, tableY + 39);
+
+    // 2. Butterfly
+    drawPixelSprite(ctx, anim === 0 ? SPRITES.butterfly1 : SPRITES.butterfly2, 145, tableY + 72, 2.2, 0);
+    ctx.fillStyle = '#FF4466';
+    ctx.fillText('80  / 160 PTS', 185, tableY + 77);
+
+    // 3. Boss Galaga
+    drawPixelSprite(ctx, anim === 0 ? SPRITES.bossGreen1 : SPRITES.bossGreen2, 145, tableY + 112, 2.2, 0);
+    ctx.fillStyle = '#22DD55';
+    ctx.fillText('150 / 800 PTS', 185, tableY + 117);
+
+    // 4. Dual Fighter 双机合体提示
+    drawPixelSprite(ctx, SPRITES.player, 132, tableY + 156, 2.0, 0);
+    drawPixelSprite(ctx, SPRITES.capturedFighter, 158, tableY + 156, 2.0, 0);
+    ctx.fillStyle = '#00F0FF';
+    ctx.fillText('DUAL FIGHTER!', 185, tableY + 161);
+
+    // 闪烁开始提示
+    ctx.textAlign = 'center';
+    if (Math.floor(globalTick / 22) % 2 === 0) {
+        ctx.font = '14px "Press Start 2P", monospace';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText('PRESS START / FIRE', W / 2, 445);
+    }
+
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#FF8800';
+    ctx.fillText('1 PLAYER', W / 2, 485);
+    ctx.fillStyle = '#AAAAAA';
+    ctx.fillText('BONUS 1UP AT 20000 PTS', W / 2, 520);
+}
+
+// 渲染关卡提示、捕获警告、Game Over 等浮层
+function renderOverlays() {
+    ctx.textAlign = 'center';
+
+    if (paused) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.font = '20px "Press Start 2P", monospace';
+        ctx.fillStyle = '#00F0FF';
+        ctx.fillText('PAUSED', W / 2, H / 2);
+        return;
+    }
+
+    if (state === GAME_STATE.STAGE_INTRO) {
+        ctx.font = '16px "Press Start 2P", monospace';
+        ctx.fillStyle = '#00F0FF';
+        if (isChallengeStage(stage)) {
+            ctx.fillText('CHALLENGING STAGE', W / 2, H / 2 - 14);
+        } else {
+            ctx.fillText(`STAGE ${stage}`, W / 2, H / 2 - 14);
+        }
+        ctx.fillStyle = '#FF2233';
+        ctx.fillText('PLAYER 1 READY', W / 2, H / 2 + 22);
+    }
+
+    if (state === GAME_STATE.CAPTURED_SEQ) {
+        ctx.font = '15px "Press Start 2P", monospace';
+        ctx.fillStyle = '#FF2233';
+        ctx.fillText('FIGHTER CAPTURED!', W / 2, H / 2 - 30);
+    }
+
+    if (state === GAME_STATE.STAGE_CLEAR && isChallengeStage(stage)) {
+        ctx.font = '14px "Press Start 2P", monospace';
+        ctx.fillStyle = '#00F0FF';
+        ctx.fillText(`NUMBER OF HITS: ${challengeHits}`, W / 2, H / 2 - 20);
+        ctx.fillStyle = '#FFD700';
+        const bonus = challengeHits === challengeTotal ? 10000 : challengeHits * 100;
+        if (challengeHits === challengeTotal) {
+            ctx.fillText('PERFECT! SPECIAL BONUS', W / 2, H / 2 + 12);
+        }
+        ctx.fillText(`BONUS: ${bonus} PTS`, W / 2, H / 2 + 44);
+    }
+
+    if (state === GAME_STATE.GAME_OVER) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(0, H / 2 - 90, W, 180);
+
+        ctx.font = '24px "Press Start 2P", monospace';
+        ctx.fillStyle = '#FF2233';
+        ctx.fillText('GAME OVER', W / 2, H / 2 - 35);
+
+        ctx.font = '12px "Press Start 2P", monospace';
+        ctx.fillStyle = '#FFD700';
+        ctx.fillText(`FINAL SCORE: ${score}`, W / 2, H / 2 + 10);
+
+        if (Math.floor(globalTick / 22) % 2 === 0) {
+            ctx.fillStyle = '#00F0FF';
+            ctx.fillText('PRESS FIRE TO RESTART', W / 2, H / 2 + 55);
+        }
+    }
+}
+
+// ==================== 10. 稳定 60FPS 游戏主循环 ====================
+let lastTime = 0;
+const FPS_INTERVAL = 1000 / 60;
+
+function gameLoop(timestamp) {
+    requestAnimationFrame(gameLoop);
+    if (!lastTime) lastTime = timestamp;
+    const elapsed = timestamp - lastTime;
+
+    if (elapsed >= FPS_INTERVAL) {
+        lastTime = timestamp - (elapsed % FPS_INTERVAL);
+        update();
+        render();
+    }
+}
+
+// ==================== 11. 键盘与触屏事件绑定 ====================
+window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) {
+        e.preventDefault();
+    }
+
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = true;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = true;
+    }
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z') {
+        if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) {
+            startNewGame();
+            return;
+        }
+        if (!keys.fire && !paused) {
+            firePlayerWeapon();
+        }
+        keys.fire = true;
+    }
+    if (e.key === 'p' || e.key === 'P') {
+        togglePause();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z') keys.fire = false;
+});
+
+// 虚拟按键绑定函数
+function bindArcadeButton(el, onDown, onUp) {
+    const startHandler = (e) => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        onDown();
+    };
+    const endHandler = (e) => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+        if (onUp) onUp();
+    };
+    el.addEventListener('touchstart', startHandler, { passive: false });
+    el.addEventListener('touchend', endHandler, { passive: false });
+    el.addEventListener('touchcancel', endHandler, { passive: false });
+    el.addEventListener('mousedown', startHandler);
+    el.addEventListener('mouseup', endHandler);
+    el.addEventListener('mouseleave', endHandler);
+}
+
+bindArcadeButton(
+    document.getElementById('btn-left'),
+    () => { keys.left = true; },
+    () => { keys.left = false; }
+);
+
+bindArcadeButton(
+    document.getElementById('btn-right'),
+    () => { keys.right = true; },
+    () => { keys.right = false; }
+);
+
+bindArcadeButton(
+    document.getElementById('btn-fire'),
+    () => {
+        if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) {
+            startNewGame();
+        } else if (!paused) {
+            firePlayerWeapon();
+        }
+    },
+    null
+);
+
+// 画布点击也可直接开始游戏
+canvas.addEventListener('click', () => {
+    if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) {
+        startNewGame();
+    }
+});
+
+// 顶部控制栏按钮
+const btnCrt = document.getElementById('btn-crt');
+const crtOverlay = document.getElementById('crt-overlay');
+btnCrt.addEventListener('click', () => {
+    const isOff = crtOverlay.classList.toggle('off');
+    btnCrt.textContent = isOff ? 'CRT:OFF' : 'CRT:ON';
+    btnCrt.classList.toggle('active', !isOff);
+});
+
+const btnSound = document.getElementById('btn-sound');
+btnSound.addEventListener('click', () => {
+    const isOn = audio.toggleMute();
+    btnSound.textContent = isOn ? 'SFX:ON' : 'SFX:OFF';
+    btnSound.classList.toggle('active', isOn);
+});
+
+const btnPause = document.getElementById('btn-pause');
+function togglePause() {
+    if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) return;
+    paused = !paused;
+    btnPause.classList.toggle('active', paused);
+    btnPause.textContent = paused ? 'RESUME' : 'PAUSE';
+    if (paused) audio.stopTractorBeam();
+}
+btnPause.addEventListener('click', togglePause);
+
+// 启动游戏渲染循环
+window.onload = () => {
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
