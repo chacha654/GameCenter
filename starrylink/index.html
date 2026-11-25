@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星际连连看 · Starry Link</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --neon-cyan: #00f3ff;
+      --neon-purple: #b829ff;
+      --neon-blue: #3b82f6;
+      --space-bg: #040711;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--space-bg);
+      color: #e2e8f0;
+      font-family: 'Noto Sans SC', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 顶部状态栏卡片防伸缩固定样式 */
+    .hud-stat-box {
+      flex: 0 0 auto;
+      min-width: 64px;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 640px) {
+      .hud-stat-box {
+        min-width: 82px;
+      }
+    }
+
+    .hud-stat-value {
+      display: inline-block;
+      min-width: 4.5ch;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 背景深空星云渐变 */
+    .nebula-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(88, 28, 135, 0.35) 0%, transparent 45%),
+        radial-gradient(circle at 82% 75%, rgba(6, 182, 212, 0.25) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9) 0%, #03050c 100%);
+    }
+
+    /* 星空背景画布 */
+    #starfieldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    /* 太空舱毛玻璃面板 */
+    .glass-panel {
+      background: rgba(13, 21, 42, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.55),
+        inset 0 0 18px rgba(56, 189, 248, 0.08);
+    }
+
+    /* 霓虹按钮样式 */
+    .cyber-btn {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(168, 85, 247, 0.2));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cyber-btn:hover {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+      transform: translateY(-1px);
+      color: #ffffff;
+    }
+
+    .cyber-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .cyber-btn.active-level {
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.35), rgba(184, 41, 255, 0.38));
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.55), inset 0 0 8px rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* 棋盘网格与方块样式 */
+    #boardContainer {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: auto;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(7, 12, 26, 0.58);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      box-shadow: 0 0 35px rgba(14, 165, 233, 0.15);
+    }
+
+    #boardGrid {
+      display: grid;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* 单个方块 */
+    .tile-cell {
+      position: relative;
+      border-radius: 10px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.25s ease;
+    }
+
+    .tile-card {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(30, 41, 75, 0.88), rgba(15, 23, 48, 0.95));
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 12%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tile-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.14), transparent 60%);
+      pointer-events: none;
+    }
+
+    .tile-card:hover {
+      border-color: rgba(0, 243, 255, 0.85);
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.35);
+    }
+
+    .tile-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5));
+    }
+
+    /* 选中高亮状态 */
+    .tile-card.selected {
+      border: 2px solid var(--neon-cyan);
+      background: linear-gradient(145deg, rgba(6, 182, 212, 0.35), rgba(124, 58, 237, 0.4));
+      box-shadow:
+        0 0 18px rgba(0, 243, 255, 0.8),
+        inset 0 0 12px rgba(0, 243, 255, 0.5);
+      transform: scale(1.06);
+      z-index: 5;
+    }
+
+    /* 提示高亮状态 */
+    .tile-card.hint-highlight {
+      border: 2px solid #facc15;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.9);
+      animation: pulseHint 0.7s infinite alternate;
+    }
+
+    @keyframes pulseHint {
+      from {
+        transform: scale(1);
+      }
+
+      to {
+        transform: scale(1.08);
+      }
+    }
+
+    /* 消除动画 */
+    .tile-card.eliminating {
+      animation: vanishBurst 0.32s forwards cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes vanishBurst {
+      0% {
+        transform: scale(1.08);
+        filter: brightness(2.2);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.22);
+        filter: brightness(3);
+        opacity: 0.85;
+      }
+
+      100% {
+        transform: scale(0.1);
+        filter: brightness(1);
+        opacity: 0;
+      }
+    }
+
+    /* 闪电特效覆盖层 Canvas */
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* 浮动通知 Toast */
+    #toastBanner {
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+
+<body class="px-2 py-3 sm:px-6 sm:py-4">
+
+  <!-- 深空星云背景与动态星空画布 -->
+  <div class="nebula-bg"></div>
+  <canvas id="starfieldCanvas"></canvas>
+
+  <!-- 顶部标题与核心状态栏 -->
+  <header class="w-full max-w-6xl mx-auto mb-3">
+    <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 游戏标题 -->
+      <div class="flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1
+            class="text-lg sm:text-xl font-bold tracking-wider bg-gradient-to-r from-cyan-300 via-sky-200 to-purple-300 bg-clip-text text-transparent">
+            星际连连看 <span class="font-orbitron text-xs sm:text-sm font-normal text-cyan-400/90">STARRY LINK</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">最多两折星际跃迁连线 · 闪电粒子消除</p>
+        </div>
+      </div>
+
+      <!-- 实时数据仪表盘 -->
+      <div class="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm">
+        <div
+          class="hud-stat-box bg-slate-900/60 border border-cyan-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+          <div class="text-[10px] text-slate-400">得分</div>
+          <div id="scoreDisplay" class="hud-stat-value font-orbitron font-bold text-cyan-300 text-sm sm:text-base">0
+          </div>
+        </div>
+        <div
+          class="hud-stat-box bg-slate-900/60 border border-purple-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+          <div class="text-[10px] text-slate-400">连击</div>
+          <div id="comboDisplay" class="hud-stat-value font-orbitron font-bold text-purple-300 text-sm sm:text-base">x0
+          </div>
+        </div>
+        <div class="hud-stat-box bg-slate-900/60 border border-sky-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+          <div class="text-[10px] text-slate-400">剩余</div>
+          <div id="remainDisplay" class="hud-stat-value font-orbitron font-bold text-emerald-300 text-sm sm:text-base">0
+          </div>
+        </div>
+        <div
+          class="hud-stat-box bg-slate-900/60 border border-indigo-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+          <div class="text-[10px] text-slate-400">用时</div>
+          <div id="timerDisplay" class="hud-stat-value font-orbitron font-bold text-amber-300 text-sm sm:text-base">
+            00:00</div>
+        </div>
+      </div>
+
+      <!-- 功能工具按钮组 -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnHint"
+          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
+          title="提示一对可消除方块">
+          <span>💡</span><span>提示</span>
+        </button>
+        <button id="btnShuffle"
+          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
+          title="重新排列剩余方块">
+          <span>🔀</span><span>洗牌</span>
+        </button>
+        <button id="btnRestart"
+          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
+          title="重新开始本局">
+          <span>🔄</span><span>重开</span>
+        </button>
+        <button id="btnCustomAssets"
+          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 border-purple-400/60"
+          title="上传或替换方块图片">
+          <span>🖼️</span><span>自定义图标</span>
+        </button>
+        <button id="btnSound" class="cyber-btn rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium" title="开启/关闭音效">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- 5档棋盘尺寸调节栏 -->
+    <div class="glass-panel rounded-2xl px-3 py-2 mt-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs text-cyan-200/90 font-medium">
+        <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <span>星域规模（5档调节）：</span>
+      </div>
+      <div id="difficultyGroup" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button data-level="0" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">1. 迷你 (6×4)</button>
+        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">2. 简单 (9×6)</button>
+        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">3. 标准 (12×7)</button>
+        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">4. 困难 (14×8)</button>
+        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">5. 炼狱 (16×10)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 浮动状态提示条 -->
+  <div id="toastBanner"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-3">
+    <div id="toastText"
+      class="glass-panel px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-cyan-200 border-cyan-400/70 shadow-lg shadow-cyan-500/30">
+      提示信息
+    </div>
+  </div>
+
+  <!-- 游戏主棋盘区域 -->
+  <main class="flex-1 w-full max-w-6xl mx-auto flex items-center justify-center my-1 overflow-hidden">
+    <div id="boardContainer">
+      <!-- 方块网格 -->
+      <div id="boardGrid"></div>
+      <!-- 闪电特效叠加画布 -->
+      <canvas id="fxCanvas"></canvas>
+    </div>
+  </main>
+
+  <!-- 自定义资源弹窗 Modal -->
+  <div id="customModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div
+      class="glass-panel w-full max-w-xl rounded-2xl p-5 sm:p-6 border-purple-400/50 relative max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base sm:text-lg font-bold text-cyan-300 flex items-center gap-2">
+          <span>🖼️</span> 自定义方块图片资源
+        </h2>
+        <button id="closeCustomModal" class="text-slate-400 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm text-slate-300">
+        <div class="bg-slate-900/70 border border-cyan-500/30 rounded-xl p-3.5 space-y-2">
+          <p class="font-semibold text-cyan-200">方式一：网页直接批量上传本地图片（推荐 · 即刻生效）</p>
+          <p class="text-xs text-slate-400">支持 PNG / JPG / SVG / WebP / GIF。选择多张图片后，系统将自动用你的图片替换当前棋盘图标（建议上传 6~16 张）。</p>
+          <div class="pt-1 flex flex-wrap items-center gap-3">
+            <label class="cyber-btn rounded-xl px-4 py-2 cursor-pointer inline-flex items-center gap-2 font-medium">
+              <span>📁 选择本地图片文件（可多选）</span>
+              <input id="fileUploadInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <button id="btnResetAssets" class="cyber-btn rounded-xl px-4 py-2 text-xs border-rose-400/50 text-rose-200">
+              恢复默认星空图标
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-purple-500/30 rounded-xl p-3.5 space-y-1.5">
+          <p class="font-semibold text-purple-200">方式二：代码配置文件永久替换</p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            打开本 HTML 文件，搜索顶部配置对象 <code
+              class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">TILE_CONFIG.images</code>，直接将数组里的元素替换为你自己的图片相对路径（如
+            <code class="text-emerald-300">'./assets/icon1.png'</code>）或网络图片链接即可。
+          </p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300">当前生效图标库预览（共 <span id="assetCountLabel"
+                class="text-cyan-300 font-bold">14</span> 种）：</span>
+          </div>
+          <div id="assetPreviewGrid"
+            class="grid grid-cols-5 sm:grid-cols-7 gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-700/60">
+            <!-- 动态渲染当前图标预览 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 胜利结算弹窗 Modal -->
+  <div id="victoryModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div
+      class="glass-panel w-full max-w-md rounded-2xl p-6 text-center border-cyan-400/60 shadow-2xl shadow-cyan-500/20">
+      <div
+        class="w-16 h-16 mx-auto mb-3 rounded-full bg-gradient-to-tr from-cyan-400 to-purple-500 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/40">
+        🚀
+      </div>
+      <h2 class="text-2xl font-bold bg-gradient-to-r from-cyan-300 to-purple-300 bg-clip-text text-transparent mb-1">
+        星域净化完成！
+      </h2>
+      <p class="text-xs text-slate-400 mb-5">所有星际能量节点均已成功跃迁消除</p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="bg-slate-900/75 border border-cyan-500/30 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">最终得分</div>
+          <div id="finalScore" class="font-orbitron font-bold text-cyan-300 text-lg">0</div>
+        </div>
+        <div class="bg-slate-900/75 border border-purple-500/30 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">最高连击</div>
+          <div id="finalMaxCombo" class="font-orbitron font-bold text-purple-300 text-lg">0</div>
+        </div>
+        <div class="bg-slate-900/75 border border-amber-500/30 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">通关用时</div>
+          <div id="finalTime" class="font-orbitron font-bold text-amber-300 text-lg">00:00</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-3">
+        <button id="btnPlayAgain" class="cyber-btn active-level rounded-xl px-5 py-2.5 text-sm font-bold">
+          再玩一局
+        </button>
+        <button id="btnNextLevel" class="cyber-btn rounded-xl px-5 py-2.5 text-sm font-medium">
+          挑战下一档
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 【1. 自定义方块图片资源配置区 - TILE_CONFIG】
+     * 说明：
+     * 如果你想用自己的图片替换游戏方块，只需修改下方的 `images` 数组即可！
+     * 支持格式：
+     *   1) 本地相对路径，例如: './images/planet1.png', './assets/star.jpg'
+     *   2) 网络图片 URL，例如: 'https://example.com/icon.png'
+     *   3) Base64 / SVG Data URI 字符串
+     * ============================================================================
+     */
+    const svgToUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}`;
+
+    const DEFAULT_SPACE_SVGS = [
+      // 1. 土星环行星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="g1" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#fde047"/><stop offset="60%" stop-color="#f97316"/><stop offset="100%" stop-color="#9a3412"/></radialGradient></defs><circle cx="32" cy="32" r="16" fill="url(#g1)"/><ellipse cx="32" cy="32" rx="28" ry="8" transform="rotate(-22 32 32)" fill="none" stroke="#38bdf8" stroke-width="3.5"/><path d="M9 41 A28 8 -22 0 0 55 23" fill="none" stroke="#7dd3fc" stroke-width="3.5"/></svg>`),
+      // 2. 星际火箭
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M32 8 C42 18 44 34 40 46 L24 46 C20 34 22 18 32 8 Z" fill="#f8fafc"/><path d="M32 8 C37 14 39 20 39 22 L25 22 C25 20 27 14 32 8 Z" fill="#ef4444"/><path d="M24 36 L14 46 L24 45 Z" fill="#3b82f6"/><path d="M40 36 L50 46 L40 45 Z" fill="#3b82f6"/><circle cx="32" cy="30" r="5" fill="#0ea5e9" stroke="#cbd5e1" stroke-width="2"/><path d="M27 46 L32 58 L37 46 Z" fill="#f59e0b"/></svg>`),
+      // 3. 神秘飞碟 UFO
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M20 28 C20 18 44 18 44 28 Z" fill="#38bdf8" opacity="0.85"/><ellipse cx="32" cy="32" rx="26" ry="9" fill="#a855f7"/><ellipse cx="32" cy="31" rx="22" ry="5" fill="#e9d5ff"/><circle cx="16" cy="32" r="2.2" fill="#fde047"/><circle cx="32" cy="34" r="2.2" fill="#fde047"/><circle cx="48" cy="32" r="2.2" fill="#fde047"/><polygon points="24,40 40,40 46,56 18,56" fill="#38bdf8" opacity="0.25"/></svg>`),
+      // 4. 蓝水晶能量矿
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="32,6 48,22 42,56 22,56 16,22" fill="#06b6d4"/><polygon points="32,6 48,22 32,30 16,22" fill="#67e8f9"/><polygon points="32,30 48,22 42,56 32,56" fill="#0284c7"/><polygon points="32,6 32,56 22,56 16,22" fill="#22d3ee" opacity="0.7"/></svg>`),
+      // 5. 新月与启明星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M38 10 A22 22 0 1 0 54 42 A18 18 0 1 1 38 10 Z" fill="#fde047"/><polygon points="46,14 48,20 54,22 48,24 46,30 44,24 38,22 44,20" fill="#fef08a"/></svg>`),
+      // 6. 黑洞漩涡
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="24" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="10 5"/><circle cx="32" cy="32" r="17" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="14 6"/><circle cx="32" cy="32" r="10" fill="#020617" stroke="#f472b6" stroke-width="2.5"/></svg>`),
+      // 7. 太阳恒星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="15" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"><line x1="32" y1="7" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="57"/><line x1="7" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="57" y2="32"/><line x1="14" y1="14" x2="19" y2="19"/><line x1="45" y1="45" x2="50" y2="50"/><line x1="50" y1="14" x2="45" y2="19"/><line x1="19" y1="45" x2="14" y2="50"/></g></svg>`),
+      // 8. 太空卫星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect x="25" y="25" width="14" height="14" rx="2" fill="#e2e8f0"/><rect x="6" y="27" width="16" height="10" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/><rect x="42" y="27" width="16" height="10" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/><line x1="32" y1="25" x2="32" y2="15" stroke="#cbd5e1" stroke-width="2.5"/><circle cx="32" cy="13" r="3" fill="#f43f5e"/></svg>`),
+      // 9. 火焰彗星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M52 12 C36 14 20 26 14 44 C28 40 44 28 52 12 Z" fill="#38bdf8" opacity="0.65"/><path d="M48 16 C36 18 24 28 18 42 C29 38 40 28 48 16 Z" fill="#a855f7" opacity="0.8"/><circle cx="19" cy="43" r="9" fill="#f8fafc"/><circle cx="19" cy="43" r="6" fill="#22d3ee"/></svg>`),
+      // 10. 宇航员头盔
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="22" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/><rect x="17" y="21" width="30" height="19" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><path d="M22 25 Q28 23 34 25" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`),
+      // 11. 量子原子
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(30 32 32)" fill="none" stroke="#34d399" stroke-width="2.5"/><ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(-30 32 32)" fill="none" stroke="#38bdf8" stroke-width="2.5"/><ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(90 32 32)" fill="none" stroke="#c084fc" stroke-width="2.5"/><circle cx="32" cy="32" r="5" fill="#fde047"/></svg>`),
+      // 12. 紫水晶星云宝石
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="32,8 52,24 32,56 12,24" fill="#a855f7"/><polygon points="32,8 52,24 32,28 12,24" fill="#e879f9"/><polygon points="32,28 52,24 32,56" fill="#7e22ce"/></svg>`),
+      // 13. 地球家园
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="21" fill="#0284c7"/><path d="M22 16 C28 18 30 25 25 29 C20 33 23 42 29 45 C22 48 15 41 15 32 C15 24 18 19 22 16 Z" fill="#22c55e"/><path d="M39 18 C45 21 48 29 44 36 C40 42 35 38 36 31 C37 25 35 21 39 18 Z" fill="#4ade80"/></svg>`),
+      // 14. 星际罗盘四角星
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="32,6 38,26 58,32 38,38 32,58 26,38 6,32 26,26" fill="#f43f5e"/><polygon points="32,14 36,28 50,32 36,36 32,50 28,36 14,32 28,28" fill="#fda4af"/><circle cx="32" cy="32" r="4" fill="#fff"/></svg>`),
+      // 15. 外星生物小绿人
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M32 10 C46 10 50 24 46 37 C43 46 37 54 32 54 C27 54 21 46 18 37 C14 24 18 10 32 10 Z" fill="#4ade80"/><ellipse cx="24" cy="31" rx="5" ry="7" transform="rotate(-18 24 31)" fill="#0f172a"/><ellipse cx="40" cy="31" rx="5" ry="7" transform="rotate(18 40 31)" fill="#0f172a"/><circle cx="23" cy="29" r="1.5" fill="#fff"/><circle cx="39" cy="29" r="1.5" fill="#fff"/></svg>`),
+      // 16. 银河漩涡星系
+      svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M32 32 C32 22 44 18 50 26 C56 35 46 50 32 50 C16 50 10 34 18 20 C24 10 38 8 48 14" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><path d="M32 32 C32 42 20 46 14 38 C8 29 18 14 32 14 C48 14 54 30 46 44" fill="none" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="#fef08a"/></svg>`)
+    ];
+
+    const TILE_CONFIG = {
+      // 在此处替换为你自己的图片路径数组，即可直接更换方块皮肤！
+      images: [...DEFAULT_SPACE_SVGS],
+      // 加载失败时的备用占位图
+      fallbackImage: svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><text x="32" y="38" font-size="22" fill="#38bdf8" text-anchor="middle" font-family="sans-serif">★</text></svg>`)
+    };
+
+    /**
+     * ============================================================================
+     * 【2. 5档棋盘尺寸配置】
+     * 确保 rows * cols 均为偶数，满足成对消除
+     * ============================================================================
+     */
+    const DIFFICULTY_LEVELS = [
+      { id: 0, name: '迷你', cols: 6, rows: 4, types: 6 }, // 24格 (12对)
+      { id: 1, name: '简单', cols: 9, rows: 6, types: 10 }, // 54格 (24对)
+      { id: 2, name: '标准', cols: 12, rows: 7, types: 12 }, // 84格 (30对)
+      { id: 3, name: '困难', cols: 14, rows: 8, types: 14 }, // 112格 (48对)
+      { id: 4, name: '炼狱', cols: 16, rows: 10, types: 16 }  // 160格 (80对)
+    ];
+
+    /**
+     * ============================================================================
+     * 【3. Web Audio API 太空音效合成器（零外部音频依赖）】
+     * ============================================================================
+     */
+    class SpaceSoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // 选中方块清脆提示音
+      playSelect() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(580, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.08);
+
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      // 匹配失败低沉提示音
+      playError() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(140, now + 0.14);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      // 闪电消除电流声 + 能量和弦
+      playLightningMatch(combo = 1) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+
+        // 1) 高频电流滋滋声 (锯齿波快速频率调制)
+        const zapOsc = this.ctx.createOscillator();
+        const zapGain = this.ctx.createGain();
+        zapOsc.type = 'sawtooth';
+        const baseFreq = 650 + Math.min(combo * 55, 500);
+        zapOsc.frequency.setValueAtTime(baseFreq, now);
+        zapOsc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.12);
+        zapOsc.frequency.exponentialRampToValueAtTime(320, now + 0.28);
+
+        zapGain.gain.setValueAtTime(0.16, now);
+        zapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+
+        zapOsc.connect(zapGain);
+        zapGain.connect(this.ctx.destination);
+        zapOsc.start(now);
+        zapOsc.stop(now + 0.29);
+
+        // 2) 能量清脆谐波
+        const chimeOsc = this.ctx.createOscillator();
+        const chimeGain = this.ctx.createGain();
+        chimeOsc.type = 'sine';
+        chimeOsc.frequency.setValueAtTime(880 + Math.min(combo * 65, 600), now + 0.04);
+        chimeOsc.frequency.exponentialRampToValueAtTime(1480 + Math.min(combo * 80, 700), now + 0.25);
+
+        chimeGain.gain.setValueAtTime(0.14, now + 0.04);
+        chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+        chimeOsc.connect(chimeGain);
+        chimeGain.connect(this.ctx.destination);
+        chimeOsc.start(now + 0.04);
+        chimeOsc.stop(now + 0.26);
+      }
+
+      // 提示与洗牌音效
+      playUtility() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.15);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.16);
+        });
+      }
+
+      // 过关胜利号角
+      playVictory() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+          gain.gain.setValueAtTime(0.18, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.36);
+        });
+      }
+    }
+
+    const soundFX = new SpaceSoundFX();
+
+    /**
+     * ============================================================================
+     * 【4. 动态星空背景粒子系统】
+     * ============================================================================
+     */
+    class StarfieldBackground {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.stars = [];
+        this.shootingStars = [];
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+      }
+
+      resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+        const count = Math.min(220, Math.floor((this.canvas.width * this.canvas.height) / 6500));
+        this.stars = Array.from({ length: count }, () => ({
+          x: Math.random() * this.canvas.width,
+          y: Math.random() * this.canvas.height,
+          r: Math.random() * 1.7 + 0.3,
+          alpha: Math.random(),
+          speed: (Math.random() * 0.015 + 0.004) * (Math.random() < 0.5 ? 1 : -1),
+          hue: Math.random() < 0.7 ? 200 : (Math.random() < 0.5 ? 275 : 48)
+        }));
+      }
+
+      spawnShootingStar() {
+        if (Math.random() < 0.008 && this.shootingStars.length < 2) {
+          this.shootingStars.push({
+            x: Math.random() * this.canvas.width * 0.8,
+            y: Math.random() * this.canvas.height * 0.35,
+            vx: 8 + Math.random() * 6,
+            vy: 4 + Math.random() * 3,
+            len: 70 + Math.random() * 60,
+            alpha: 1
+          });
+        }
+      }
+
+      render() {
+        const { ctx, canvas } = this;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 闪烁恒星
+        for (const s of this.stars) {
+          s.alpha += s.speed;
+          if (s.alpha >= 1) { s.alpha = 1; s.speed *= -1; }
+          if (s.alpha <= 0.15) { s.alpha = 0.15; s.speed *= -1; }
+
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `hsla(${s.hue}, 90%, 85%, ${s.alpha})`;
+          ctx.fill();
+        }
+
+        // 偶发流星
+        this.spawnShootingStar();
+        for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+          const st = this.shootingStars[i];
+          st.x += st.vx;
+          st.y += st.vy;
+          st.alpha -= 0.02;
+
+          if (st.alpha <= 0) {
+            this.shootingStars.splice(i, 1);
+            continue;
+          }
+
+          const grad = ctx.createLinearGradient(st.x, st.y, st.x - st.len, st.y - st.len * 0.5);
+          grad.addColorStop(0, `rgba(186, 230, 253, ${st.alpha})`);
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(st.x - st.len, st.y - st.len * 0.5);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(() => this.render());
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 【5. 闪电连线特效与粒子爆裂渲染器 (FX Canvas)】
+     * ============================================================================
+     */
+    class LightningFXRenderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.bolts = [];
+        this.particles = [];
+        this.animating = false;
+      }
+
+      // 触发一条沿着路径折点的闪电特效 + 两端粒子爆炸
+      triggerLightning(pixelPoints) {
+        if (!pixelPoints || pixelPoints.length < 2) return;
+
+        this.bolts.push({
+          points: pixelPoints,
+          createdAt: performance.now(),
+          duration: 420 // 持续 420ms
+        });
+
+        // 在起点和终点生成能量粒子爆裂
+        const endpoints = [pixelPoints[0], pixelPoints[pixelPoints.length - 1]];
+        endpoints.forEach(pt => {
+          for (let i = 0; i < 18; i++) {
+            const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.4;
+            const speed = 1.5 + Math.random() * 4.2;
+            this.particles.push({
+              x: pt.x,
+              y: pt.y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              size: 1.8 + Math.random() * 2.5,
+              alpha: 1,
+              color: Math.random() < 0.55 ? '#00f3ff' : '#d946ef'
+            });
+          }
+        });
+
+        if (!this.animating) {
+          this.animating = true;
+          requestAnimationFrame((t) => this.loop(t));
+        }
+      }
+
+      // 生成两点之间锯齿分形电弧坐标
+      buildJaggedSegment(p1, p2, displace, detail = 4) {
+        if (detail <= 0) return [p1, p2];
+        const midX = (p1.x + p2.x) / 2 + (Math.random() - 0.5) * displace;
+        const midY = (p1.y + p2.y) / 2 + (Math.random() - 0.5) * displace;
+        const mid = { x: midX, y: midY };
+        const left = this.buildJaggedSegment(p1, mid, displace * 0.55, detail - 1);
+        const right = this.buildJaggedSegment(mid, p2, displace * 0.55, detail - 1);
+        return [...left.slice(0, -1), ...right];
+      }
+
+      drawBoltPath(points, alpha) {
+        const { ctx } = this;
+        // 构建完整折线锯齿路径
+        let fullJagged = [];
+        for (let i = 0; i < points.length - 1; i++) {
+          const seg = this.buildJaggedSegment(points[i], points[i + 1], 18, 4);
+          fullJagged = fullJagged.concat(i === 0 ? seg : seg.slice(1));
+        }
+
+        if (fullJagged.length < 2) return;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 第1层：宽幅青紫色外发光电晕
+        ctx.beginPath();
+        ctx.moveTo(fullJagged[0].x, fullJagged[0].y);
+        for (let i = 1; i < fullJagged.length; i++) {
+          ctx.lineTo(fullJagged[i].x, fullJagged[i].y);
+        }
+        ctx.strokeStyle = `rgba(184, 41, 255, ${alpha * 0.65})`;
+        ctx.lineWidth = 10;
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 20;
+        ctx.stroke();
+
+        // 第2层：霓虹青色中层电弧
+        ctx.strokeStyle = `rgba(0, 243, 255, ${alpha * 0.9})`;
+        ctx.lineWidth = 4.5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+
+        // 第3层：高亮纯白核心闪电
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.lineWidth = 1.8;
+        ctx.shadowBlur = 6;
+        ctx.stroke();
+
+        // 附加一条随机细小游离电弧分支
+        if (Math.random() < 0.75 && fullJagged.length > 4) {
+          const branchStartIdx = Math.floor(Math.random() * (fullJagged.length - 2));
+          const startPt = fullJagged[branchStartIdx];
+          const endPt = {
+            x: startPt.x + (Math.random() - 0.5) * 46,
+            y: startPt.y + (Math.random() - 0.5) * 46
+          };
+          const branchPts = this.buildJaggedSegment(startPt, endPt, 12, 3);
+          ctx.beginPath();
+          ctx.moveTo(branchPts[0].x, branchPts[0].y);
+          branchPts.forEach(p => ctx.lineTo(p.x, p.y));
+          ctx.strokeStyle = `rgba(125, 211, 252, ${alpha * 0.75})`;
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+
+        // 转折点与端点能量节点光球
+        [points[0], points[points.length - 1]].forEach(ep => {
+          ctx.beginPath();
+          ctx.arc(ep.x, ep.y, 6 * alpha + 2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 16;
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      loop(now) {
+        const { ctx, canvas } = this;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 渲染闪电
+        for (let i = this.bolts.length - 1; i >= 0; i--) {
+          const b = this.bolts[i];
+          const elapsed = now - b.createdAt;
+          if (elapsed >= b.duration) {
+            this.bolts.splice(i, 1);
+            continue;
+          }
+          const progress = elapsed / b.duration;
+          const alpha = 1 - Math.pow(progress, 1.6);
+          this.drawBoltPath(b.points, alpha);
+        }
+
+        // 渲染消散粒子
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          p.alpha -= 0.032;
+
+          if (p.alpha <= 0) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = p.alpha;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (this.bolts.length > 0 || this.particles.length > 0) {
+          requestAnimationFrame((t) => this.loop(t));
+        } else {
+          this.animating = false;
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 【6. 连连看核心游戏引擎与寻路算法】
+     * ============================================================================
+     */
+    class StarryLianliankanGame {
+      constructor() {
+        this.levelIndex = 2; // 默认第3档：标准 (10×6)
+        this.rows = 6;
+        this.cols = 10;
+        // 内部带外围一圈空白边界的二维数组: (rows + 2) × (cols + 2)
+        // 0 表示空位，>0 表示图案索引 (1..N)
+        this.grid = [];
+        this.selected = null; // { r, c }
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.lastMatchTime = 0;
+        this.remainingTiles = 0;
+        this.elapsedSeconds = 0;
+        this.timerInterval = null;
+        this.isLocked = false;
+
+        // DOM 引用
+        this.boardContainer = document.getElementById('boardContainer');
+        this.boardGrid = document.getElementById('boardGrid');
+        this.fxCanvas = document.getElementById('fxCanvas');
+        this.fxRenderer = new LightningFXRenderer(this.fxCanvas);
+
+        this.bindEvents();
+        this.startNewGame(this.levelIndex);
+      }
+
+      bindEvents() {
+        // 5档难度切换
+        document.querySelectorAll('#difficultyGroup button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.level, 10);
+            this.startNewGame(idx);
+          });
+        });
+
+        // 提示、洗牌、重开、音效
+        document.getElementById('btnHint').addEventListener('click', () => this.useHint());
+        document.getElementById('btnShuffle').addEventListener('click', () => this.shuffleRemaining(true));
+        document.getElementById('btnRestart').addEventListener('click', () => this.startNewGame(this.levelIndex));
+
+        document.getElementById('btnSound').addEventListener('click', (e) => {
+          soundFX.enabled = !soundFX.enabled;
+          e.currentTarget.textContent = soundFX.enabled ? '🔊' : '🔇';
+          this.showToast(soundFX.enabled ? '星际音效已开启' : '星际音效已静音');
+        });
+
+        // 胜利弹窗按钮
+        document.getElementById('btnPlayAgain').addEventListener('click', () => {
+          document.getElementById('victoryModal').classList.add('hidden');
+          document.getElementById('victoryModal').classList.remove('flex');
+          this.startNewGame(this.levelIndex);
+        });
+
+        document.getElementById('btnNextLevel').addEventListener('click', () => {
+          document.getElementById('victoryModal').classList.add('hidden');
+          document.getElementById('victoryModal').classList.remove('flex');
+          const nextIdx = (this.levelIndex + 1) % DIFFICULTY_LEVELS.length;
+          this.startNewGame(nextIdx);
+        });
+
+        // 自定义图片资源弹窗控制
+        const customModal = document.getElementById('customModal');
+        document.getElementById('btnCustomAssets').addEventListener('click', () => {
+          this.renderAssetPreview();
+          customModal.classList.remove('hidden');
+          customModal.classList.add('flex');
+        });
+
+        document.getElementById('closeCustomModal').addEventListener('click', () => {
+          customModal.classList.add('hidden');
+          customModal.classList.remove('flex');
+        });
+
+        customModal.addEventListener('click', (e) => {
+          if (e.target === customModal) {
+            customModal.classList.add('hidden');
+            customModal.classList.remove('flex');
+          }
+        });
+
+        // 本地批量上传图片替换方块
+        document.getElementById('fileUploadInput').addEventListener('change', (e) => {
+          const files = Array.from(e.target.files || []);
+          if (files.length === 0) return;
+
+          const newUrls = files.map(file => URL.createObjectURL(file));
+          // 如果上传数量不足16张，循环补齐以适配高难度棋盘
+          const filledImages = [];
+          for (let i = 0; i < Math.max(16, newUrls.length); i++) {
+            filledImages.push(newUrls[i % newUrls.length]);
+          }
+          TILE_CONFIG.images = filledImages;
+          this.renderAssetPreview();
+          this.startNewGame(this.levelIndex);
+          this.showToast(`已成功导入 ${files.length} 张自定义图片并重新发牌！`);
+          e.target.value = '';
+        });
+
+        // 恢复默认星空图标
+        document.getElementById('btnResetAssets').addEventListener('click', () => {
+          TILE_CONFIG.images = [...DEFAULT_SPACE_SVGS];
+          this.renderAssetPreview();
+          this.startNewGame(this.levelIndex);
+          this.showToast('已恢复默认星空矢量图标库');
+        });
+
+        // 窗口尺寸变化时动态自适应棋盘缩放
+        window.addEventListener('resize', () => this.adjustBoardSize());
+      }
+
+      renderAssetPreview() {
+        const grid = document.getElementById('assetPreviewGrid');
+        const label = document.getElementById('assetCountLabel');
+        label.textContent = TILE_CONFIG.images.length;
+        grid.innerHTML = '';
+
+        TILE_CONFIG.images.forEach((src, index) => {
+          const item = document.createElement('div');
+          item.className = 'aspect-square rounded-lg bg-slate-900 border border-cyan-500/30 p-1.5 flex flex-col items-center justify-center relative';
+          item.innerHTML = `
+            <img src="${src}" onerror="this.src='${TILE_CONFIG.fallbackImage}'" class="w-full h-full object-contain" alt="图标${index + 1}" />
+            <span class="absolute bottom-0.5 right-1 text-[9px] font-orbitron text-slate-400">#${index + 1}</span>
+          `;
+          grid.appendChild(item);
+        });
+      }
+
+      showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        const text = document.getElementById('toastText');
+        text.textContent = msg;
+        banner.classList.remove('opacity-0', '-translate-y-3');
+        banner.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          banner.classList.remove('opacity-100', 'translate-y-0');
+          banner.classList.add('opacity-0', '-translate-y-3');
+        }, 2100);
+      }
+
+      startNewGame(levelIdx) {
+        this.levelIndex = levelIdx;
+        const cfg = DIFFICULTY_LEVELS[levelIdx];
+        this.rows = cfg.rows;
+        this.cols = cfg.cols;
+
+        // 更新档位按钮高亮
+        document.querySelectorAll('#difficultyGroup button').forEach(btn => {
+          btn.classList.toggle('active-level', parseInt(btn.dataset.level, 10) === levelIdx);
+        });
+
+        // 初始化状态
+        this.selected = null;
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.lastMatchTime = 0;
+        this.elapsedSeconds = 0;
+        this.isLocked = false;
+
+        // 生成成对图标池
+        const totalCells = this.rows * this.cols;
+        this.remainingTiles = totalCells;
+        const pairCount = totalCells / 2;
+        const availableTypes = Math.min(cfg.types, TILE_CONFIG.images.length);
+
+        const pool = [];
+        for (let i = 0; i < pairCount; i++) {
+          const typeId = (i % availableTypes) + 1;
+          pool.push(typeId, typeId);
+        }
+
+        // 洗牌
+        this.fisherYatesShuffle(pool);
+
+        // 构建带外围一圈空气墙的网格 (rows + 2) × (cols + 2)
+        this.grid = Array.from({ length: this.rows + 2 }, () => Array(this.cols + 2).fill(0));
+        let idx = 0;
+        for (let r = 1; r <= this.rows; r++) {
+          for (let c = 1; c <= this.cols; c++) {
+            this.grid[r][c] = pool[idx++];
+          }
+        }
+
+        // 确保初始盘面一定有解
+        if (!this.findAnyValidPair()) {
+          this.shuffleRemaining(false);
+        }
+
+        this.renderBoard();
+        this.updateStatsUI();
+        this.startTimer();
+      }
+
+      fisherYatesShuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+      }
+
+      startTimer() {
+        clearInterval(this.timerInterval);
+        this.updateTimerDisplay();
+        this.timerInterval = setInterval(() => {
+          this.elapsedSeconds++;
+          this.updateTimerDisplay();
+        }, 1000);
+      }
+
+      updateTimerDisplay() {
+        const mins = String(Math.floor(this.elapsedSeconds / 60)).padStart(2, '0');
+        const secs = String(this.elapsedSeconds % 60).padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+      }
+
+      updateStatsUI() {
+        document.getElementById('scoreDisplay').textContent = this.score;
+        document.getElementById('comboDisplay').textContent = `x${this.combo}`;
+        document.getElementById('remainDisplay').textContent = this.remainingTiles;
+      }
+
+      // 渲染 DOM 棋盘
+      renderBoard() {
+        this.boardGrid.innerHTML = '';
+        this.boardGrid.style.gridTemplateColumns = `repeat(${this.cols}, 1fr)`;
+        this.boardGrid.style.gridTemplateRows = `repeat(${this.rows}, 1fr)`;
+
+        for (let r = 1; r <= this.rows; r++) {
+          for (let c = 1; c <= this.cols; c++) {
+            const val = this.grid[r][c];
+            const cell = document.createElement('div');
+            cell.className = 'tile-cell';
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+
+            if (val > 0) {
+              const card = document.createElement('div');
+              card.className = 'tile-card';
+              if (this.selected && this.selected.r === r && this.selected.c === c) {
+                card.classList.add('selected');
+              }
+
+              const img = document.createElement('img');
+              const imgSrc = TILE_CONFIG.images[(val - 1) % TILE_CONFIG.images.length] || TILE_CONFIG.fallbackImage;
+              img.src = imgSrc;
+              img.alt = `星际节点-${val}`;
+              img.onerror = () => { img.src = TILE_CONFIG.fallbackImage; };
+
+              card.appendChild(img);
+              card.addEventListener('click', () => this.handleTileClick(r, c));
+              cell.appendChild(card);
+            }
+
+            this.boardGrid.appendChild(cell);
+          }
+        }
+
+        this.adjustBoardSize();
+      }
+
+      // 自适应计算单个方块尺寸与特效画布尺寸，确保全屏幕居中不溢出
+      adjustBoardSize() {
+        const headerHeight = document.querySelector('header').offsetHeight;
+        const availW = Math.min(window.innerWidth - 28, 1120);
+        const availH = Math.max(260, window.innerHeight - headerHeight - 44);
+
+        const gap = this.cols >= 12 ? 4 : 6;
+        const padding = 28; // boardContainer 左右上下总 padding
+
+        const maxTileW = Math.floor((availW - padding - gap * (this.cols - 1)) / this.cols);
+        const maxTileH = Math.floor((availH - padding - gap * (this.rows - 1)) / this.rows);
+        const tileSize = Math.max(24, Math.min(68, maxTileW, maxTileH));
+
+        this.tileSize = tileSize;
+        this.tileGap = gap;
+
+        this.boardGrid.style.gap = `${gap}px`;
+        this.boardGrid.style.width = `${this.cols * tileSize + (this.cols - 1) * gap}px`;
+        this.boardGrid.style.height = `${this.rows * tileSize + (this.rows - 1) * gap}px`;
+
+        // 扩展闪电画布，容纳棋盘外围一圈路径
+        requestAnimationFrame(() => {
+          const bleed = this.tileSize + this.tileGap;
+
+          this.fxCanvas.style.left = `-${bleed}px`;
+          this.fxCanvas.style.top = `-${bleed}px`;
+          this.fxCanvas.style.right = 'auto';
+          this.fxCanvas.style.bottom = 'auto';
+
+          this.fxCanvas.style.width = `${this.boardContainer.clientWidth + bleed * 2}px`;
+          this.fxCanvas.style.height = `${this.boardContainer.clientHeight + bleed * 2}px`;
+
+          this.fxCanvas.width = this.boardContainer.clientWidth + bleed * 2;
+          this.fxCanvas.height = this.boardContainer.clientHeight + bleed * 2;
+        });
+      }
+
+      getCardElement(r, c) {
+        return this.boardGrid.querySelector(`.tile-cell[data-r="${r}"][data-c="${c}"] .tile-card`);
+      }
+
+      // 处理点击方块逻辑
+      handleTileClick(r, c) {
+        if (this.isLocked || this.grid[r][c] === 0) return;
+
+        // 清除提示高亮
+        this.boardGrid.querySelectorAll('.hint-highlight').forEach(el => el.classList.remove('hint-highlight'));
+
+        // 如果没有已选中的方块
+        if (!this.selected) {
+          this.selected = { r, c };
+          const card = this.getCardElement(r, c);
+          if (card) card.classList.add('selected');
+          soundFX.playSelect();
+          return;
+        }
+
+        // 如果点击的是同一个方块 -> 取消选中
+        if (this.selected.r === r && this.selected.c === c) {
+          const card = this.getCardElement(r, c);
+          if (card) card.classList.remove('selected');
+          this.selected = null;
+          soundFX.playSelect();
+          return;
+        }
+
+        const p1 = this.selected;
+        const p2 = { r, c };
+
+        // 检查图案是否一致且存在 <= 2 折的连通路径
+        if (this.grid[p1.r][p1.c] === this.grid[p2.r][p2.c]) {
+          const path = this.findConnectingPath(p1, p2);
+          if (path) {
+            this.executeMatch(p1, p2, path);
+            return;
+          }
+        }
+
+        // 匹配失败：切换选中到新点击的方块
+        soundFX.playError();
+        const prevCard = this.getCardElement(p1.r, p1.c);
+        if (prevCard) prevCard.classList.remove('selected');
+
+        this.selected = { r, c };
+        const newCard = this.getCardElement(r, c);
+        if (newCard) newCard.classList.add('selected');
+      }
+
+      // 将网格逻辑坐标 (r, c)（支持外围边界 0 和 rows+1 / cols+1）转换为 fxCanvas 像素中心坐标
+      gridToCanvasPixel(r, c) {
+        const containerRect = this.boardContainer.getBoundingClientRect();
+        const gridRect = this.boardGrid.getBoundingClientRect();
+        const offsetX = gridRect.left - containerRect.left;
+        const offsetY = gridRect.top - containerRect.top;
+
+        const stepX = this.tileSize + this.tileGap;
+        const stepY = this.tileSize + this.tileGap;
+
+        // c=1 对应第0列中心；c=0 对应外围左侧空气通道；c=cols+1 对应外围右侧空气通道
+        const bleed = this.tileSize + this.tileGap;
+
+        const x = offsetX + (c - 1) * stepX + this.tileSize / 2 + bleed;
+        const y = offsetY + (r - 1) * stepY + this.tileSize / 2 + bleed;
+        return { x, y };
+      }
+
+      // 执行成功消除：播放闪电特效、计分、更新网格、检测死局或胜利
+      executeMatch(p1, p2, path) {
+        this.isLocked = true;
+        this.selected = null;
+
+        // 计算连击
+        const now = Date.now();
+        if (now - this.lastMatchTime < 3500) {
+          this.combo++;
+        } else {
+          this.combo = 1;
+        }
+        this.lastMatchTime = now;
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+
+        // 得分计算
+        const gained = 100 + (this.combo - 1) * 25;
+        this.score += gained;
+        this.remainingTiles -= 2;
+        this.updateStatsUI();
+
+        // 播放闪电电流音效与闪电视觉特效
+        soundFX.playLightningMatch(this.combo);
+        const pixelPath = path.map(pt => this.gridToCanvasPixel(pt.r, pt.c));
+        this.fxRenderer.triggerLightning(pixelPath);
+
+        const card1 = this.getCardElement(p1.r, p1.c);
+        const card2 = this.getCardElement(p2.r, p2.c);
+        if (card1) { card1.classList.remove('selected'); card1.classList.add('eliminating'); }
+        if (card2) { card2.classList.remove('selected'); card2.classList.add('eliminating'); }
+
+        // 更新逻辑数据
+        this.grid[p1.r][p1.c] = 0;
+        this.grid[p2.r][p2.c] = 0;
+
+        setTimeout(() => {
+          // 移除 DOM 卡片
+          const cell1 = this.boardGrid.querySelector(`.tile-cell[data-r="${p1.r}"][data-c="${p1.c}"]`);
+          const cell2 = this.boardGrid.querySelector(`.tile-cell[data-r="${p2.r}"][data-c="${p2.c}"]`);
+          if (cell1) cell1.innerHTML = '';
+          if (cell2) cell2.innerHTML = '';
+
+          this.isLocked = false;
+
+          // 判断是否全部消除胜利
+          if (this.remainingTiles <= 0) {
+            this.handleVictory();
+            return;
+          }
+
+          // 自动死局检测：如果剩余方块没有任何可消除对，自动触发星际重排
+          if (!this.findAnyValidPair()) {
+            this.showToast('⚡ 检测到星域能量闭锁（无解），自动启动星际重排！');
+            setTimeout(() => this.shuffleRemaining(false), 450);
+          }
+        }, 280);
+      }
+
+      handleVictory() {
+        clearInterval(this.timerInterval);
+        soundFX.playVictory();
+        document.getElementById('finalScore').textContent = this.score;
+        document.getElementById('finalMaxCombo').textContent = `x${this.maxCombo}`;
+        document.getElementById('finalTime').textContent = document.getElementById('timerDisplay').textContent;
+
+        const modal = document.getElementById('victoryModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      // ========================================================================
+      // 经典连连看寻路算法（0折直线、1折、2折，支持棋盘外围一圈通行）
+      // ========================================================================
+      isLineClear(p1, p2) {
+        if (p1.r === p2.r) {
+          const minC = Math.min(p1.c, p2.c);
+          const maxC = Math.max(p1.c, p2.c);
+          for (let c = minC + 1; c < maxC; c++) {
+            if (this.grid[p1.r][c] !== 0) return false;
+          }
+          return true;
+        }
+        if (p1.c === p2.c) {
+          const minR = Math.min(p1.r, p2.r);
+          const maxR = Math.max(p1.r, p2.r);
+          for (let r = minR + 1; r < maxR; r++) {
+            if (this.grid[r][p1.c] !== 0) return false;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      findConnectingPath(p1, p2) {
+        if (p1.r === p2.r && p1.c === p2.c) return null;
+
+        // 1. 0折直线连通
+        if ((p1.r === p2.r || p1.c === p2.c) && this.isLineClear(p1, p2)) {
+          return [p1, p2];
+        }
+
+        // 2. 1折连通（两个拐点候选：(p1.r, p2.c) 或 (p2.r, p1.c)）
+        const cornerA = { r: p1.r, c: p2.c };
+        if (this.grid[cornerA.r][cornerA.c] === 0 && this.isLineClear(p1, cornerA) && this.isLineClear(cornerA, p2)) {
+          return [p1, cornerA, p2];
+        }
+
+        const cornerB = { r: p2.r, c: p1.c };
+        if (this.grid[cornerB.r][cornerB.c] === 0 && this.isLineClear(p1, cornerB) && this.isLineClear(cornerB, p2)) {
+          return [p1, cornerB, p2];
+        }
+
+        // 3. 2折连通（沿四个方向扫描中间空点，再与 p2 做1折检测，优先返回路径最短的解）
+        let bestPath = null;
+        let minDistance = Infinity;
+
+        const calcManhattan = (pts) => {
+          let dist = 0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            dist += Math.abs(pts[i].r - pts[i + 1].r) + Math.abs(pts[i].c - pts[i + 1].c);
+          }
+          return dist;
+        };
+
+        const checkBridge = (mid1) => {
+          // mid1 与 p2 进行1折检测
+          const c1 = { r: mid1.r, c: p2.c };
+          if (this.grid[c1.r][c1.c] === 0 && this.isLineClear(mid1, c1) && this.isLineClear(c1, p2)) {
+            const candidate = [p1, mid1, c1, p2];
+            const d = calcManhattan(candidate);
+            if (d < minDistance) { minDistance = d; bestPath = candidate; }
+          }
+          const c2 = { r: p2.r, c: mid1.c };
+          if (this.grid[c2.r][c2.c] === 0 && this.isLineClear(mid1, c2) && this.isLineClear(c2, p2)) {
+            const candidate = [p1, mid1, c2, p2];
+            const d = calcManhattan(candidate);
+            if (d < minDistance) { minDistance = d; bestPath = candidate; }
+          }
+        };
+
+        // 向上扫描 (r 从 p1.r - 1 到 0)
+        for (let r = p1.r - 1; r >= 0; r--) {
+          if (this.grid[r][p1.c] !== 0) break;
+          checkBridge({ r, c: p1.c });
+        }
+        // 向下扫描 (r 从 p1.r + 1 到 rows + 1)
+        for (let r = p1.r + 1; r <= this.rows + 1; r++) {
+          if (this.grid[r][p1.c] !== 0) break;
+          checkBridge({ r, c: p1.c });
+        }
+        // 向左扫描 (c 从 p1.c - 1 到 0)
+        for (let c = p1.c - 1; c >= 0; c--) {
+          if (this.grid[p1.r][c] !== 0) break;
+          checkBridge({ r: p1.r, c });
+        }
+        // 向右扫描 (c 从 p1.c + 1 到 cols + 1)
+        for (let c = p1.c + 1; c <= this.cols + 1; c++) {
+          if (this.grid[p1.r][c] !== 0) break;
+          checkBridge({ r: p1.r, c });
+        }
+
+        return bestPath;
+      }
+
+      // 查找当前棋盘上任意一对可消除的方块
+      findAnyValidPair() {
+        const buckets = new Map();
+        for (let r = 1; r <= this.rows; r++) {
+          for (let c = 1; c <= this.cols; c++) {
+            const val = this.grid[r][c];
+            if (val > 0) {
+              if (!buckets.has(val)) buckets.set(val, []);
+              buckets.get(val).push({ r, c });
+            }
+          }
+        }
+
+        for (const coords of buckets.values()) {
+          for (let i = 0; i < coords.length; i++) {
+            for (let j = i + 1; j < coords.length; j++) {
+              const path = this.findConnectingPath(coords[i], coords[j]);
+              if (path) {
+                return { p1: coords[i], p2: coords[j], path };
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      // 使用提示道具
+      useHint() {
+        if (this.isLocked) return;
+        const match = this.findAnyValidPair();
+        if (!match) {
+          this.shuffleRemaining(true);
+          return;
+        }
+
+        soundFX.playUtility();
+        this.boardGrid.querySelectorAll('.hint-highlight').forEach(el => el.classList.remove('hint-highlight'));
+
+        const card1 = this.getCardElement(match.p1.r, match.p1.c);
+        const card2 = this.getCardElement(match.p2.r, match.p2.c);
+        if (card1) card1.classList.add('hint-highlight');
+        if (card2) card2.classList.add('hint-highlight');
+
+        // 预览一次微弱闪电路径提示
+        const pixelPath = match.path.map(pt => this.gridToCanvasPixel(pt.r, pt.c));
+        this.fxRenderer.triggerLightning(pixelPath);
+      }
+
+      // 洗牌重排剩余方块（保证重排后必然有解）
+      shuffleRemaining(isManual = false) {
+        if (this.isLocked || this.remainingTiles <= 0) return;
+
+        const remainingValues = [];
+        const positions = [];
+        for (let r = 1; r <= this.rows; r++) {
+          for (let c = 1; c <= this.cols; c++) {
+            if (this.grid[r][c] > 0) {
+              remainingValues.push(this.grid[r][c]);
+              positions.push({ r, c });
+            }
+          }
+        }
+
+        let attempts = 0;
+        do {
+          this.fisherYatesShuffle(remainingValues);
+          positions.forEach((pos, idx) => {
+            this.grid[pos.r][pos.c] = remainingValues[idx];
+          });
+          attempts++;
+        } while (!this.findAnyValidPair() && attempts < 30);
+
+        this.selected = null;
+        this.renderBoard();
+
+        if (isManual) {
+          soundFX.playUtility();
+          this.showToast('🔀 星际空间已重新洗牌排列！');
+        }
+      }
+    }
+
+    // 页面加载完成后启动背景星空与连连看主程序
+    window.addEventListener('DOMContentLoaded', () => {
+      const starfield = new StarfieldBackground(document.getElementById('starfieldCanvas'));
+      starfield.render();
+
+      window.game = new StarryLianliankanGame();
+    });
+  </script>
+</body>
+
+</html>
