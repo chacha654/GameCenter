@@ -1276,7 +1276,7 @@ class ContraGame {
                 bs.fireTimer -= dt;
                 if (bs.fireTimer <= 0) {
                     // 等级越高射速略快
-                    bs.fireTimer = Math.max(0.95, 1.55 - bs.tier * 0.11);
+                    bs.fireTimer = Math.max(0.95, 1.55 - bs.tier * 0.05);
                     const bulletSpeed = 330 + bs.tier * 22;
 
                     for (const tur of bs.turrets) {
