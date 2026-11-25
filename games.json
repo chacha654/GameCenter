@@ -36,6 +36,10 @@
     "url": "./pinball/"
   },
   {
+    "name": "starrylink",
+    "url": "./starrylink/"
+  },
+  {
     "name": "travian",
     "url": "./travian/"
   }
