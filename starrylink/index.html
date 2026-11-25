@@ -202,6 +202,30 @@
       z-index: 5;
     }
 
+    /* 英雄砖块特殊外观 */
+    .tile-card.hero-tile {
+      border: 2px solid #facc15;
+      background: linear-gradient(145deg,
+          rgba(250, 204, 21, 0.2),
+          rgba(168, 85, 247, 0.25));
+      box-shadow:
+        0 0 12px rgba(250, 204, 21, 0.65),
+        inset 0 0 10px rgba(250, 204, 21, 0.25);
+      animation: heroPulse 1.8s infinite alternate;
+    }
+
+    @keyframes heroPulse {
+      from {
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
+      }
+
+      to {
+        box-shadow:
+          0 0 20px rgba(250, 204, 21, 0.9),
+          0 0 30px rgba(168, 85, 247, 0.45);
+      }
+    }
+
     /* 提示高亮状态 */
     .tile-card.hint-highlight {
       border: 2px solid #facc15;
@@ -522,6 +546,10 @@
       // 加载失败时的备用占位图
       fallbackImage: svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><text x="32" y="38" font-size="22" fill="#38bdf8" text-anchor="middle" font-family="sans-serif">★</text></svg>`)
     };
+
+    // 英雄砖块配置
+    const HERO_TILE_ID = 9999;
+    const HERO_TILE_IMAGE = './pictures/hero.png';
 
     /**
      * ============================================================================
@@ -1135,7 +1163,11 @@
           pool.push(typeId, typeId);
         }
 
-        // 洗牌
+        // 将第一对普通砖块替换为英雄砖块
+        pool[0] = HERO_TILE_ID;
+        pool[1] = HERO_TILE_ID;
+
+        // 洗牌，让英雄砖块随机出现在棋盘上
         this.fisherYatesShuffle(pool);
 
         // 构建带外围一圈空气墙的网格 (rows + 2) × (cols + 2)
@@ -1207,10 +1239,25 @@
               }
 
               const img = document.createElement('img');
-              const imgSrc = TILE_CONFIG.images[(val - 1) % TILE_CONFIG.images.length] || TILE_CONFIG.fallbackImage;
+
+              const isHero = val === HERO_TILE_ID;
+
+              const imgSrc = isHero
+                ? HERO_TILE_IMAGE
+                : TILE_CONFIG.images[(val - 1) % TILE_CONFIG.images.length] || TILE_CONFIG.fallbackImage;
+
               img.src = imgSrc;
-              img.alt = `星际节点-${val}`;
-              img.onerror = () => { img.src = TILE_CONFIG.fallbackImage; };
+              img.alt = isHero ? '英雄砖块' : `星际节点-${val}`;
+              img.onerror = () => {
+                img.src = TILE_CONFIG.fallbackImage;
+              };
+
+              // 英雄砖块特殊样式
+              if (isHero) {
+                card.classList.add('hero-tile');
+              }
+
+              card.appendChild(img);
 
               card.appendChild(img);
               card.addEventListener('click', () => this.handleTileClick(r, c));
@@ -1331,9 +1378,13 @@
       }
 
       // 执行成功消除：播放闪电特效、计分、更新网格、检测死局或胜利
+
       executeMatch(p1, p2, path) {
         this.isLocked = true;
         this.selected = null;
+
+        // 判断是否为英雄砖块
+        const isHeroMatch = this.grid[p1.r][p1.c] === HERO_TILE_ID;
 
         // 计算连击
         const now = Date.now();
@@ -1342,51 +1393,128 @@
         } else {
           this.combo = 1;
         }
+
         this.lastMatchTime = now;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
 
-        // 得分计算
+        // 基础消除分数
         const gained = 100 + (this.combo - 1) * 25;
         this.score += gained;
-        this.remainingTiles -= 2;
+
+        // 英雄技能：随机抽取额外三对砖块
+        let bonusTargets = [];
+
+        if (isHeroMatch) {
+          const pairMap = new Map();
+
+          // 收集棋盘上剩余的普通砖块对
+          for (let r = 1; r <= this.rows; r++) {
+            for (let c = 1; c <= this.cols; c++) {
+              const val = this.grid[r][c];
+
+              if (val > 0 && val !== HERO_TILE_ID) {
+                if (!pairMap.has(val)) {
+                  pairMap.set(val, []);
+                }
+
+                pairMap.get(val).push({ r, c });
+              }
+            }
+          }
+
+          // 只保留完整的砖块对
+          const availablePairs = [...pairMap.values()]
+            .filter(pair => pair.length === 2);
+
+          // 随机打乱
+          this.fisherYatesShuffle(availablePairs);
+
+          // 抽取最多三对
+          bonusTargets = availablePairs
+            .slice(0, 3)
+            .flat();
+
+          // 额外消除奖励分数
+          this.score += (bonusTargets.length / 2) * 100;
+
+          this.showToast('⚡ 英雄技能发动！闪电风暴！');
+        }
+
+        // 本次需要消除的所有砖块
+        const allTargets = [p1, p2, ...bonusTargets];
+
+        this.remainingTiles -= allTargets.length;
         this.updateStatsUI();
 
-        // 播放闪电电流音效与闪电视觉特效
+        // 播放音效
         soundFX.playLightningMatch(this.combo);
-        const pixelPath = path.map(pt => this.gridToCanvasPixel(pt.r, pt.c));
+
+        // 英雄砖块之间的正常连线
+        const pixelPath = path.map(pt =>
+          this.gridToCanvasPixel(pt.r, pt.c)
+        );
+
         this.fxRenderer.triggerLightning(pixelPath);
 
-        const card1 = this.getCardElement(p1.r, p1.c);
-        const card2 = this.getCardElement(p2.r, p2.c);
-        if (card1) { card1.classList.remove('selected'); card1.classList.add('eliminating'); }
-        if (card2) { card2.classList.remove('selected'); card2.classList.add('eliminating'); }
+        // 英雄技能：向额外目标发射闪电
+        if (isHeroMatch) {
+          bonusTargets.forEach((target, index) => {
+            // 两个英雄砖块轮流发射闪电
+            const source = index % 2 === 0 ? p1 : p2;
 
-        // 更新逻辑数据
-        this.grid[p1.r][p1.c] = 0;
-        this.grid[p2.r][p2.c] = 0;
+            const start = this.gridToCanvasPixel(source.r, source.c);
+            const end = this.gridToCanvasPixel(target.r, target.c);
 
+            // 创建独立闪电连接
+            this.fxRenderer.triggerLightning([start, end]);
+          });
+        }
+
+        // 播放所有目标砖块的消除动画
+        allTargets.forEach(pos => {
+          const card = this.getCardElement(pos.r, pos.c);
+
+          if (card) {
+            card.classList.remove('selected');
+            card.classList.add('eliminating');
+          }
+
+          // 更新逻辑网格
+          this.grid[pos.r][pos.c] = 0;
+        });
+
+        // 等待动画完成后移除 DOM
         setTimeout(() => {
-          // 移除 DOM 卡片
-          const cell1 = this.boardGrid.querySelector(`.tile-cell[data-r="${p1.r}"][data-c="${p1.c}"]`);
-          const cell2 = this.boardGrid.querySelector(`.tile-cell[data-r="${p2.r}"][data-c="${p2.c}"]`);
-          if (cell1) cell1.innerHTML = '';
-          if (cell2) cell2.innerHTML = '';
+          allTargets.forEach(pos => {
+            const cell = this.boardGrid.querySelector(
+              `.tile-cell[data-r="${pos.r}"][data-c="${pos.c}"]`
+            );
+
+            if (cell) {
+              cell.innerHTML = '';
+            }
+          });
 
           this.isLocked = false;
 
-          // 判断是否全部消除胜利
+          // 判断是否胜利
           if (this.remainingTiles <= 0) {
             this.handleVictory();
             return;
           }
 
-          // 自动死局检测：如果剩余方块没有任何可消除对，自动触发星际重排
+          // 自动死局检测
           if (!this.findAnyValidPair()) {
-            this.showToast('⚡ 检测到星域能量闭锁（无解），自动启动星际重排！');
-            setTimeout(() => this.shuffleRemaining(false), 450);
+            this.showToast('⚡ 检测到星域能量闭锁，无解，自动启动星际重排！');
+
+            setTimeout(() => {
+              this.shuffleRemaining(false);
+            }, 450);
           }
-        }, 280);
+
+        }, 350);
       }
+
 
       handleVictory() {
         clearInterval(this.timerInterval);
