@@ -100,6 +100,7 @@
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: #e0f2fe;
       transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      font-size: 14px;
       position: relative;
       overflow: hidden;
     }
@@ -286,11 +287,27 @@
 
     /* 手机端紧凑布局：压缩顶部控制区，把更多高度留给棋盘 */
     @media (max-width: 639px) {
-      html, body {
+
+      html,
+      body {
         width: 100%;
         height: 100%;
         min-height: 100%;
         overflow: hidden;
+      }
+
+      header>.glass-panel:first-child {
+        padding: 6px 8px !important;
+        border-radius: 12px;
+        gap: 6px !important;
+        width: 100%;
+      }
+
+      header>.glass-panel:first-child+.glass-panel {
+        width: fit-content;
+        margin-left: auto;
+        margin-right: auto;
+        padding: 5px 8px !important;
       }
 
       body {
@@ -305,29 +322,12 @@
         margin-bottom: 4px !important;
       }
 
-      header > .glass-panel:first-child {
-        padding: 6px 8px !important;
-        border-radius: 12px;
-        gap: 6px !important;
-      }
-
-      /* 标题缩小并独占一行，状态数据紧凑排列 */
-      header > .glass-panel:first-child > div:first-child {
-        gap: 7px !important;
-      }
-
-      header > .glass-panel:first-child > div:first-child > div:first-child {
-        width: 27px !important;
-        height: 27px !important;
-        border-radius: 8px !important;
-      }
-
       header h1 {
         font-size: 13px !important;
         line-height: 1.2;
       }
 
-      header > .glass-panel:first-child > div:nth-child(2) {
+      header>.glass-panel:first-child>div:nth-child(2) {
         width: 100%;
         justify-content: space-between;
         gap: 4px !important;
@@ -346,14 +346,14 @@
         line-height: 1.25;
       }
 
-      header > .glass-panel:first-child > div:nth-child(3) {
+      header>.glass-panel:first-child>div:nth-child(3) {
         width: 100%;
         justify-content: space-between;
         gap: 5px !important;
         flex-wrap: nowrap;
       }
 
-      header > .glass-panel:first-child > div:nth-child(3) button {
+      header>.glass-panel:first-child>div:nth-child(3) button {
         flex: 1 1 0;
         justify-content: center;
         padding: 5px 3px !important;
@@ -361,29 +361,28 @@
         border-radius: 7px !important;
       }
 
-      header > .glass-panel:nth-child(2) {
+      header>.glass-panel:nth-child(2) {
         margin-top: 4px !important;
         padding: 5px 7px !important;
         border-radius: 10px;
         gap: 4px !important;
       }
 
-      header > .glass-panel:nth-child(2) > div:first-child {
+      header>.glass-panel:nth-child(2)>div:first-child {
         width: 100%;
         font-size: 10px !important;
       }
 
       #difficultyGroup {
-        width: 100%;
         display: grid !important;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 3px !important;
       }
 
       #difficultyGroup button {
+        flex: 1;
         min-width: 0;
-        padding: 5px 1px !important;
-        font-size: 9px !important;
+        padding: 5px 6px !important;
         line-height: 1.2;
         white-space: nowrap;
         border-radius: 6px !important;
@@ -405,7 +404,8 @@
         border-radius: 12px;
       }
 
-      .tile-cell, .tile-card {
+      .tile-cell,
+      .tile-card {
         border-radius: 6px;
       }
 
@@ -417,7 +417,6 @@
         top: 8px !important;
       }
     }
-
   </style>
 </head>
 
@@ -431,7 +430,7 @@
   <header class="w-full max-w-6xl mx-auto mb-3">
     <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- 游戏标题 -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center justify-center gap-3">
         <div
           class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -453,19 +452,22 @@
           class="hud-stat-box bg-slate-900/60 border border-cyan-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
           <div class="flex items-center gap-2">
             <span class="text-[10px] text-slate-400">得分</span>
-            <span id="scoreDisplay" class="hud-stat-value font-orbitron font-bold text-cyan-300 text-sm sm:text-base">0</span>
-          </div>         
+            <span id="scoreDisplay"
+              class="hud-stat-value font-orbitron font-bold text-cyan-300 text-sm sm:text-base">0</span>
+          </div>
         </div>
         <div class="hud-stat-box bg-slate-900/60 border border-purple-500/25 rounded-xl px-2.5 sm:px-3 py-1.5">
           <div class="flex items-center gap-2">
             <span class="text-[10px] text-slate-400">连击</span>
-            <span id="comboDisplay" class="hud-stat-value font-orbitron font-bold text-purple-300 text-sm sm:text-base">x0</span>
+            <span id="comboDisplay"
+              class="hud-stat-value font-orbitron font-bold text-purple-300 text-sm sm:text-base">x0</span>
           </div>
         </div>
         <div class="hud-stat-box bg-slate-900/60 border border-sky-500/25 rounded-xl px-2.5 sm:px-3 py-1.5">
           <div class="flex items-center gap-2">
             <span class="text-[10px] text-slate-400">剩余</span>
-            <span id="remainDisplay" class="hud-stat-value font-orbitron font-bold text-emerald-300 text-sm sm:text-base">0</span>
+            <span id="remainDisplay"
+              class="hud-stat-value font-orbitron font-bold text-emerald-300 text-sm sm:text-base">0</span>
           </div>
         </div>
         <div
@@ -475,40 +477,20 @@
         </div>
       </div>
 
-      <!-- 功能工具按钮组 -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="btnHint"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="提示一对可消除方块">
-          <span>💡</span><span>提示</span>
-        </button>
-        <button id="btnShuffle"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="重新排列剩余方块">
-          <span>🔀</span><span>洗牌</span>
-        </button>
-        <button id="btnRestart"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="重新开始本局">
-          <span>🔄</span><span>重开</span>
-        </button>
-        <button id="btnSound" class="cyber-btn rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium" title="开启/关闭音效">
-          🔊
-        </button>
-      </div>
-    </div>
+      <!-- 5档棋盘尺寸调节栏 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 text-xs text-cyan-200/90 font-medium shrink-0">
+          <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span>星域规模：</span>
+        </div>
 
-    <!-- 5档棋盘尺寸调节栏 -->
-    <div class="glass-panel rounded-2xl px-3 py-2 mt-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-xs text-cyan-200/90 font-medium">
-        <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-        <span>星域规模（4档调节）：</span>
-        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">简单 (6×8)</button>
-        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">标准 (8×9)</button>
-        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">困难 (9×12)</button>
-        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">炼狱 (10×13)</button>
+        <div id="difficultyGroup" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button data-level="0" class="cyber-btn rounded-lg px-2 py-1.5 text-xs">简单 6×8</button>
+          <button data-level="1" class="cyber-btn active-level rounded-lg px-2 py-1.5 text-xs">标准 8×9</button>
+          <button data-level="2" class="cyber-btn rounded-lg px-2 py-1.5 text-xs">困难 9×12</button>
+          <button data-level="3" class="cyber-btn rounded-lg px-2 py-1.5 text-xs">炼狱 10×13</button>
+        </div>
       </div>
-    </div>
   </header>
 
   <!-- 浮动状态提示条 -->
@@ -529,6 +511,30 @@
       <canvas id="fxCanvas"></canvas>
     </div>
   </main>
+
+  <!-- 功能工具按钮组 -->
+  <div class="glass-panel rounded-2xl px-3 py-2 flex items-center justify-center gap-2 w-full max-w-6xl mx-auto">
+    <div class="flex items-center justify-center gap-2">
+      <span class="font-orbitron text-xs sm:text-sm font-normal text-cyan-400/90">STARRY LINK</span>
+      <button id="btnHint"
+        class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
+        title="提示一对可消除方块">
+        <span>💡</span><span>提示</span>
+      </button>
+      <button id="btnShuffle"
+        class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
+        title="重新排列剩余方块">
+        <span>🔀</span><span>洗牌</span>
+      </button>
+      <button id="btnRestart"
+        class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5" title="重新开始本局">
+        <span>🔄</span><span>重开</span>
+      </button>
+      <button id="btnSound" class="cyber-btn rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium" title="开启/关闭音效">
+        🔊
+      </button>
+    </div>
+  </div>
 
   <!-- 胜利结算弹窗 Modal -->
   <div id="victoryModal"
@@ -632,10 +638,10 @@
      * ============================================================================
      */
     const DIFFICULTY_LEVELS = [
-      { id: 1, name: '简单', cols: 6, rows: 8, types: 8 }, // 48格
-      { id: 2, name: '标准', cols: 8, rows: 9, types: 10 }, // 72格
-      { id: 3, name: '困难', cols: 9, rows: 12, types: 12 }, // 108格
-      { id: 4, name: '炼狱', cols: 10, rows: 13, types: 14 }  // 130格
+      { id: 0, name: '简单', cols: 6, rows: 8, types: 8 }, // 48格
+      { id: 1, name: '标准', cols: 8, rows: 9, types: 10 }, // 72格
+      { id: 2, name: '困难', cols: 9, rows: 12, types: 12 }, // 108格
+      { id: 3, name: '炼狱', cols: 10, rows: 13, types: 14 },  // 130格
     ];
 
     /**
@@ -1478,7 +1484,7 @@
           this.combo += bonusPairCount;
           this.maxCombo = Math.max(this.maxCombo, this.combo);
         }
-        
+
         // 播放音效
         soundFX.playLightningMatch(this.combo);
 
