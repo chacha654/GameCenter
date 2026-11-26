@@ -40,6 +40,10 @@
     "url": "./starrylink/"
   },
   {
+    "name": "starrylink-phone",
+    "url": "./starrylink-phone/"
+  },
+  {
     "name": "travian",
     "url": "./travian/"
   }
