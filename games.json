@@ -24,10 +24,6 @@
     "url": "./gomoku/"
   },
   {
-    "name": "matching",
-    "url": "./matching/"
-  },
-  {
     "name": "nonogram",
     "url": "./nonogram/"
   },
