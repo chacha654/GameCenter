@@ -135,18 +135,30 @@
       display: grid;
       position: relative;
       z-index: 2;
+      flex: none;
+      grid-auto-rows: var(--tile-size);
+      grid-auto-columns: var(--tile-size);
     }
 
     /* 单个方块 */
     .tile-cell {
       position: relative;
+      width: var(--tile-size);
+      height: var(--tile-size);
+      min-width: var(--tile-size);
+      min-height: var(--tile-size);
+      flex: none;
+      box-sizing: border-box;
       border-radius: 10px;
-      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.25s ease;
+      /* 格子尺寸固定；动画只作用于内部卡片，不参与网格排版 */
     }
 
     .tile-card {
       width: 100%;
       height: 100%;
+      min-width: 0;
+      min-height: 0;
+      box-sizing: border-box;
       border-radius: 10px;
       background: linear-gradient(145deg, rgba(30, 41, 75, 0.88), rgba(15, 23, 48, 0.95));
       border: 1px solid rgba(96, 165, 250, 0.38);
@@ -1002,8 +1014,6 @@
           this.startNewGame(nextIdx);
         });
 
-        // 窗口尺寸变化时动态自适应棋盘缩放
-        window.addEventListener('resize', () => this.adjustBoardSize());
       }
 
       showToast(msg) {
@@ -1084,6 +1094,8 @@
           this.shuffleRemaining(false);
         }
 
+        // 新开一局时统一计算一次格子尺寸；本局后续消除、洗牌不再改变尺寸
+        this.adjustBoardSize();
         this.renderBoard();
         this.updateStatsUI();
         this.startTimer();
@@ -1120,8 +1132,8 @@
       // 渲染 DOM 棋盘
       renderBoard() {
         this.boardGrid.innerHTML = '';
-        this.boardGrid.style.gridTemplateColumns = `repeat(${this.cols}, 1fr)`;
-        this.boardGrid.style.gridTemplateRows = `repeat(${this.rows}, 1fr)`;
+        this.boardGrid.style.gridTemplateColumns = `repeat(${this.cols}, ${this.tileSize}px)`;
+        this.boardGrid.style.gridTemplateRows = `repeat(${this.rows}, ${this.tileSize}px)`;
 
         for (let r = 1; r <= this.rows; r++) {
           for (let c = 1; c <= this.cols; c++) {
@@ -1168,10 +1180,9 @@
           }
         }
 
-        this.adjustBoardSize();
       }
 
-      // 自适应计算单个方块尺寸与特效画布尺寸，确保全屏幕居中不溢出
+      // 仅在开始新一局时计算一次格子尺寸；游戏过程中保持不变
       adjustBoardSize() {
         const isMobile = window.innerWidth < 640;
         const mainArea = document.querySelector('main');
@@ -1191,6 +1202,7 @@
         this.tileSize = tileSize;
         this.tileGap = gap;
 
+        this.boardGrid.style.setProperty('--tile-size', `${tileSize}px`);
         this.boardGrid.style.gap = `${gap}px`;
         this.boardGrid.style.width = `${this.cols * tileSize + (this.cols - 1) * gap}px`;
         this.boardGrid.style.height = `${this.rows * tileSize + (this.rows - 1) * gap}px`;
