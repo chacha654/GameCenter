@@ -355,11 +355,6 @@
           title="重新开始本局">
           <span>🔄</span><span>重开</span>
         </button>
-        <button id="btnCustomAssets"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 border-purple-400/60"
-          title="上传或替换方块图片">
-          <span>🖼️</span><span>自定义图标</span>
-        </button>
         <button id="btnSound" class="cyber-btn rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium" title="开启/关闭音效">
           🔊
         </button>
@@ -373,11 +368,11 @@
         <span>星域规模（5档调节）：</span>
       </div>
       <div id="difficultyGroup" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button data-level="0" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">1. 迷你 (6×4)</button>
-        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">2. 简单 (9×6)</button>
-        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">3. 标准 (12×7)</button>
-        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">4. 困难 (14×8)</button>
-        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">5. 炼狱 (16×10)</button>
+        <button data-level="0" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">迷你 (4×6)</button>
+        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">简单 (5×8)</button>
+        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">标准 (6×10)</button>
+        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">困难 (7×12)</button>
+        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">炼狱 (8×14)</button>
       </div>
     </div>
   </header>
@@ -400,56 +395,6 @@
       <canvas id="fxCanvas"></canvas>
     </div>
   </main>
-
-  <!-- 自定义资源弹窗 Modal -->
-  <div id="customModal"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-    <div
-      class="glass-panel w-full max-w-xl rounded-2xl p-5 sm:p-6 border-purple-400/50 relative max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-base sm:text-lg font-bold text-cyan-300 flex items-center gap-2">
-          <span>🖼️</span> 自定义方块图片资源
-        </h2>
-        <button id="closeCustomModal" class="text-slate-400 hover:text-white text-xl leading-none px-2">✕</button>
-      </div>
-
-      <div class="space-y-4 text-xs sm:text-sm text-slate-300">
-        <div class="bg-slate-900/70 border border-cyan-500/30 rounded-xl p-3.5 space-y-2">
-          <p class="font-semibold text-cyan-200">方式一：网页直接批量上传本地图片（推荐 · 即刻生效）</p>
-          <p class="text-xs text-slate-400">支持 PNG / JPG / SVG / WebP / GIF。选择多张图片后，系统将自动用你的图片替换当前棋盘图标（建议上传 6~16 张）。</p>
-          <div class="pt-1 flex flex-wrap items-center gap-3">
-            <label class="cyber-btn rounded-xl px-4 py-2 cursor-pointer inline-flex items-center gap-2 font-medium">
-              <span>📁 选择本地图片文件（可多选）</span>
-              <input id="fileUploadInput" type="file" accept="image/*" multiple class="hidden" />
-            </label>
-            <button id="btnResetAssets" class="cyber-btn rounded-xl px-4 py-2 text-xs border-rose-400/50 text-rose-200">
-              恢复默认星空图标
-            </button>
-          </div>
-        </div>
-
-        <div class="bg-slate-900/70 border border-purple-500/30 rounded-xl p-3.5 space-y-1.5">
-          <p class="font-semibold text-purple-200">方式二：代码配置文件永久替换</p>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            打开本 HTML 文件，搜索顶部配置对象 <code
-              class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">TILE_CONFIG.images</code>，直接将数组里的元素替换为你自己的图片相对路径（如
-            <code class="text-emerald-300">'./assets/icon1.png'</code>）或网络图片链接即可。
-          </p>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-medium text-slate-300">当前生效图标库预览（共 <span id="assetCountLabel"
-                class="text-cyan-300 font-bold">14</span> 种）：</span>
-          </div>
-          <div id="assetPreviewGrid"
-            class="grid grid-cols-5 sm:grid-cols-7 gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-700/60">
-            <!-- 动态渲染当前图标预览 -->
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- 胜利结算弹窗 Modal -->
   <div id="victoryModal"
@@ -494,13 +439,8 @@
   <script>
     /**
      * ============================================================================
-     * 【1. 自定义方块图片资源配置区 - TILE_CONFIG】
-     * 说明：
-     * 如果你想用自己的图片替换游戏方块，只需修改下方的 `images` 数组即可！
-     * 支持格式：
-     *   1) 本地相对路径，例如: './images/planet1.png', './assets/star.jpg'
-     *   2) 网络图片 URL，例如: 'https://example.com/icon.png'
-     *   3) Base64 / SVG Data URI 字符串
+     * 【1. 默认星空方块图标配置】
+     * 使用内置 SVG 图标作为普通方块图片，并提供加载失败时的备用图标。
      * ============================================================================
      */
     const svgToUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}`;
@@ -541,7 +481,7 @@
     ];
 
     const TILE_CONFIG = {
-      // 在此处替换为你自己的图片路径数组，即可直接更换方块皮肤！
+      // 内置默认星空图标
       images: [...DEFAULT_SPACE_SVGS],
       // 加载失败时的备用占位图
       fallbackImage: svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><text x="32" y="38" font-size="22" fill="#38bdf8" text-anchor="middle" font-family="sans-serif">★</text></svg>`)
@@ -558,11 +498,11 @@
      * ============================================================================
      */
     const DIFFICULTY_LEVELS = [
-      { id: 0, name: '迷你', cols: 6, rows: 4, types: 6 }, // 24格 (12对)
-      { id: 1, name: '简单', cols: 9, rows: 6, types: 10 }, // 54格 (24对)
-      { id: 2, name: '标准', cols: 12, rows: 7, types: 12 }, // 84格 (30对)
-      { id: 3, name: '困难', cols: 14, rows: 8, types: 14 }, // 112格 (48对)
-      { id: 4, name: '炼狱', cols: 16, rows: 10, types: 16 }  // 160格 (80对)
+      { id: 0, name: '迷你', cols: 4, rows: 6, types: 6 }, // 24格 (12对)
+      { id: 1, name: '简单', cols: 5, rows: 8, types: 10 }, // 54格 (24对)
+      { id: 2, name: '标准', cols: 6, rows: 10, types: 12 }, // 84格 (30对)
+      { id: 3, name: '困难', cols: 7, rows: 12, types: 14 }, // 112格 (48对)
+      { id: 4, name: '炼狱', cols: 8, rows: 14, types: 16 }  // 160格 (80对)
     ];
 
     /**
@@ -642,7 +582,7 @@
         const zapOsc = this.ctx.createOscillator();
         const zapGain = this.ctx.createGain();
         zapOsc.type = 'sawtooth';
-        const baseFreq = 650 + Math.min(combo * 55, 500);
+        const baseFreq = 650 + Math.min(combo * 62.5, 500);
         zapOsc.frequency.setValueAtTime(baseFreq, now);
         zapOsc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.12);
         zapOsc.frequency.exponentialRampToValueAtTime(320, now + 0.28);
@@ -1001,6 +941,7 @@
         this.combo = 0;
         this.maxCombo = 0;
         this.lastMatchTime = 0;
+        this.comboResetTimer = null;
         this.remainingTiles = 0;
         this.elapsedSeconds = 0;
         this.timerInterval = null;
@@ -1050,71 +991,8 @@
           this.startNewGame(nextIdx);
         });
 
-        // 自定义图片资源弹窗控制
-        const customModal = document.getElementById('customModal');
-        document.getElementById('btnCustomAssets').addEventListener('click', () => {
-          this.renderAssetPreview();
-          customModal.classList.remove('hidden');
-          customModal.classList.add('flex');
-        });
-
-        document.getElementById('closeCustomModal').addEventListener('click', () => {
-          customModal.classList.add('hidden');
-          customModal.classList.remove('flex');
-        });
-
-        customModal.addEventListener('click', (e) => {
-          if (e.target === customModal) {
-            customModal.classList.add('hidden');
-            customModal.classList.remove('flex');
-          }
-        });
-
-        // 本地批量上传图片替换方块
-        document.getElementById('fileUploadInput').addEventListener('change', (e) => {
-          const files = Array.from(e.target.files || []);
-          if (files.length === 0) return;
-
-          const newUrls = files.map(file => URL.createObjectURL(file));
-          // 如果上传数量不足16张，循环补齐以适配高难度棋盘
-          const filledImages = [];
-          for (let i = 0; i < Math.max(16, newUrls.length); i++) {
-            filledImages.push(newUrls[i % newUrls.length]);
-          }
-          TILE_CONFIG.images = filledImages;
-          this.renderAssetPreview();
-          this.startNewGame(this.levelIndex);
-          this.showToast(`已成功导入 ${files.length} 张自定义图片并重新发牌！`);
-          e.target.value = '';
-        });
-
-        // 恢复默认星空图标
-        document.getElementById('btnResetAssets').addEventListener('click', () => {
-          TILE_CONFIG.images = [...DEFAULT_SPACE_SVGS];
-          this.renderAssetPreview();
-          this.startNewGame(this.levelIndex);
-          this.showToast('已恢复默认星空矢量图标库');
-        });
-
         // 窗口尺寸变化时动态自适应棋盘缩放
         window.addEventListener('resize', () => this.adjustBoardSize());
-      }
-
-      renderAssetPreview() {
-        const grid = document.getElementById('assetPreviewGrid');
-        const label = document.getElementById('assetCountLabel');
-        label.textContent = TILE_CONFIG.images.length;
-        grid.innerHTML = '';
-
-        TILE_CONFIG.images.forEach((src, index) => {
-          const item = document.createElement('div');
-          item.className = 'aspect-square rounded-lg bg-slate-900 border border-cyan-500/30 p-1.5 flex flex-col items-center justify-center relative';
-          item.innerHTML = `
-            <img src="${src}" onerror="this.src='${TILE_CONFIG.fallbackImage}'" class="w-full h-full object-contain" alt="图标${index + 1}" />
-            <span class="absolute bottom-0.5 right-1 text-[9px] font-orbitron text-slate-400">#${index + 1}</span>
-          `;
-          grid.appendChild(item);
-        });
       }
 
       showToast(msg) {
@@ -1143,6 +1021,9 @@
         });
 
         // 初始化状态
+        clearTimeout(this.comboResetTimer);
+        this.comboResetTimer = null;
+
         this.selected = null;
         this.score = 0;
         this.combo = 0;
@@ -1397,6 +1278,15 @@
         this.lastMatchTime = now;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
 
+        // 3.5 秒内没有新的消除时，当前连击归零
+        clearTimeout(this.comboResetTimer);
+        this.comboResetTimer = setTimeout(() => {
+          this.combo = 0;
+          this.lastMatchTime = 0;
+          this.updateStatsUI();
+          this.comboResetTimer = null;
+        }, 3500);
+
         // 基础消除分数
         const gained = 100 + (this.combo - 1) * 25;
         this.score += gained;
@@ -1422,14 +1312,19 @@
             }
           }
 
-          // 只保留完整的砖块对
-          const availablePairs = [...pairMap.values()]
-            .filter(pair => pair.length === 2);
+          // 将相同 ID 的砖块拆分成多个两块一组的配对
+          const availablePairs = [];
 
-          // 随机打乱
+          for (const pair of pairMap.values()) {
+            for (let i = 0; i + 1 < pair.length; i += 2) {
+              availablePairs.push(pair.slice(i, i + 2));
+            }
+          }
+
+          // 随机打乱所有可用配对
           this.fisherYatesShuffle(availablePairs);
 
-          // 抽取最多三对
+          // 随机抽取最多三对
           bonusTargets = availablePairs
             .slice(0, 3)
             .flat();
@@ -1437,17 +1332,24 @@
           // 额外消除奖励分数
           this.score += (bonusTargets.length / 2) * 100;
 
-          this.showToast('⚡ 英雄技能发动！闪电风暴！');
+          // 提示实际消除数量
+          const bonusPairCount = bonusTargets.length / 2;
+
+          this.showToast(
+            `⚡ 英雄技能发动！额外消除 ${bonusPairCount} 对砖块！`
+          );
+          this.combo += bonusPairCount;
+          this.maxCombo = Math.max(this.maxCombo, this.combo);
         }
+        
+        // 播放音效
+        soundFX.playLightningMatch(this.combo);
 
         // 本次需要消除的所有砖块
         const allTargets = [p1, p2, ...bonusTargets];
 
         this.remainingTiles -= allTargets.length;
         this.updateStatsUI();
-
-        // 播放音效
-        soundFX.playLightningMatch(this.combo);
 
         // 英雄砖块之间的正常连线
         const pixelPath = path.map(pt =>
