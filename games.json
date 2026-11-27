@@ -4,6 +4,10 @@
     "url": "./The Tower/"
   },
   {
+    "name": "castlevania",
+    "url": "./castlevania/"
+  },
+  {
     "name": "chinese-chess",
     "url": "./chinese-chess/"
   },
