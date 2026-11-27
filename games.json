@@ -12,6 +12,10 @@
     "url": "./contra/"
   },
   {
+    "name": "field_combat_neo",
+    "url": "./field_combat_neo/"
+  },
+  {
     "name": "galaga",
     "url": "./galaga/"
   },
