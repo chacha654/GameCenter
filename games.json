@@ -1,9 +1,5 @@
 [
   {
-    "name": "The Tower",
-    "url": "./The Tower/"
-  },
-  {
     "name": "castlevania",
     "url": "./castlevania/"
   },
@@ -48,7 +44,11 @@
     "url": "./starrylink-phone/"
   },
   {
-    "name": "travian",
-    "url": "./travian/"
+    "name": "tower",
+    "url": "./tower/"
+  },
+  {
+    "name": "travian-phone",
+    "url": "./travian-phone/"
   }
 ]
