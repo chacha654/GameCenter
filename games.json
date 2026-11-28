@@ -36,6 +36,10 @@
     "url": "./pinball/"
   },
   {
+    "name": "sokoban",
+    "url": "./sokoban/"
+  },
+  {
     "name": "starrylink",
     "url": "./starrylink/"
   },
