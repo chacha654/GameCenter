@@ -48,12 +48,12 @@
     "url": "./sokoban/"
   },
   {
-    "name": "starrylink",
-    "url": "./starrylink/"
-  },
-  {
     "name": "starrylink-phone",
     "url": "./starrylink-phone/"
+  },
+  {
+    "name": "starrylink-web",
+    "url": "./starrylink-web/"
   },
   {
     "name": "tower",
