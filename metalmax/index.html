@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>重装机兵 METAL MAX - FC复刻版</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+SC:wght@700;900&display=swap');
+
+  :root {
+    --fc-bg: #000000;
+    --fc-border: #ffffff;
+    --fc-blue: #0038a8;
+    --fc-red: #d82800;
+    --fc-gold: #fc9838;
+    --fc-green: #00a800;
+    --fc-gray: #bcbcbc;
+    --fc-dark: #222222;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #111318;
+    color: #fff;
+    font-family: 'Noto Sans SC', 'Press Start 2P', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  /* 复古CRT电视外壳 */
+  #console-wrapper {
+    width: 100%;
+    max-width: 720px;
+    background: #23252c;
+    border: 4px solid #3c404d;
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.85), inset 0 2px 6px rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* 顶部标题栏 */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: #d4af37;
+    letter-spacing: 1px;
+  }
+
+  .top-bar .brand {
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge-fc {
+    background: #b81d13;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+  }
+
+  .audio-btn {
+    background: #111;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .audio-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* 主屏幕区域 */
+  #screen-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    border: 4px solid #0d0e11;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  /* CRT 扫描线效果 */
+  #screen-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 经典黑底白框UI窗口 */
+  .fc-box {
+    background: rgba(0, 0, 0, 0.92);
+    border: 3px solid #ffffff;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #000, 0 4px 10px rgba(0,0,0,0.8);
+    color: #ffffff;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* HUD 顶部状态栏 */
+  #hud-bar {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .hud-panel {
+    padding: 5px 8px;
+    font-size: 11px;
+    flex: 1;
+  }
+
+  .hud-title {
+    color: #fc9838;
+    font-weight: 900;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2px;
+  }
+
+  .c-green { color: #58f898; }
+  .c-red { color: #f85858; }
+  .c-gold { color: #f8d878; }
+  .c-cyan { color: #3cbcfc; }
+
+  /* 底部对话框 */
+  #dialog-box {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    min-height: 76px;
+    padding: 10px 12px;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  #dialog-text {
+    font-size: 13px;
+    white-space: pre-wrap;
+  }
+
+  .dialog-next {
+    align-self: flex-end;
+    font-size: 11px;
+    color: #fc9838;
+    animation: blink 0.8s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* 菜单与商店弹窗 */
+  #menu-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 25;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  #menu-window {
+    width: 100%;
+    max-width: 460px;
+    max-height: 92%;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  .menu-header {
+    border-bottom: 2px solid #fff;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #fc9838;
+    font-weight: 900;
+  }
+
+  .menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .menu-item {
+    padding: 7px 10px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.05);
+    font-size: 12px;
+  }
+
+  .menu-item.active, .menu-item:hover {
+    border-color: #fc9838;
+    background: rgba(252, 152, 56, 0.2);
+  }
+
+  .menu-item.active::before {
+    content: "▶ ";
+    color: #fc9838;
+  }
+
+  /* 战斗命令栏 */
+  #battle-ui {
+    position: absolute;
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    display: none;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 6px;
+    z-index: 18;
+  }
+
+  #battle-log {
+    padding: 8px 10px;
+    font-size: 12px;
+    min-height: 96px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  #battle-commands {
+    padding: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .cmd-btn {
+    background: #000;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: center;
+  }
+
+  .cmd-btn:hover, .cmd-btn.selected {
+    background: #d82800;
+    border-color: #fc9838;
+  }
+
+  .cmd-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* 标题画面与结局画面 */
+  #title-screen, #ending-screen {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+  }
+
+  #ending-screen {
+    display: none;
+    background: radial-gradient(circle at center, #081838 0%, #000 100%);
+  }
+
+  .logo-title {
+    font-size: 32px;
+    font-weight: 900;
+    color: #d82800;
+    text-shadow: 3px 3px 0 #fc9838, -2px -2px 0 #fff;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+
+  .logo-sub {
+    font-size: 13px;
+    color: #3cbcfc;
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+  }
+
+  .start-btn {
+    background: #d82800;
+    color: #fff;
+    border: 3px solid #fff;
+    padding: 10px 24px;
+    font-size: 15px;
+    font-weight: 900;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 4px 0 #781000;
+  }
+  .start-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #781000;
+  }
+
+  /* FC 虚拟手柄控制区 */
+  #gamepad {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px 4px;
+    background: #1a1c22;
+    border-radius: 10px;
+    border: 2px solid #2f333f;
+  }
+
+  /* 十字键 */
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+    gap: 2px;
+  }
+
+  .dpad-btn {
+    background: #2c2f3a;
+    border: 2px solid #454959;
+    border-radius: 6px;
+    color: #ddd;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #111;
+  }
+  .dpad-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #111;
+    background: #454959;
+  }
+  .dpad-center {
+    background: #22242c;
+    border-radius: 4px;
+  }
+
+  /* 功能键 Start/Select */
+  .mid-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .pill-btn {
+    background: #333742;
+    color: #ccc;
+    border: 2px solid #555;
+    border-radius: 12px;
+    padding: 5px 12px;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .pill-btn:active {
+    background: #555;
+  }
+
+  /* AB 红色圆钮 */
+  .ab-btns {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .ab-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .ab-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ff4b2b, #b81d13);
+    border: 3px solid #e0e0e0;
+    color: #fff;
+    font-weight: 900;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #5c0a05;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ab-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #5c0a05;
+  }
+  .ab-label {
+    font-size: 10px;
+    color: #aaa;
+    font-weight: bold;
+  }
+
+  @media (max-width: 520px) {
+    .logo-title { font-size: 24px; }
+    .hud-panel { font-size: 10px; padding: 4px 6px; }
+    .dpad { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); }
+    .ab-btn { width: 44px; height: 44px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="console-wrapper">
+  <!-- 顶部栏 -->
+  <div class="top-bar">
+    <div class="brand">
+      <span class="badge-fc">FAMICOM 8-BIT</span>
+      <span>重装机兵 METAL MAX</span>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button id="btn-saveload" class="audio-btn" title="打开存档/读档菜单 (快捷键S)">💾 存档/读档</button>
+      <button id="btn-bounty" class="audio-btn" title="查看赏金首通缉令">通缉令</button>
+      <button id="btn-mute" class="audio-btn">🔊 音效:开</button>
+    </div>
+  </div>
+
+  <!-- 游戏画面主屏幕 -->
+  <div id="screen-frame">
+    <canvas id="gameCanvas" width="320" height="240"></canvas>
+
+    <!-- 顶部探索HUD -->
+    <div id="hud-bar">
+      <div class="fc-box hud-panel">
+        <div class="hud-title">
+          <span>猎人雷班 <span id="hud-lv" class="c-gold">LV.1</span></span>
+          <span id="hud-gold" class="c-gold">300G</span>
+        </div>
+        <div class="stat-row">
+          <span>HP: <span id="hud-hp" class="c-green">60/60</span></span>
+          <span>状态: <span id="hud-mode" class="c-cyan">步行</span></span>
+        </div>
+      </div>
+
+      <div class="fc-box hud-panel" id="hud-tank-panel">
+        <div class="hud-title">
+          <span id="hud-tank-name">未获得战车</span>
+          <span id="hud-tank-status" class="c-red">--</span>
+        </div>
+        <div class="stat-row">
+          <span>装甲SP: <span id="hud-sp" class="c-green">0/0</span></span>
+          <span>炮弹: <span id="hud-ammo" class="c-gold">0</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 战斗界面 -->
+    <div id="battle-ui">
+      <div class="fc-box" id="battle-log">遭遇了荒野怪物！</div>
+      <div class="fc-box" id="battle-commands"></div>
+    </div>
+
+    <!-- 经典黑底白框对话框 -->
+    <div class="fc-box" id="dialog-box">
+      <div id="dialog-text"></div>
+      <div class="dialog-next">▼ 按A/Enter继续</div>
+    </div>
+
+    <!-- 菜单/商店/通缉令弹窗 -->
+    <div id="menu-overlay">
+      <div class="fc-box" id="menu-window">
+        <div class="menu-header">
+          <span id="menu-title">系统菜单</span>
+          <span style="font-size:11px; color:#ccc;">[X/B键关闭]</span>
+        </div>
+        <div id="menu-content" class="menu-list"></div>
+      </div>
+    </div>
+
+    <!-- 标题画面 -->
+    <div id="title-screen">
+      <div style="font-size:12px; color:#fc9838; margin-bottom:8px;">1991 DATA EAST / 8-BIT TRIBUTE</div>
+      <div class="logo-title">重装机兵</div>
+      <div class="logo-title" style="font-size:24px; color:#fff; margin-bottom:4px;">METAL MAX</div>
+      <div class="logo-sub">—— 钢铁咆哮 · 讨伐超级电脑诺亚 ——</div>
+      <div style="font-size:11px; color:#aaa; max-width:380px; line-height:1.6; margin-bottom:18px;">
+        大破坏后的废土世界，邪恶超级AI“诺亚”正企图抹杀全人类。<br>
+        寻找传说战车，狩猎赏金首，前往地狱门摧毁诺亚核心！
+      </div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+        <button id="btn-start" class="start-btn">▶ 新的征程 (NEW GAME)</button>
+        <button id="btn-continue" class="start-btn" style="background:#0058d8; box-shadow:0 4px 0 #002878;">💾 继续游戏 (LOAD)</button>
+      </div>
+      <div style="font-size:10px; color:#888; margin-top:14px;">
+        操作: 方向键/WASD移动 · Z/Enter确认(A) · X/Esc菜单(B) · S键存档
+      </div>
+    </div>
+
+    <!-- 通关结局画面 -->
+    <div id="ending-screen">
+      <div style="font-size:14px; color:#58f898; font-weight:bold; margin-bottom:8px;">★ MISSION ACCOMPLISHED ★</div>
+      <div class="logo-title" style="font-size:26px;">诺亚系统已彻底摧毁！</div>
+      <div id="ending-stats" style="font-size:12px; color:#f8d878; margin:12px 0; line-height:1.7;"></div>
+      <div style="font-size:12px; color:#ddd; max-width:420px; line-height:1.7; margin-bottom:18px;">
+        随着地狱门深处的爆炸声平息，笼罩在废土上的AI阴云终于散去。<br>
+        红色的战车履带碾过黄沙，属于人类与赏金猎人的新时代正式开启！<br>
+        <span style="color:#3cbcfc;">感谢游玩《重装机兵 METAL MAX》FC复刻版！</span>
+      </div>
+      <button id="btn-restart" class="start-btn">↻ 再次踏上废土征程</button>
+    </div>
+  </div>
+
+  <!-- 虚拟FC手柄 -->
+  <div id="gamepad">
+    <div class="dpad">
+      <div></div>
+      <button class="dpad-btn" data-key="ArrowUp">▲</button>
+      <div></div>
+      <button class="dpad-btn" data-key="ArrowLeft">◀</button>
+      <div class="dpad-center"></div>
+      <button class="dpad-btn" data-key="ArrowRight">▶</button>
+      <div></div>
+      <button class="dpad-btn" data-key="ArrowDown">▼</button>
+      <div></div>
+    </div>
+
+    <div class="mid-btns">
+      <button class="pill-btn" id="pad-board">乘降战车</button>
+      <button class="pill-btn" id="pad-menu">菜单/状态</button>
+    </div>
+
+    <div class="ab-btns">
+      <div class="ab-wrap">
+        <button class="ab-btn" id="pad-b">B</button>
+        <span class="ab-label">取消/菜单</span>
+      </div>
+      <div class="ab-wrap">
+        <button class="ab-btn" id="pad-a">A</button>
+        <span class="ab-label">调查/确认</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. WEB AUDIO API 8-BIT 复古芯片音乐与音效合成器
+ * ============================================================================
+ */
+class SoundSystem {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.bgmTimer = null;
+    this.currentTrack = null;
+    this.step = 0;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted) {
+      this.stopBGM();
+    } else if (this.currentTrack) {
+      this.playBGM(this.currentTrack, true);
+    }
+    return this.muted;
+  }
+
+  playTone(freq, duration, type = 'square', vol = 0.08, delay = 0) {
+    if (this.muted || !this.ctx || !freq) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  playNoise(duration, vol = 0.12) {
+    if (this.muted || !this.ctx) return;
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1100;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start();
+  }
+
+  // 经典音效
+  sfxSelect() { this.playTone(880, 0.06, 'square', 0.06); }
+  sfxConfirm() {
+    this.playTone(587.33, 0.06, 'square', 0.07);
+    this.playTone(880, 0.1, 'square', 0.07, 0.06);
+  }
+  sfxCannon() {
+    this.playNoise(0.35, 0.18);
+    this.playTone(140, 0.25, 'sawtooth', 0.14);
+    this.playTone(70, 0.3, 'triangle', 0.16, 0.05);
+  }
+  sfxMachineGun() {
+    for (let i = 0; i < 4; i++) {
+      this.playNoise(0.05, 0.1);
+      this.playTone(320 - i * 20, 0.04, 'square', 0.06, i * 0.06);
+    }
+  }
+  sfxLaser() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1400, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.28);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+  sfxHeal() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => this.playTone(n, 0.12, 'triangle', 0.09, i * 0.08));
+  }
+  sfxLevelUp() {
+    const notes = [523, 659, 784, 1046, 784, 1046];
+    notes.forEach((n, i) => this.playTone(n, 0.12, 'square', 0.09, i * 0.1));
+  }
+  sfxBoard() {
+    this.playTone(180, 0.1, 'triangle', 0.1);
+    this.playTone(260, 0.15, 'square', 0.08, 0.1);
+  }
+
+  stopBGM() {
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  playBGM(track, force = false) {
+    if (this.currentTrack === track && !force && this.bgmTimer) return;
+    this.currentTrack = track;
+    this.stopBGM();
+    if (this.muted) return;
+    this.init();
+
+    const tracks = {
+      // 荒野探索曲 (富有西部牛仔与废土机械感)
+      field: {
+        tempo: 195,
+        melody: [
+          293.66, 0, 293.66, 349.23, 440, 0, 392, 349.23,
+          329.63, 0, 261.63, 293.66, 220, 0, 0, 0,
+          293.66, 0, 349.23, 440, 523.25, 0, 493.88, 440,
+          392, 0, 349.23, 329.63, 293.66, 0, 0, 0
+        ],
+        bass: [
+          146.83, 146.83, 220, 146.83, 174.61, 174.61, 220, 174.61,
+          130.81, 130.81, 196, 130.81, 110, 110, 164.81, 110
+        ]
+      },
+      // 城镇安全屋曲
+      town: {
+        tempo: 230,
+        melody: [
+          392, 440, 493.88, 523.25, 0, 493.88, 440, 392,
+          329.63, 0, 392, 0, 349.23, 0, 0, 0,
+          349.23, 392, 440, 493.88, 0, 440, 392, 349.23,
+          293.66, 0, 329.63, 0, 261.63, 0, 0, 0
+        ],
+        bass: [
+          130.81, 196, 130.81, 196, 130.81, 196, 130.81, 196,
+          146.83, 220, 146.83, 220, 130.81, 196, 130.81, 196
+        ]
+      },
+      // 普通与赏金首战斗曲 (紧张激昂)
+      battle: {
+        tempo: 135,
+        melody: [
+          329.63, 329.63, 493.88, 329.63, 523.25, 493.88, 440, 392,
+          329.63, 329.63, 493.88, 329.63, 587.33, 523.25, 493.88, 440,
+          349.23, 349.23, 523.25, 349.23, 587.33, 523.25, 493.88, 440,
+          392, 440, 493.88, 523.25, 587.33, 0, 493.88, 0
+        ],
+        bass: [
+          164.81, 164.81, 164.81, 164.81, 130.81, 130.81, 146.83, 146.83,
+          174.61, 174.61, 174.61, 174.61, 196, 196, 246.94, 246.94
+        ]
+      },
+      // 最终BOSS 诺亚决战曲 (压迫感极强的半音阶电子节奏)
+      boss: {
+        tempo: 115,
+        melody: [
+          220, 233.08, 220, 261.63, 220, 233.08, 220, 311.13,
+          293.66, 277.18, 261.63, 246.94, 233.08, 220, 196, 185,
+          440, 466.16, 440, 523.25, 440, 466.16, 440, 622.25,
+          587.33, 523.25, 466.16, 440, 392, 369.99, 329.63, 220
+        ],
+        bass: [
+          110, 110, 110, 110, 116.54, 116.54, 116.54, 116.54,
+          110, 110, 110, 110, 98, 98, 82.41, 82.41
+        ]
+      }
+    };
+
+    const data = tracks[track];
+    if (!data) return;
+    this.step = 0;
+
+    this.bgmTimer = setInterval(() => {
+      if (this.muted) return;
+      const mNote = data.melody[this.step % data.melody.length];
+      const bNote = data.bass[Math.floor(this.step / 2) % data.bass.length];
+      if (mNote > 0) {
+        this.playTone(mNote, data.tempo / 1100, 'square', 0.045);
+      }
+      if (this.step % 2 === 0 && bNote > 0) {
+        this.playTone(bNote, data.tempo / 600, 'triangle', 0.06);
+      }
+      this.step++;
+    }, data.tempo);
+  }
+}
+
+const sfx = new SoundSystem();
+
+/**
+ * ============================================================================
+ * 2. 游戏核心数据配置 (武器、战车配件、怪物、赏金首、诺亚BOSS)
+ * ============================================================================
+ */
+const HUMAN_WEAPONS = [
+  { id: 'slingshot', name: '钢珠弹弓', atk: 14, price: 0, desc: '猎人初期防身武器' },
+  { id: 'shotgun', name: '双管猎枪', atk: 34, price: 180, desc: '近距离霰弹火力' },
+  { id: 'bazooka', name: '便携火箭筒', atk: 72, price: 520, desc: '人类可携带的反坦克武器' },
+  { id: 'laser_rifle', name: '诺亚克星激光枪', atk: 135, price: 1200, desc: '高能粒子束步枪，对机械特效' }
+];
+
+const TANK_CANNONS = [
+  { id: 'c37', name: '37mm战车炮', atk: 65, price: 0, desc: '初代轻型主炮' },
+  { id: 'c88', name: '88mm高射炮', atk: 130, price: 450, desc: '贯穿力极强的经典主炮' },
+  { id: 'c155', name: '155mm加农重炮', atk: 235, price: 1100, desc: '重型火力，一发入魂' },
+  { id: 'c220', name: '220mm盖亚主炮', atk: 390, price: 2400, desc: '传说级超重型攻城巨炮' }
+];
+
+const TANK_ENGINES = [
+  { id: 'e1', name: 'V4老式引擎', maxSp: 180, price: 0, desc: '基础载重装甲上限180' },
+  { id: 'e2', name: 'V8涡轮引擎', maxSp: 340, price: 400, desc: '装甲上限提升至340' },
+  { id: 'e3', name: 'V12双核引擎', maxSp: 560, price: 950, desc: '装甲上限提升至560' },
+  { id: 'e4', name: '诺亚反物质炉', maxSp: 920, price: 2100, desc: '终极动力，装甲上限920' }
+];
+
+const TANK_SE = [
+  { id: 'se1', name: '四联装飞弹舱', atk: 110, maxAmmo: 6, price: 0, desc: '齐射导弹群，威力不俗' },
+  { id: 'se2', name: 'S-龙卷风火箭巢', atk: 260, maxAmmo: 8, price: 850, desc: '大范围高爆弹幕' },
+  { id: 'se3', name: '激光卫星发射器', atk: 480, maxAmmo: 8, price: 1950, desc: '召唤轨道光束轰击' }
+];
+
+const BOUNTIES = [
+  {
+    id: 'water_ghost',
+    name: '赏金首·水鬼 (GHOST)',
+    reward: 650,
+    exp: 120,
+    hp: 260,
+    atk: 38,
+    def: 12,
+    location: '拉多镇北侧河滩废墟',
+    desc: '潜伏在河流浅滩的水陆两栖机械怪兽，发射高压水炮与鱼雷。',
+    color: '#209cee',
+    spriteType: 'water_ghost'
+  },
+  {
+    id: 'desert_turtle',
+    name: '赏金首·沙漠之舟 (CANNON TURTLE)',
+    reward: 1500,
+    exp: 280,
+    hp: 580,
+    atk: 68,
+    def: 28,
+    location: '东部炽热沙海',
+    desc: '背负双联装重炮的巨型装甲龟，外壳极其坚硬，需用大口径主炮轰穿！',
+    color: '#d87800',
+    spriteType: 'turtle'
+  }
+];
+
+const WILD_MONSTERS = [
+  { name: '废土变异犬', hp: 38, atk: 12, def: 2, exp: 14, gold: 28, spriteType: 'dog' },
+  { name: '杀人变形虫', hp: 52, atk: 16, def: 4, exp: 20, gold: 40, spriteType: 'slime' },
+  { name: '自走机枪炮台', hp: 95, atk: 26, def: 10, exp: 38, gold: 75, spriteType: 'turret' },
+  { name: '重装巡逻步行机', hp: 165, atk: 44, def: 18, exp: 68, gold: 140, spriteType: 'mech' },
+  { name: '诺亚近卫无人机', hp: 230, atk: 58, def: 22, exp: 95, gold: 210, spriteType: 'drone' }
+];
+
+/**
+ * ============================================================================
+ * 3. 大地图设计 (24 x 20 瓦片地图)
+ * ============================================================================
+ * 瓦片定义:
+ * 0: 荒野沙土 (可通行, 低遇敌)
+ * 1: 岩石山脉 (不可通行)
+ * 2: 废土河水 (不可通行)
+ * 3: 公路/石板路 (可通行, 不遇敌)
+ * 4: 浅滩/荒草 (可通行, 高遇敌)
+ * 5: 拉多镇入口
+ * 6: 战车洞窟(红狼号所在)
+ * 7: 赏金首1 - 水鬼坐标
+ * 8: 赏金首2 - 沙漠之舟坐标
+ * 9: 地狱门基地 (最终决战 NOAH)
+ */
+const MAP_W = 24;
+const MAP_H = 20;
+const WORLD_MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,0,0,0,1,1,2,2,2,0,0,0,4,4,4,0,0,1,1,9,1,1],
+  [1,6,3,3,0,0,0,2,2,2,2,0,0,4,4,4,4,0,0,3,3,3,1,1],
+  [1,0,0,3,0,0,2,2,7,2,0,0,0,0,4,4,0,0,3,3,0,0,1,1],
+  [1,0,0,3,3,3,2,2,0,0,0,1,1,0,0,0,0,3,3,0,0,0,1,1],
+  [1,0,0,0,0,3,0,2,0,0,1,1,1,1,0,0,3,3,0,0,4,4,1,1],
+  [1,0,4,4,0,3,0,0,0,0,0,1,1,0,0,3,3,0,0,4,4,4,1,1],
+  [1,0,4,4,3,3,3,3,0,0,0,0,0,0,3,3,0,0,0,4,8,4,1,1],
+  [1,0,0,0,3,0,0,3,3,3,0,0,0,3,3,0,0,0,0,4,4,4,1,1],
+  [1,1,0,0,3,0,0,0,0,3,3,3,3,3,0,0,1,1,0,0,0,0,1,1],
+  [1,1,0,3,3,0,0,0,0,3,0,0,0,0,0,1,1,1,1,0,0,0,1,1],
+  [1,0,0,3,0,0,4,4,0,3,0,0,0,0,0,0,1,1,0,0,0,0,1,1],
+  [1,0,0,3,3,3,4,4,0,3,3,3,0,0,0,0,0,0,0,0,2,2,1,1],
+  [1,0,0,0,0,3,0,0,0,0,0,3,0,0,4,4,0,0,0,2,2,2,1,1],
+  [1,0,5,3,3,3,0,0,0,0,0,3,3,3,4,4,0,0,2,2,2,2,1,1],
+  [1,0,0,0,0,0,0,0,1,1,0,0,0,3,0,0,0,2,2,2,2,2,1,1],
+  [1,0,0,0,0,0,0,1,1,1,1,0,0,3,3,3,0,0,2,2,2,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+/**
+ * ============================================================================
+ * 4. 游戏全局状态管理
+ * ============================================================================
+ */
+const state = {
+  screen: 'title', // title | world | town | battle | ending
+  player: {
+    x: 3,
+    y: 14,
+    dir: 'down',
+    lv: 1,
+    exp: 0,
+    nextExp: 40,
+    hp: 65,
+    maxHp: 65,
+    atk: 15,
+    def: 6,
+    gold: 350,
+    weaponIdx: 0,
+    potions: 3,
+    grenades: 2,
+    inTank: false
+  },
+  tank: {
+    obtained: false,
+    x: 1,
+    y: 2,
+    name: '红狼号 R-WOLF',
+    sp: 180,
+    maxSp: 180,
+    ammo: 18,
+    maxAmmo: 18,
+    seAmmo: 6,
+    maxSeAmmo: 6,
+    cannonIdx: 0,
+    engineIdx: 0,
+    seIdx: 0,
+    broken: false
+  },
+  defeatedBounties: [],
+  noahDefeated: false,
+  playTimeSeconds: 0,
+  stepCounter: 0,
+  dialogQueue: [],
+  dialogCallback: null,
+  battle: null,
+  animFrame: 0
+};
+
+// 记录默认初始状态快照，便于开新档重置
+const INITIAL_STATE_SNAPSHOT = JSON.stringify({
+  player: state.player,
+  tank: state.tank,
+  defeatedBounties: [],
+  noahDefeated: false,
+  playTimeSeconds: 0
+});
+
+/**
+ * ============================================================================
+ * 4.5 记忆中心：本地存储存档 / 读档系统 (3个独立存档位 + 自动存档)
+ * ============================================================================
+ */
+const SAVE_STORAGE_PREFIX = 'METAL_MAX_FC_SAVE_SLOT_';
+const PREF_STORAGE_KEY = 'METAL_MAX_FC_PREFS';
+
+function formatPlayTime(sec) {
+  const s = Math.floor(sec || 0);
+  const mins = Math.floor(s / 60);
+  const remSec = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
+}
+
+function getSaveSlotData(slotId) {
+  try {
+    const raw = localStorage.getItem(SAVE_STORAGE_PREFIX + slotId);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeSaveSlot(slotId, isAuto = false) {
+  try {
+    const now = new Date();
+    const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const payload = {
+      slotId,
+      isAuto,
+      savedAt: timeStr,
+      timestamp: Date.now(),
+      player: JSON.parse(JSON.stringify(state.player)),
+      tank: JSON.parse(JSON.stringify(state.tank)),
+      defeatedBounties: [...state.defeatedBounties],
+      noahDefeated: state.noahDefeated,
+      playTimeSeconds: state.playTimeSeconds
+    };
+    localStorage.setItem(SAVE_STORAGE_PREFIX + slotId, JSON.stringify(payload));
+    localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify({ muted: sfx.muted }));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function loadFromSaveSlot(slotId) {
+  const data = getSaveSlotData(slotId);
+  if (!data) return false;
+
+  state.player = JSON.parse(JSON.stringify(data.player));
+  state.tank = JSON.parse(JSON.stringify(data.tank));
+  state.defeatedBounties = Array.isArray(data.defeatedBounties) ? [...data.defeatedBounties] : [];
+  state.noahDefeated = !!data.noahDefeated;
+  state.playTimeSeconds = data.playTimeSeconds || 0;
+  state.battle = null;
+  state.stepCounter = 0;
+
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('ending-screen').style.display = 'none';
+  document.getElementById('battle-ui').style.display = 'none';
+  closeMenu();
+
+  state.screen = 'world';
+  updateHUD();
+  sfx.playBGM('field', true);
+  return true;
+}
+
+function deleteSaveSlot(slotId) {
+  try {
+    localStorage.removeItem(SAVE_STORAGE_PREFIX + slotId);
+  } catch (e) {}
+}
+
+function hasAnySave() {
+  return [1, 2, 3].some(id => getSaveSlotData(id) !== null);
+}
+
+function updateContinueButtonState() {
+  const btn = document.getElementById('btn-continue');
+  if (!btn) return;
+  if (hasAnySave()) {
+    btn.style.opacity = '1';
+    btn.disabled = false;
+  } else {
+    btn.style.opacity = '0.45';
+    btn.disabled = true;
+  }
+}
+
+// 打开记忆中心 / 存档读档界面 (mode: 'both' | 'save' | 'load')
+function openSaveLoadMenu(mode = 'both', returnToTown = false) {
+  if (state.screen === 'battle') {
+    showDialog('战斗中无法使用记忆磁带进行存档或读档！');
+    return;
+  }
+
+  const items = [];
+  const slots = [1, 2, 3];
+
+  slots.forEach(slotId => {
+    const data = getSaveSlotData(slotId);
+    const summary = data
+      ? `LV.${data.player.lv} | ${data.player.gold}G | ${data.tank.obtained ? (data.tank.broken ? '红狼号[大破]' : '红狼号') : '步行'} | 赏金${data.defeatedBounties.length}/2 (${data.savedAt})`
+      : '—— 空闲记忆磁带 ——';
+
+    if (mode === 'save' || mode === 'both') {
+      items.push({
+        label: `💾 写入存档位 ${slotId}：${summary}`,
+        action: () => {
+          if (writeSaveSlot(slotId, false)) {
+            sfx.sfxLevelUp();
+            updateContinueButtonState();
+            showDialog(`【存档位 ${slotId}】记录已成功写入记忆磁带！\n当前区域：${getLocationName(state.player.x, state.player.y)} (${state.player.x},${state.player.y})`, () => {
+              openSaveLoadMenu(mode, returnToTown);
+            });
+          } else {
+            showDialog('存档写入失败，请检查浏览器存储权限！');
+          }
+        }
+      });
+    }
+
+    if ((mode === 'load' || mode === 'both') && data) {
+      items.push({
+        label: `📂 读取存档位 ${slotId}：${summary} [时长 ${formatPlayTime(data.playTimeSeconds)}]`,
+        action: () => {
+          sfx.sfxConfirm();
+          if (loadFromSaveSlot(slotId)) {
+            showDialog(`成功读取【存档位 ${slotId}】的记忆记录！欢迎回到废土世界。`);
+          }
+        }
+      });
+    }
+  });
+
+  // 提供清除单个存档的入口
+  if (hasAnySave()) {
+    items.push({
+      label: '🗑️ 管理 / 删除旧存档记录',
+      action: () => openDeleteSaveMenu(mode, returnToTown)
+    });
+  }
+
+  items.push({
+    label: returnToTown ? '↩ 返回拉多镇菜单' : '↩ 关闭记忆中心',
+    action: () => {
+      if (returnToTown) openTownMenu();
+      else closeMenu();
+    }
+  });
+
+  const titleText = mode === 'load'
+    ? '记忆中心 - 选择要读取的档案'
+    : (returnToTown ? '拉多镇记忆中心 - 博士存档服务' : '系统记忆中心 - 存档与读档');
+  openMenu(titleText, items);
+}
+
+function openDeleteSaveMenu(prevMode, returnToTown) {
+  const items = [];
+  [1, 2, 3].forEach(slotId => {
+    const data = getSaveSlotData(slotId);
+    if (data) {
+      items.push({
+        label: `❌ 删除存档位 ${slotId} (LV.${data.player.lv} · ${data.savedAt})`,
+        action: () => {
+          deleteSaveSlot(slotId);
+          sfx.sfxSelect();
+          updateContinueButtonState();
+          showDialog(`已清除【存档位 ${slotId}】的记忆数据。`, () => {
+            openSaveLoadMenu(prevMode, returnToTown);
+          });
+        }
+      });
+    }
+  });
+  items.push({
+    label: '↩ 返回上一级',
+    action: () => openSaveLoadMenu(prevMode, returnToTown)
+  });
+  openMenu('记忆中心 - 删除存档确认', items);
+}
+
+/**
+ * ============================================================================
+ * 5. PIXEL ART 8-BIT 像素渲染引擎 (Canvas)
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const TILE_SIZE = 16;
+
+// 绘制像素风精灵辅助函数
+function drawPixelRect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+}
+
+// 绘制大地图瓦片
+function drawTile(type, px, py) {
+  switch (type) {
+    case 0: // 废土沙地
+      drawPixelRect(px, py, 16, 16, '#c89858');
+      drawPixelRect(px + 3, py + 4, 2, 1, '#a07038');
+      drawPixelRect(px + 11, py + 12, 2, 1, '#e0b878');
+      break;
+    case 1: // 岩石山脉
+      drawPixelRect(px, py, 16, 16, '#885828');
+      drawPixelRect(px + 2, py + 2, 12, 12, '#a87038');
+      drawPixelRect(px + 4, py + 1, 8, 4, '#d8a068');
+      drawPixelRect(px + 1, py + 12, 14, 4, '#583818');
+      break;
+    case 2: // 废土河水 (带动态波纹)
+      drawPixelRect(px, py, 16, 16, '#0058d8');
+      const waveOffset = Math.floor(state.animFrame / 20) % 2;
+      drawPixelRect(px + 2 + waveOffset * 2, py + 4, 5, 1, '#3cbcfc');
+      drawPixelRect(px + 8 - waveOffset * 2, py + 11, 5, 1, '#3cbcfc');
+      break;
+    case 3: // 公路
+      drawPixelRect(px, py, 16, 16, '#7c7c7c');
+      drawPixelRect(px + 1, py + 1, 14, 14, '#9c9c9c');
+      drawPixelRect(px + 7, py + 3, 2, 3, '#f8d878');
+      drawPixelRect(px + 7, py + 10, 2, 3, '#f8d878');
+      break;
+    case 4: // 危险荒草区
+      drawPixelRect(px, py, 16, 16, '#b88848');
+      drawPixelRect(px + 2, py + 3, 2, 4, '#488828');
+      drawPixelRect(px + 7, py + 8, 2, 5, '#306818');
+      drawPixelRect(px + 12, py + 4, 2, 4, '#58a838');
+      break;
+    case 5: // 拉多镇 (城镇建筑)
+      drawPixelRect(px, py, 16, 16, '#c89858');
+      drawPixelRect(px + 1, py + 4, 14, 11, '#d8d8d8');
+      drawPixelRect(px + 0, py + 2, 16, 4, '#d82800');
+      drawPixelRect(px + 6, py + 9, 4, 6, '#583818');
+      drawPixelRect(px + 2, py + 7, 3, 3, '#3cbcfc');
+      drawPixelRect(px + 11, py + 7, 3, 3, '#3cbcfc');
+      break;
+    case 6: // 战车回收洞窟
+      drawPixelRect(px, py, 16, 16, '#885828');
+      drawPixelRect(px + 2, py + 3, 12, 13, '#383838');
+      drawPixelRect(px + 4, py + 6, 8, 10, '#000000');
+      drawPixelRect(px + 5, py + 1, 6, 2, '#fc9838');
+      break;
+    case 7: // 赏金首：水鬼标记
+      drawTile(2, px, py);
+      if (!state.defeatedBounties.includes('water_ghost')) {
+        drawPixelRect(px + 4, py + 4, 8, 8, '#00e8d8');
+        drawPixelRect(px + 5, py + 6, 2, 2, '#ff0000');
+        drawPixelRect(px + 9, py + 6, 2, 2, '#ff0000');
+      }
+      break;
+    case 8: // 赏金首：沙漠之舟标记
+      drawTile(4, px, py);
+      if (!state.defeatedBounties.includes('desert_turtle')) {
+        drawPixelRect(px + 2, py + 4, 12, 9, '#a85000');
+        drawPixelRect(px + 4, py + 2, 8, 3, '#fc9838');
+        drawPixelRect(px + 12, py + 6, 4, 2, '#ffffff');
+      }
+      break;
+    case 9: // 地狱门基地 (NOAH)
+      drawPixelRect(px, py, 16, 16, '#383838');
+      drawPixelRect(px + 1, py + 1, 14, 14, '#686878');
+      drawPixelRect(px + 3, py + 3, 10, 10, '#181820');
+      // 诺亚红色电子眼
+      const eyeBlink = Math.floor(state.animFrame / 15) % 2 === 0;
+      drawPixelRect(px + 5, py + 6, 6, 3, eyeBlink ? '#ff1800' : '#980000');
+      drawPixelRect(px + 7, py + 7, 2, 1, '#ffffff');
+      break;
+  }
+}
+
+// 绘制红色经典战车 (地图小图标)
+function drawMapTank(px, py, dir = 'right') {
+  // 履带
+  drawPixelRect(px + 1, py + 11, 14, 4, '#222222');
+  drawPixelRect(px + 2, py + 12, 2, 2, '#888888');
+  drawPixelRect(px + 7, py + 12, 2, 2, '#888888');
+  drawPixelRect(px + 12, py + 12, 2, 2, '#888888');
+  // 红色车身
+  drawPixelRect(px + 2, py + 6, 12, 5, '#d82800');
+  drawPixelRect(px + 4, py + 3, 7, 3, '#f83800');
+  // 炮管
+  if (dir === 'left') {
+    drawPixelRect(px + 0, py + 4, 5, 2, '#e8e8e8');
+  } else {
+    drawPixelRect(px + 10, py + 4, 6, 2, '#e8e8e8');
+  }
+}
+
+// 绘制主角猎人 (地图小图标)
+function drawMapHuman(px, py) {
+  // 红色护目镜与头发
+  drawPixelRect(px + 5, py + 2, 6, 4, '#d82800');
+  drawPixelRect(px + 5, py + 5, 6, 4, '#f8b878');
+  drawPixelRect(px + 6, py + 5, 4, 1, '#3cbcfc'); // 护目镜
+  // 蓝色猎人夹克
+  drawPixelRect(px + 4, py + 9, 8, 4, '#0058d8');
+  // 腿部
+  const step = Math.floor(state.animFrame / 12) % 2;
+  drawPixelRect(px + 5, py + 13, 2, 3 - step, '#222');
+  drawPixelRect(px + 9, py + 13, 2, 2 + step, '#222');
+}
+
+// 渲染大地图画面
+function renderWorld() {
+  drawPixelRect(0, 0, 320, 240, '#000');
+
+  // 摄像机居中跟随玩家 (视口 20 x 15 瓦片)
+  const viewW = 20;
+  const viewH = 15;
+  let camX = state.player.x - Math.floor(viewW / 2);
+  let camY = state.player.y - Math.floor(viewH / 2);
+  camX = Math.max(0, Math.min(MAP_W - viewW, camX));
+  camY = Math.max(0, Math.min(MAP_H - viewH, camY));
+
+  for (let y = 0; y < viewH; y++) {
+    for (let x = 0; x < viewW; x++) {
+      const mx = camX + x;
+      const my = camY + y;
+      drawTile(WORLD_MAP[my][mx], x * TILE_SIZE, y * TILE_SIZE);
+    }
+  }
+
+  // 如果已获得战车但未乘车，在战车停放位置绘制战车
+  if (state.tank.obtained && !state.player.inTank) {
+    const tx = (state.tank.x - camX) * TILE_SIZE;
+    const ty = (state.tank.y - camY) * TILE_SIZE;
+    if (tx >= 0 && tx < 320 && ty >= 0 && ty < 240) {
+      drawMapTank(tx, ty, 'right');
+    }
+  }
+
+  // 绘制主角(乘车或步行)
+  const px = (state.player.x - camX) * TILE_SIZE;
+  const py = (state.player.y - camY) * TILE_SIZE;
+  if (state.player.inTank) {
+    drawMapTank(px, py, state.player.dir);
+  } else {
+    drawMapHuman(px, py);
+  }
+
+  // 底部坐标提示条
+  drawPixelRect(4, 224, 152, 13, 'rgba(0,0,0,0.75)');
+  ctx.fillStyle = '#fff';
+  ctx.font = '9px monospace';
+  const locName = getLocationName(state.player.x, state.player.y);
+  ctx.fillText(`区域: ${locName} (${state.player.x},${state.player.y})`, 8, 233);
+}
+
+// 渲染战斗画面 (经典FC上方怪物大立绘 + 战车/猎人侧影)
+function renderBattle() {
+  // 背景天空与地面
+  const isBoss = state.battle && state.battle.isNoah;
+  drawPixelRect(0, 0, 320, 135, isBoss ? '#180408' : '#101830');
+  drawPixelRect(0, 110, 320, 45, isBoss ? '#301018' : '#785028');
+
+  // 远景废土山脉/基地网格
+  ctx.strokeStyle = isBoss ? '#681020' : '#283858';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 320; i += 24) {
+    ctx.beginPath();
+    ctx.moveTo(i, 35);
+    ctx.lineTo(i, 110);
+    ctx.stroke();
+  }
+
+  if (!state.battle) return;
+  const enemy = state.battle.enemy;
+
+  // 绘制怪物精细8-bit像素大立绘 (居中在 x=160, y=75)
+  const shakeX = state.battle.enemyShake > 0 ? (Math.random() * 8 - 4) : 0;
+  if (state.battle.enemyShake > 0) state.battle.enemyShake--;
+  drawBattleEnemySprite(enemy.spriteType, 160 + shakeX, 72, state.battle.noahPhase || 1);
+
+  // 怪物名称与血条框
+  drawPixelRect(85, 36, 150, 22, 'rgba(0,0,0,0.85)');
+  ctx.strokeStyle = '#fff';
+  ctx.strokeRect(85, 36, 150, 22);
+  ctx.fillStyle = isBoss ? '#ff5858' : '#fc9838';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText(enemy.name, 91, 47);
+
+  // HP 进度条
+  const hpPct = Math.max(0, enemy.hp / enemy.maxHp);
+  drawPixelRect(91, 51, 138, 4, '#444');
+  drawPixelRect(91, 51, 138 * hpPct, 4, hpPct > 0.3 ? '#58f898' : '#ff3838');
+
+  // 左下角绘制我方参战单位 (战车或人类)
+  const pShake = state.battle.playerShake > 0 ? (Math.random() * 6 - 3) : 0;
+  if (state.battle.playerShake > 0) state.battle.playerShake--;
+
+  if (state.player.inTank && !state.tank.broken) {
+    drawBattleTankSprite(38 + pShake, 102);
+  } else {
+    drawBattleHumanSprite(48 + pShake, 106);
+  }
+}
+
+// 战斗画面：红色战车侧视图 (大比例像素画)
+function drawBattleTankSprite(x, y) {
+  // 履带底盘
+  drawPixelRect(x, y + 20, 48, 9, '#222');
+  for (let i = 0; i < 6; i++) {
+    drawPixelRect(x + 3 + i * 7, y + 22, 4, 5, '#777');
+  }
+  // 红色装甲车体
+  drawPixelRect(x + 4, y + 10, 40, 10, '#d82800');
+  drawPixelRect(x + 8, y + 12, 32, 3, '#ff6848');
+  // 炮塔
+  drawPixelRect(x + 12, y + 2, 22, 8, '#b81800');
+  drawPixelRect(x + 16, y + 0, 10, 3, '#fc9838'); // 舱盖
+  // 长身管主炮
+  drawPixelRect(x + 34, y + 4, 24, 4, '#d8d8d8');
+  drawPixelRect(x + 54, y + 3, 5, 6, '#888');
+}
+
+// 战斗画面：猎人侧视图
+function drawBattleHumanSprite(x, y) {
+  drawPixelRect(x + 6, y, 10, 6, '#d82800'); // 红发
+  drawPixelRect(x + 6, y + 6, 10, 6, '#f8b878'); // 脸
+  drawPixelRect(x + 12, y + 6, 5, 2, '#3cbcfc'); // 护目镜
+  drawPixelRect(x + 4, y + 12, 14, 10, '#0058d8'); // 夹克
+  drawPixelRect(x + 14, y + 14, 14, 3, '#ccc'); // 武器
+  drawPixelRect(x + 6, y + 22, 4, 6, '#222');
+  drawPixelRect(x + 12, y + 22, 4, 6, '#222');
+}
+
+// 战斗画面：各类怪物与诺亚大立绘
+function drawBattleEnemySprite(type, cx, cy, phase = 1) {
+  if (type === 'dog') {
+    drawPixelRect(cx - 18, cy, 36, 16, '#885838');
+    drawPixelRect(cx - 24, cy - 8, 14, 12, '#a86840');
+    drawPixelRect(cx - 22, cy - 5, 3, 3, '#ff0000');
+    drawPixelRect(cx - 14, cy + 16, 5, 10, '#684020');
+    drawPixelRect(cx + 10, cy + 16, 5, 10, '#684020');
+  } else if (type === 'slime') {
+    drawPixelRect(cx - 20, cy - 6, 40, 26, '#38b848');
+    drawPixelRect(cx - 14, cy - 14, 28, 10, '#58e868');
+    drawPixelRect(cx - 10, cy - 2, 5, 5, '#fff');
+    drawPixelRect(cx + 5, cy - 2, 5, 5, '#fff');
+    drawPixelRect(cx - 8, cy, 2, 2, '#000');
+    drawPixelRect(cx + 7, cy, 2, 2, '#000');
+  } else if (type === 'turret') {
+    drawPixelRect(cx - 22, cy + 10, 44, 14, '#555');
+    drawPixelRect(cx - 14, cy - 8, 28, 18, '#8898a8');
+    drawPixelRect(cx - 32, cy - 4, 18, 5, '#d82800');
+    drawPixelRect(cx - 4, cy - 4, 8, 4, '#ff0000');
+  } else if (type === 'mech' || type === 'drone') {
+    drawPixelRect(cx - 24, cy - 16, 48, 32, type === 'drone' ? '#284888' : '#687868');
+    drawPixelRect(cx - 16, cy - 8, 32, 8, '#111');
+    drawPixelRect(cx - 8, cy - 6, 16, 4, '#ff2800');
+    drawPixelRect(cx - 32, cy - 4, 8, 18, '#aaa');
+    drawPixelRect(cx + 24, cy - 4, 8, 18, '#aaa');
+  } else if (type === 'water_ghost') {
+    // 赏金首：水鬼
+    drawPixelRect(cx - 28, cy - 14, 56, 30, '#0078c8');
+    drawPixelRect(cx - 20, cy - 22, 40, 12, '#20a8f8');
+    drawPixelRect(cx - 14, cy - 12, 8, 6, '#ffff00');
+    drawPixelRect(cx + 6, cy - 12, 8, 6, '#ffff00');
+    drawPixelRect(cx - 36, cy - 6, 12, 6, '#ccc');
+    drawPixelRect(cx + 24, cy - 6, 12, 6, '#ccc');
+    drawPixelRect(cx - 22, cy + 16, 44, 8, '#004888');
+  } else if (type === 'turtle') {
+    // 赏金首：沙漠之舟
+    drawPixelRect(cx - 36, cy - 12, 72, 28, '#b86018');
+    drawPixelRect(cx - 28, cy - 20, 56, 10, '#e88828');
+    // 双联装背炮
+    drawPixelRect(cx - 44, cy - 18, 22, 5, '#ddd');
+    drawPixelRect(cx - 40, cy - 11, 22, 5, '#ddd');
+    // 龟首
+    drawPixelRect(cx - 46, cy + 2, 14, 12, '#488838');
+    drawPixelRect(cx - 43, cy + 4, 3, 3, '#ff0000');
+    drawPixelRect(cx - 26, cy + 16, 12, 10, '#386828');
+    drawPixelRect(cx + 14, cy + 16, 12, 10, '#386828');
+  } else if (type === 'noah') {
+    // 最终BOSS：超级电脑 诺亚 (NOAH)
+    const coreColor = phase === 1 ? '#2858a8' : '#b81828';
+    // 巨型主机框架
+    drawPixelRect(cx - 56, cy - 30, 112, 58, '#282c38');
+    drawPixelRect(cx - 50, cy - 24, 100, 46, coreColor);
+    // 两侧数据塔
+    drawPixelRect(cx - 66, cy - 22, 12, 48, '#586070');
+    drawPixelRect(cx + 54, cy - 22, 12, 48, '#586070');
+    // 中央诺亚全知之眼
+    drawPixelRect(cx - 22, cy - 14, 44, 22, '#08080c');
+    const pulse = Math.sin(state.animFrame * 0.2) * 3;
+    drawPixelRect(cx - 14 - pulse/2, cy - 8, 28 + pulse, 10, phase === 1 ? '#00f8ff' : '#ff1800');
+    drawPixelRect(cx - 4, cy - 6, 8, 6, '#ffffff');
+    // 底部等离子炮口
+    drawPixelRect(cx - 32, cy + 16, 14, 12, '#888');
+    drawPixelRect(cx + 18, cy + 16, 14, 12, '#888');
+  }
+}
+
+/**
+ * ============================================================================
+ * 6. 探索、事件触发、城镇商店与乘降逻辑
+ * ============================================================================
+ */
+function getLocationName(x, y) {
+  const t = WORLD_MAP[y][x];
+  if (t === 5) return '拉多镇';
+  if (t === 6) return '战车洞窟';
+  if (t === 9) return '地狱门基地';
+  if (x > 14 && y >= 5 && y <= 9) return '炽热沙海';
+  if (y <= 5 && x >= 6 && x <= 11) return '北侧河滩';
+  return '大破坏废土';
+}
+
+function showDialog(lines, callback = null) {
+  state.dialogQueue = Array.isArray(lines) ? [...lines] : [lines];
+  state.dialogCallback = callback;
+  const box = document.getElementById('dialog-box');
+  box.style.display = 'flex';
+  advanceDialog();
+}
+
+function advanceDialog() {
+  const box = document.getElementById('dialog-box');
+  if (state.dialogQueue.length === 0) {
+    box.style.display = 'none';
+    if (state.dialogCallback) {
+      const cb = state.dialogCallback;
+      state.dialogCallback = null;
+      cb();
+    }
+    return;
+  }
+  sfx.sfxSelect();
+  document.getElementById('dialog-text').textContent = state.dialogQueue.shift();
+}
+
+function updateHUD() {
+  const p = state.player;
+  const t = state.tank;
+  document.getElementById('hud-lv').textContent = `LV.${p.lv}`;
+  document.getElementById('hud-gold').textContent = `${p.gold}G`;
+  document.getElementById('hud-hp').textContent = `${p.hp}/${p.maxHp}`;
+  document.getElementById('hud-hp').className = p.hp < p.maxHp * 0.3 ? 'c-red' : 'c-green';
+  document.getElementById('hud-mode').textContent = p.inTank ? '乘车中' : '步行';
+
+  if (t.obtained) {
+    document.getElementById('hud-tank-name').textContent = t.name;
+    document.getElementById('hud-tank-status').textContent = t.broken ? '大破!' : (p.inTank ? '驾驶中' : '待机');
+    document.getElementById('hud-tank-status').className = t.broken ? 'c-red' : 'c-cyan';
+    document.getElementById('hud-sp').textContent = `${t.sp}/${t.maxSp}`;
+    document.getElementById('hud-sp').className = t.sp < t.maxSp * 0.3 ? 'c-red' : 'c-green';
+    document.getElementById('hud-ammo').textContent = `${t.ammo} / SE:${t.seAmmo}`;
+  } else {
+    document.getElementById('hud-tank-name').textContent = '未发现战车';
+    document.getElementById('hud-tank-status').textContent = '探索北方洞窟';
+    document.getElementById('hud-sp').textContent = '--/--';
+    document.getElementById('hud-ammo').textContent = '--';
+  }
+}
+
+// 乘降战车系统
+function toggleTankBoard() {
+  if (state.screen !== 'world' || state.dialogQueue.length > 0) return;
+  const p = state.player;
+  const t = state.tank;
+
+  if (!t.obtained) {
+    showDialog('你还没有获得属于自己的战车！\n听说拉多镇西北方的战车洞窟里沉睡着一辆红色战车。');
+    return;
+  }
+
+  if (p.inTank) {
+    // 下车
+    p.inTank = false;
+    t.x = p.x;
+    t.y = p.y;
+    sfx.sfxBoard();
+    updateHUD();
+    showDialog('你打开舱盖跳下了战车。现在处于人类步行状态！');
+  } else {
+    // 上车检查位置与是否大破
+    if (p.x !== t.x || p.y !== t.y) {
+      showDialog(`战车停放在坐标 (${t.x}, ${t.y})，请走到战车旁再乘车！`);
+      return;
+    }
+    if (t.broken || t.sp <= 0) {
+      showDialog('战车处于【大破】状态，引擎无法启动！\n请步行返回拉多镇的战车修理店进行大修。');
+      return;
+    }
+    p.inTank = true;
+    sfx.sfxBoard();
+    updateHUD();
+    showDialog('“轰隆隆——！”\n引擎点火成功！你驾驶着红狼号战车准备出发！');
+  }
+}
+
+// 移动逻辑
+function movePlayer(dx, dy) {
+  if (state.screen !== 'world') return;
+  if (document.getElementById('dialog-box').style.display === 'flex') return;
+  if (document.getElementById('menu-overlay').style.display === 'flex') return;
+
+  if (dx < 0) state.player.dir = 'left';
+  if (dx > 0) state.player.dir = 'right';
+  if (dy < 0) state.player.dir = 'up';
+  if (dy > 0) state.player.dir = 'down';
+
+  const nx = state.player.x + dx;
+  const ny = state.player.y + dy;
+  if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) return;
+
+  const tile = WORLD_MAP[ny][nx];
+  // 山脉(1)和河水(2)不可通行
+  if (tile === 1 || tile === 2) {
+    return;
+  }
+
+  state.player.x = nx;
+  state.player.y = ny;
+  if (state.player.inTank) {
+    state.tank.x = nx;
+    state.tank.y = ny;
+  }
+
+  checkTileEvent(nx, ny, tile);
+}
+
+// 检查踩踏事件
+function checkTileEvent(x, y, tile) {
+  // 1. 拉多镇入口
+  if (tile === 5) {
+    sfx.playBGM('town');
+    openTownMenu();
+    return;
+  }
+
+  // 2. 战车回收洞窟 (获得第一辆战车)
+  if (tile === 6) {
+    if (!state.tank.obtained) {
+      state.tank.obtained = true;
+      state.tank.x = x;
+      state.tank.y = y;
+      state.player.inTank = true;
+      sfx.sfxLevelUp();
+      updateHUD();
+      showDialog([
+        '你在洞窟深处拨开尘土，发现了一辆涂装鲜红的经典战车！',
+        '车身上印着“R-WOLF”的徽记，引擎依然完好！',
+        '【获得了红色战车：红狼号！】\n已自动乘入驾驶舱，现在可以使用主炮和副炮战斗了！'
+      ]);
+    } else {
+      showDialog('战车洞窟里空荡荡的，只剩下当年留下的履带印迹。');
+    }
+    return;
+  }
+
+  // 3. 赏金首1：水鬼
+  if (tile === 7 && !state.defeatedBounties.includes('water_ghost')) {
+    const b = BOUNTIES[0];
+    showDialog([
+      '平静的河滩突然掀起巨浪！一个巨大的水陆两栖机械怪物浮出水面！',
+      `通缉令目标：【${b.name}】出现！`
+    ], () => {
+      startBattle({ ...b, maxHp: b.hp, isBounty: true });
+    });
+    return;
+  }
+
+  // 4. 赏金首2：沙漠之舟
+  if (tile === 8 && !state.defeatedBounties.includes('desert_turtle')) {
+    const b = BOUNTIES[1];
+    showDialog([
+      '黄沙剧烈震动，一座移动的钢铁堡垒从沙丘后缓缓驶出！',
+      `通缉令目标：【${b.name}】拦住了去路！`
+    ], () => {
+      startBattle({ ...b, maxHp: b.hp, isBounty: true });
+    });
+    return;
+  }
+
+  // 5. 地狱门基地：最终BOSS 诺亚 (NOAH)
+  if (tile === 9) {
+    showDialog([
+      '你踏入了人类禁区——【地球救济中心 · 地狱门】！',
+      '大厅中央的巨型量子主机亮起刺眼的红光，冰冷的电子音回荡在空气中：',
+      '“愚蠢的虫子……为了保护地球生态，必须清除人类文明！”',
+      '【最终决战：超级计算机 诺亚 (NOAH)】！'
+    ], () => {
+      startBattle({
+        id: 'noah',
+        name: '超级电脑 诺亚 (防御形态)',
+        hp: 850,
+        maxHp: 850,
+        atk: 82,
+        def: 35,
+        exp: 999,
+        gold: 5000,
+        spriteType: 'noah',
+        isNoah: true,
+        noahPhase: 1
+      });
+    });
+    return;
+  }
+
+  // 6. 荒野随机遇敌 (公路tile===3不遇敌)
+  if (tile === 0 || tile === 4) {
+    state.stepCounter++;
+    const rate = tile === 4 ? 0.24 : 0.12;
+    if (state.stepCounter > 3 && Math.random() < rate) {
+      state.stepCounter = 0;
+      triggerRandomEncounter(x, y);
+    }
+  }
+}
+
+function triggerRandomEncounter(x, y) {
+  // 根据离拉多镇的距离决定怪物强度
+  const dist = Math.abs(x - 2) + Math.abs(y - 14);
+  let pool = [WILD_MONSTERS[0], WILD_MONSTERS[1]];
+  if (dist > 10) pool = [WILD_MONSTERS[1], WILD_MONSTERS[2], WILD_MONSTERS[3]];
+  if (dist > 18) pool = [WILD_MONSTERS[3], WILD_MONSTERS[4]];
+
+  const template = pool[Math.floor(Math.random() * pool.length)];
+  startBattle({
+    ...template,
+    maxHp: template.hp,
+    isBounty: false,
+    isNoah: false
+  });
+}
+
+/**
+ * ============================================================================
+ * 7. 拉多镇设施菜单 (宿屋、战车修理补给、武器改造店、猎人办事处)
+ * ============================================================================
+ */
+function openTownMenu() {
+  openMenu('拉多镇 - 废土补给站', [
+    {
+      label: '🏨 猎人宿屋 (恢复人类全满HP - 20G)',
+      action: () => {
+        if (state.player.gold < 20) return showDialog('老板：抱歉，住宿需要 20G！');
+        state.player.gold -= 20;
+        state.player.hp = state.player.maxHp;
+        sfx.sfxHeal();
+        updateHUD();
+        showDialog('好好睡了一觉，人类体力 HP 已完全恢复！');
+      }
+    },
+    {
+      label: '🔧 战车修理店 (补满装甲SP & 炮弹/SE弹药)',
+      action: () => {
+        if (!state.tank.obtained) return showDialog('技师：你还没战车呢！去镇子西北方的洞窟看看吧。');
+        const cost = state.tank.broken ? 120 : 50;
+        if (state.player.gold < cost) return showDialog(`技师：全套补给与装甲修复需要 ${cost}G！`);
+        state.player.gold -= cost;
+        state.tank.sp = state.tank.maxSp;
+        state.tank.ammo = state.tank.maxAmmo;
+        state.tank.seAmmo = state.tank.maxSeAmmo;
+        state.tank.broken = false;
+        sfx.sfxHeal();
+        updateHUD();
+        showDialog(`技师：当当当！装甲SP已补满至 ${state.tank.maxSp}，主炮弹与SE飞弹全部装填完毕！(花费 ${cost}G)`);
+      }
+    },
+    {
+      label: '🔫 人类武器与道具店',
+      action: () => openHumanShop()
+    },
+    {
+      label: '🛡️ 战车炮械与引擎改造屋',
+      action: () => openTankShop()
+    },
+    {
+      label: '📜 猎人办事处 (查看赏金首情报)',
+      action: () => openBountyList()
+    },
+    {
+      label: '💾 记忆中心 (记录冒险进度 / 读取存档)',
+      action: () => openSaveLoadMenu('both', true)
+    },
+    {
+      label: '🚪 离开城镇，前往废土',
+      action: () => {
+        closeMenu();
+        sfx.playBGM('field');
+      }
+    }
+  ]);
+}
+
+function openHumanShop() {
+  const items = [];
+  HUMAN_WEAPONS.forEach((w, idx) => {
+    if (idx > state.player.weaponIdx) {
+      items.push({
+        label: `购买【${w.name}】 攻击+${w.atk} (${w.price}G)`,
+        action: () => {
+          if (state.player.gold < w.price) return showDialog('金钱不足！');
+          state.player.gold -= w.price;
+          state.player.weaponIdx = idx;
+          sfx.sfxConfirm();
+          updateHUD();
+          showDialog(`装备了【${w.name}】！${w.desc}`);
+          openHumanShop();
+        }
+      });
+    }
+  });
+  items.push({
+    label: '💊 购买回复胶囊 (+80 HP) - 35G',
+    action: () => {
+      if (state.player.gold < 35) return showDialog('金钱不足！');
+      state.player.gold -= 35;
+      state.player.potions++;
+      sfx.sfxConfirm();
+      updateHUD();
+      showDialog(`购买了回复胶囊！当前持有: ${state.player.potions}个`);
+    }
+  });
+  items.push({
+    label: '💣 购买破甲手雷 (固定伤害90) - 60G',
+    action: () => {
+      if (state.player.gold < 60) return showDialog('金钱不足！');
+      state.player.gold -= 60;
+      state.player.grenades++;
+      sfx.sfxConfirm();
+      updateHUD();
+      showDialog(`购买了破甲手雷！当前持有: ${state.player.grenades}个`);
+    }
+  });
+  items.push({ label: '↩ 返回城镇菜单', action: () => openTownMenu() });
+  openMenu('人类武器与道具店', items);
+}
+
+function openTankShop() {
+  if (!state.tank.obtained) {
+    showDialog('改造师：没有战车可没法改造啊！快去西北洞窟找找吧。');
+    return;
+  }
+  const items = [];
+  // 主炮升级
+  const nextCannon = TANK_CANNONS[state.tank.cannonIdx + 1];
+  if (nextCannon) {
+    items.push({
+      label: `升级主炮 →【${nextCannon.name}】 威力${nextCannon.atk} (${nextCannon.price}G)`,
+      action: () => {
+        if (state.player.gold < nextCannon.price) return showDialog('金钱不足！');
+        state.player.gold -= nextCannon.price;
+        state.tank.cannonIdx++;
+        sfx.sfxConfirm();
+        updateHUD();
+        showDialog(`主炮已改造为【${nextCannon.name}】！`);
+        openTankShop();
+      }
+    });
+  }
+  // 引擎升级
+  const nextEngine = TANK_ENGINES[state.tank.engineIdx + 1];
+  if (nextEngine) {
+    items.push({
+      label: `升级引擎 →【${nextEngine.name}】 装甲上限${nextEngine.maxSp} (${nextEngine.price}G)`,
+      action: () => {
+        if (state.player.gold < nextEngine.price) return showDialog('金钱不足！');
+        state.player.gold -= nextEngine.price;
+        state.tank.engineIdx++;
+        state.tank.maxSp = nextEngine.maxSp;
+        state.tank.sp = nextEngine.maxSp;
+        sfx.sfxConfirm();
+        updateHUD();
+        showDialog(`引擎已更换为【${nextEngine.name}】，装甲上限提升至 ${nextEngine.maxSp}！`);
+        openTankShop();
+      }
+    });
+  }
+  // S-E 特殊武器升级
+  const nextSE = TANK_SE[state.tank.seIdx + 1];
+  if (nextSE) {
+    items.push({
+      label: `升级S-E →【${nextSE.name}】 威力${nextSE.atk} (${nextSE.price}G)`,
+      action: () => {
+        if (state.player.gold < nextSE.price) return showDialog('金钱不足！');
+        state.player.gold -= nextSE.price;
+        state.tank.seIdx++;
+        state.tank.maxSeAmmo = nextSE.maxAmmo;
+        state.tank.seAmmo = nextSE.maxAmmo;
+        sfx.sfxConfirm();
+        updateHUD();
+        showDialog(`特殊武器已换装【${nextSE.name}】！`);
+        openTankShop();
+      }
+    });
+  }
+  if (items.length === 0) {
+    items.push({ label: '★ 你的战车已全部改造至顶级配置！', action: () => {} });
+  }
+  items.push({ label: '↩ 返回城镇菜单', action: () => openTownMenu() });
+  openMenu('战车炮械与引擎改造屋', items);
+}
+
+function openBountyList() {
+  const items = BOUNTIES.map(b => {
+    const done = state.defeatedBounties.includes(b.id);
+    return {
+      label: `${done ? '✅ [已击破]' : '🎯 [通缉中]'} ${b.name} - 赏金 ${b.reward}G`,
+      action: () => {
+        showDialog(`${b.name}\n出没地点：${b.location}\n情报：${b.desc}`);
+      }
+    };
+  });
+  items.push({
+    label: '⚠️ 最终目标：超级电脑 诺亚 (地狱门坐标 21,1)',
+    action: () => {
+      showDialog('地狱门位于地图东北角(21,1)。建议将主炮与引擎改造至高级后再前往决战！');
+    }
+  });
+  items.push({ label: '↩ 关闭通缉令', action: () => closeMenu() });
+  openMenu('猎人公会 - 赏金首通缉令', items);
+}
+
+// 通用菜单渲染与键盘选择支持
+let currentMenuItems = [];
+let menuIndex = 0;
+
+function openMenu(title, items) {
+  currentMenuItems = items;
+  menuIndex = 0;
+  document.getElementById('menu-title').textContent = title;
+  renderMenuItems();
+  document.getElementById('menu-overlay').style.display = 'flex';
+}
+
+function renderMenuItems() {
+  const container = document.getElementById('menu-content');
+  container.innerHTML = '';
+  currentMenuItems.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'menu-item' + (idx === menuIndex ? ' active' : '');
+    div.textContent = item.label;
+    div.onclick = () => {
+      sfx.sfxConfirm();
+      item.action();
+    };
+    container.appendChild(div);
+  });
+}
+
+function closeMenu() {
+  document.getElementById('menu-overlay').style.display = 'none';
+  if (state.screen === 'world') {
+    sfx.playBGM('field');
+  }
+}
+
+/**
+ * ============================================================================
+ * 8. 回合制战斗系统 (战车指令 vs 人类指令 & 诺亚多阶段决战)
+ * ============================================================================
+ */
+function startBattle(enemyData) {
+  state.screen = 'battle';
+  state.battle = {
+    enemy: enemyData,
+    isNoah: !!enemyData.isNoah,
+    noahPhase: enemyData.noahPhase || 1,
+    turnLock: false,
+    enemyShake: 0,
+    playerShake: 0
+  };
+
+  sfx.playBGM(enemyData.isNoah ? 'boss' : 'battle');
+  document.getElementById('battle-ui').style.display = 'grid';
+  setBattleLog(`遭遇了 ${enemyData.name}！\n请选择战斗指令：`);
+  renderBattleCommands();
+}
+
+function setBattleLog(text) {
+  document.getElementById('battle-log').textContent = text;
+}
+
+function renderBattleCommands() {
+  const cmdBox = document.getElementById('battle-commands');
+  cmdBox.innerHTML = '';
+  const p = state.player;
+  const t = state.tank;
+  const inTank = p.inTank && !t.broken;
+
+  let cmds = [];
+  if (inTank) {
+    const cannon = TANK_CANNONS[t.cannonIdx];
+    const se = TANK_SE[t.seIdx];
+    cmds = [
+      {
+        label: `主炮 (${t.ammo})`,
+        disabled: t.ammo <= 0,
+        fn: () => playerAttack('cannon', cannon.name, cannon.atk)
+      },
+      {
+        label: '副炮机枪',
+        disabled: false,
+        fn: () => playerAttack('mg', '7.7mm车载机枪', 32 + p.lv * 4)
+      },
+      {
+        label: `S-E (${t.seAmmo})`,
+        disabled: t.seAmmo <= 0,
+        fn: () => playerAttack('se', se.name, se.atk)
+      },
+      {
+        label: '下车/撤退',
+        disabled: false,
+        fn: () => handleEscapeOrDismount()
+      }
+    ];
+  } else {
+    const weapon = HUMAN_WEAPONS[p.weaponIdx];
+    cmds = [
+      {
+        label: `${weapon.name.slice(0,4)}攻击`,
+        disabled: false,
+        fn: () => playerAttack('human', weapon.name, p.atk + weapon.atk)
+      },
+      {
+        label: `胶囊 (${p.potions})`,
+        disabled: p.potions <= 0,
+        fn: () => usePotion()
+      },
+      {
+        label: `手雷 (${p.grenades})`,
+        disabled: p.grenades <= 0,
+        fn: () => useGrenade()
+      },
+      {
+        label: '逃跑',
+        disabled: state.battle.isNoah,
+        fn: () => tryEscape()
+      }
+    ];
+  }
+
+  cmds.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'cmd-btn';
+    btn.textContent = c.label;
+    btn.disabled = c.disabled || state.battle.turnLock;
+    btn.onclick = () => {
+      if (state.battle.turnLock) return;
+      c.fn();
+    };
+    cmdBox.appendChild(btn);
+  });
+}
+
+function playerAttack(type, weaponName, basePower) {
+  state.battle.turnLock = true;
+  renderBattleCommands();
+
+  const enemy = state.battle.enemy;
+  if (type === 'cannon') {
+    state.tank.ammo--;
+    sfx.sfxCannon();
+  } else if (type === 'se') {
+    state.tank.seAmmo--;
+    sfx.sfxLaser();
+  } else if (type === 'mg') {
+    sfx.sfxMachineGun();
+  } else {
+    sfx.sfxConfirm();
+  }
+
+  updateHUD();
+
+  // 计算伤害 (加入暴击与随机浮动)
+  const isCrit = Math.random() < 0.16;
+  const rawDmg = Math.max(4, Math.floor((basePower - enemy.def * 0.6) * (0.9 + Math.random() * 0.25)));
+  const finalDmg = isCrit ? Math.floor(rawDmg * 1.5) : rawDmg;
+
+  enemy.hp = Math.max(0, enemy.hp - finalDmg);
+  state.battle.enemyShake = 14;
+
+  let msg = `使用【${weaponName}】开火！\n`;
+  if (isCrit) msg += '★ 会心一击！';
+  msg += `对 ${enemy.name} 造成 ${finalDmg} 点伤害！`;
+  setBattleLog(msg);
+
+  setTimeout(() => {
+    if (enemy.hp <= 0) {
+      handleEnemyDefeated();
+    } else {
+      enemyTurn();
+    }
+  }, 1100);
+}
+
+function usePotion() {
+  state.battle.turnLock = true;
+  renderBattleCommands();
+  state.player.potions--;
+  const heal = 85;
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
+  sfx.sfxHeal();
+  updateHUD();
+  setBattleLog(`使用了回复胶囊！\n雷班的体力恢复了 ${heal} 点！`);
+  setTimeout(enemyTurn, 1050);
+}
+
+function useGrenade() {
+  state.battle.turnLock = true;
+  renderBattleCommands();
+  state.player.grenades--;
+  sfx.sfxCannon();
+  const dmg = 95;
+  state.battle.enemy.hp = Math.max(0, state.battle.enemy.hp - dmg);
+  state.battle.enemyShake = 14;
+  setBattleLog(`投掷破甲手雷！轰隆！\n无视护甲造成 ${dmg} 点固定伤害！`);
+  setTimeout(() => {
+    if (state.battle.enemy.hp <= 0) handleEnemyDefeated();
+    else enemyTurn();
+  }, 1050);
+}
+
+function handleEscapeOrDismount() {
+  if (state.battle.isNoah) {
+    // 决战诺亚允许下车
+    state.player.inTank = false;
+    updateHUD();
+    setBattleLog('你跳出战车，决定以人类之躯直面诺亚！');
+    renderBattleCommands();
+  } else {
+    tryEscape();
+  }
+}
+
+function tryEscape() {
+  state.battle.turnLock = true;
+  renderBattleCommands();
+  if (Math.random() < 0.65) {
+    setBattleLog('成功甩开了敌人的追击！');
+    setTimeout(endBattle, 900);
+  } else {
+    setBattleLog('逃跑失败！被敌人拦住了去路！');
+    setTimeout(enemyTurn, 950);
+  }
+}
+
+function enemyTurn() {
+  const enemy = state.battle.enemy;
+  const p = state.player;
+  const t = state.tank;
+
+  // 诺亚特殊技能：高能毁灭激光
+  const isNoahLaser = state.battle.isNoah && Math.random() < 0.45;
+  if (isNoahLaser) {
+    sfx.sfxLaser();
+  } else {
+    sfx.sfxCannon();
+  }
+
+  state.battle.playerShake = 14;
+  const mult = isNoahLaser ? 1.45 : 1.0;
+
+  if (p.inTank && !t.broken) {
+    // 战车承受伤害
+    const dmg = Math.max(6, Math.floor(enemy.atk * mult * (0.85 + Math.random() * 0.3)));
+    t.sp = Math.max(0, t.sp - dmg);
+    updateHUD();
+
+    if (t.sp <= 0) {
+      // 战车大破！强制下车
+      t.broken = true;
+      p.inTank = false;
+      updateHUD();
+      setBattleLog(`${enemy.name} 发动猛攻！造成 ${dmg} 点伤害！\n⚠️ 警告！红狼号装甲归零，进入【大破】状态！你被迫跳出驾驶舱！`);
+      setTimeout(() => {
+        state.battle.turnLock = false;
+        renderBattleCommands();
+      }, 1500);
+    } else {
+      const atkName = isNoahLaser ? '发射【灭世粒子光束】' : '发动猛烈攻击';
+      setBattleLog(`${enemy.name} ${atkName}！\n战车装甲SP承受了 ${dmg} 点伤害！`);
+      setTimeout(() => {
+        state.battle.turnLock = false;
+        renderBattleCommands();
+      }, 1100);
+    }
+  } else {
+    // 人类肉身承受伤害
+    const dmg = Math.max(4, Math.floor((enemy.atk * mult - p.def) * (0.85 + Math.random() * 0.3)));
+    p.hp = Math.max(0, p.hp - dmg);
+    updateHUD();
+
+    if (p.hp <= 0) {
+      setBattleLog(`${enemy.name} 击倒了你……\n猎人雷班失去了意识！`);
+      setTimeout(handlePlayerDefeat, 1500);
+    } else {
+      setBattleLog(`${enemy.name} 攻击了人类猎人！\n雷班受到 ${dmg} 点伤害！`);
+      setTimeout(() => {
+        state.battle.turnLock = false;
+        renderBattleCommands();
+      }, 1100);
+    }
+  }
+}
+
+function handleEnemyDefeated() {
+  const enemy = state.battle.enemy;
+
+  // 检查是否是诺亚第一阶段 -> 进入暴走第二阶段！
+  if (state.battle.isNoah && state.battle.noahPhase === 1) {
+    state.battle.noahPhase = 2;
+    enemy.name = '超级电脑 诺亚 (核心暴走形态)';
+    enemy.hp = 680;
+    enemy.maxHp = 680;
+    enemy.atk = 105;
+    sfx.sfxLaser();
+    setBattleLog('外部防御装甲已击碎！\n⚠️ 诺亚主机核心开启暴走模式：“不可饶恕……启动最终清除程序！”');
+    setTimeout(() => {
+      state.battle.turnLock = false;
+      renderBattleCommands();
+    }, 1700);
+    return;
+  }
+
+  // 诺亚彻底被击败 -> 通关结局！
+  if (state.battle.isNoah && state.battle.noahPhase === 2) {
+    sfx.sfxLevelUp();
+    setBattleLog('诺亚核心发生剧烈连锁爆炸！\n“系统……崩溃……人类……胜利了……”');
+    setTimeout(triggerEnding, 1800);
+    return;
+  }
+
+  // 普通怪物与赏金首结算
+  sfx.sfxLevelUp();
+  const goldGain = enemy.isBounty ? enemy.reward : enemy.gold;
+  state.player.gold += goldGain;
+  state.player.exp += enemy.exp;
+
+  if (enemy.isBounty && !state.defeatedBounties.includes(enemy.id)) {
+    state.defeatedBounties.push(enemy.id);
+  }
+
+  let msg = `击破了 ${enemy.name}！\n获得经验 ${enemy.exp}，${enemy.isBounty ? '赏金' : '金钱'} ${goldGain}G！`;
+
+  // 检查升级
+  while (state.player.exp >= state.player.nextExp) {
+    state.player.exp -= state.player.nextExp;
+    state.player.lv++;
+    state.player.nextExp = Math.floor(state.player.nextExp * 1.45);
+    state.player.maxHp += 18;
+    state.player.hp = state.player.maxHp;
+    state.player.atk += 5;
+    state.player.def += 3;
+    msg += `\n★ 升级了！猎人等级提升至 LV.${state.player.lv}！`;
+  }
+
+  updateHUD();
+  setBattleLog(msg);
+  setTimeout(endBattle, 1600);
+}
+
+function handlePlayerDefeat() {
+  endBattle();
+  // 传送回拉多镇复活，扣除一半金钱
+  state.player.x = 3;
+  state.player.y = 14;
+  state.player.hp = state.player.maxHp;
+  state.player.gold = Math.floor(state.player.gold / 2);
+  if (state.tank.obtained) {
+    state.tank.x = 3;
+    state.tank.y = 14;
+  }
+  updateHUD();
+  showDialog('明奇博士的电击复活装置把你从鬼门关拉了回来！\n(损失了一半随身金钱，战车已拖回拉多镇门口)');
+}
+
+function endBattle() {
+  state.battle = null;
+  state.screen = 'world';
+  document.getElementById('battle-ui').style.display = 'none';
+  sfx.playBGM('field');
+}
+
+function triggerEnding() {
+  state.noahDefeated = true;
+  state.screen = 'ending';
+  document.getElementById('battle-ui').style.display = 'none';
+  sfx.playBGM('town');
+
+  const statsEl = document.getElementById('ending-stats');
+  statsEl.innerHTML = `
+    最终猎人等级：LV.${state.player.lv} &nbsp;|&nbsp; 剩余资金：${state.player.gold}G<br>
+    已讨伐赏金首：${state.defeatedBounties.length} / ${BOUNTIES.length} 名<br>
+    座驾状态：${state.tank.name} (${TANK_CANNONS[state.tank.cannonIdx].name})
+  `;
+  document.getElementById('ending-screen').style.display = 'flex';
+}
+
+/**
+ * ============================================================================
+ * 9. 输入控制绑定 (键盘 + 屏幕虚拟FC手柄) & 主渲染循环
+ * ============================================================================
+ */
+function handleActionA() {
+  sfx.init();
+  if (state.screen === 'title') {
+    startGame();
+    return;
+  }
+  if (document.getElementById('dialog-box').style.display === 'flex') {
+    advanceDialog();
+    return;
+  }
+  if (document.getElementById('menu-overlay').style.display === 'flex') {
+    if (currentMenuItems[menuIndex]) {
+      sfx.sfxConfirm();
+      currentMenuItems[menuIndex].action();
+    }
+    return;
+  }
+  if (state.screen === 'world') {
+    // 调查当前脚下或打开状态菜单
+    const tile = WORLD_MAP[state.player.y][state.player.x];
+    if (tile === 5) openTownMenu();
+    else openStatusMenu();
+  }
+}
+
+function handleActionB() {
+  sfx.init();
+  if (document.getElementById('dialog-box').style.display === 'flex') {
+    advanceDialog();
+    return;
+  }
+  if (document.getElementById('menu-overlay').style.display === 'flex') {
+    sfx.sfxSelect();
+    closeMenu();
+    return;
+  }
+  if (state.screen === 'world') {
+    openStatusMenu();
+  }
+}
+
+function openStatusMenu() {
+  const p = state.player;
+  const t = state.tank;
+  const weapon = HUMAN_WEAPONS[p.weaponIdx];
+  const items = [
+    {
+      label: `👤 猎人雷班 LV.${p.lv} | 武器: ${weapon.name} (攻+${weapon.atk})`,
+      action: () => {}
+    },
+    {
+      label: `💊 回复胶囊: ${p.potions}个 (步行时点击使用)`,
+      action: () => {
+        if (p.potions > 0 && p.hp < p.maxHp) {
+          p.potions--;
+          p.hp = Math.min(p.maxHp, p.hp + 85);
+          sfx.sfxHeal();
+          updateHUD();
+          openStatusMenu();
+        }
+      }
+    },
+    {
+      label: t.obtained
+        ? `🚜 战车: ${t.name} | 主炮: ${TANK_CANNONS[t.cannonIdx].name}`
+        : '🚜 战车: 尚未获得 (请前往西北方洞窟)',
+      action: () => {}
+    },
+    {
+      label: '🔄 乘降战车 (上车 / 下车)',
+      action: () => {
+        closeMenu();
+        toggleTankBoard();
+      }
+    },
+    {
+      label: '📜 查看赏金首通缉令',
+      action: () => openBountyList()
+    },
+    {
+      label: '↩ 关闭菜单',
+      action: () => closeMenu()
+    }
+  ];
+  openMenu('猎人状态与战车整备', items);
+}
+
+window.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) {
+    e.preventDefault();
+  }
+
+  // 菜单内上下选择
+  if (document.getElementById('menu-overlay').style.display === 'flex') {
+    if (key === 'ArrowUp' || key === 'w' || key === 'W') {
+      menuIndex = (menuIndex - 1 + currentMenuItems.length) % currentMenuItems.length;
+      sfx.sfxSelect();
+      renderMenuItems();
+      return;
+    }
+    if (key === 'ArrowDown' || key === 's' || key === 'S') {
+      menuIndex = (menuIndex + 1) % currentMenuItems.length;
+      sfx.sfxSelect();
+      renderMenuItems();
+      return;
+    }
+  }
+
+  if (key === 'ArrowUp' || key === 'w' || key === 'W') movePlayer(0, -1);
+  else if (key === 'ArrowDown' || key === 's' || key === 'S') {
+    // 地图探索时，S键默认向下移动；若同时按Shift或使用快捷键则打开存档，此处保留WASD下移并将存档快捷键设为F5/M或顶栏按钮
+    movePlayer(0, 1);
+  }
+  else if (key === 'ArrowLeft' || key === 'a' || key === 'A') movePlayer(-1, 0);
+  else if (key === 'ArrowRight' || key === 'd' || key === 'D') movePlayer(1, 0);
+  else if (key === 'z' || key === 'Z' || key === 'Enter' || key === ' ') handleActionA();
+  else if (key === 'x' || key === 'X' || key === 'Escape') handleActionB();
+  else if (key === 'c' || key === 'C') toggleTankBoard();
+  else if (key === 'm' || key === 'M') {
+    if (state.screen === 'world') openSaveLoadMenu('both', false);
+  }
+});
+
+// 虚拟手柄事件绑定
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+  const dir = btn.dataset.key;
+  const triggerMove = (e) => {
+    e.preventDefault();
+    sfx.init();
+    if (document.getElementById('menu-overlay').style.display === 'flex') {
+      if (dir === 'ArrowUp') {
+        menuIndex = (menuIndex - 1 + currentMenuItems.length) % currentMenuItems.length;
+        sfx.sfxSelect();
+        renderMenuItems();
+      } else if (dir === 'ArrowDown') {
+        menuIndex = (menuIndex + 1) % currentMenuItems.length;
+        sfx.sfxSelect();
+        renderMenuItems();
+      }
+      return;
+    }
+    if (dir === 'ArrowUp') movePlayer(0, -1);
+    if (dir === 'ArrowDown') movePlayer(0, 1);
+    if (dir === 'ArrowLeft') movePlayer(-1, 0);
+    if (dir === 'ArrowRight') movePlayer(1, 0);
+  };
+  btn.addEventListener('touchstart', triggerMove, { passive: false });
+  btn.addEventListener('mousedown', triggerMove);
+});
+
+document.getElementById('pad-a').addEventListener('click', handleActionA);
+document.getElementById('pad-b').addEventListener('click', handleActionB);
+document.getElementById('pad-board').addEventListener('click', toggleTankBoard);
+document.getElementById('pad-menu').addEventListener('click', () => {
+  if (state.screen === 'world') openStatusMenu();
+});
+document.getElementById('btn-saveload').addEventListener('click', () => {
+  sfx.init();
+  if (state.screen === 'world' || state.screen === 'title') {
+    openSaveLoadMenu(state.screen === 'title' ? 'load' : 'both', false);
+  } else {
+    showDialog('当前画面无法进行存档或读档操作！');
+  }
+});
+document.getElementById('btn-bounty').addEventListener('click', () => {
+  if (state.screen === 'world') openBountyList();
+});
+
+document.getElementById('btn-mute').addEventListener('click', (e) => {
+  sfx.init();
+  const muted = sfx.toggleMute();
+  e.target.textContent = muted ? '🔇 音效:关' : '🔊 音效:开';
+  try {
+    localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify({ muted }));
+  } catch (err) {}
+});
+
+function startGame() {
+  sfx.init();
+  sfx.sfxConfirm();
+  // 重置为干净的新游戏状态
+  const fresh = JSON.parse(INITIAL_STATE_SNAPSHOT);
+  state.player = fresh.player;
+  state.tank = fresh.tank;
+  state.defeatedBounties = [];
+  state.noahDefeated = false;
+  state.playTimeSeconds = 0;
+  state.stepCounter = 0;
+
+  document.getElementById('title-screen').style.display = 'none';
+  state.screen = 'world';
+  updateHUD();
+  sfx.playBGM('field');
+  showDialog([
+    '大破坏后的废土世界，怪物横行，超级AI“诺亚”统治着东北方的地狱门！',
+    '你立志成为一名伟大的赏金猎人！\n提示：先往西北方探索【战车洞窟】获取第一辆战车，再回【拉多镇】整备与存档吧！'
+  ]);
+}
+
+document.getElementById('btn-start').addEventListener('click', startGame);
+document.getElementById('btn-continue').addEventListener('click', () => {
+  sfx.init();
+  sfx.sfxConfirm();
+  openSaveLoadMenu('load', false);
+});
+document.getElementById('btn-restart').addEventListener('click', () => {
+  location.reload();
+});
+
+// 累计游玩时长计时器
+setInterval(() => {
+  if (state.screen === 'world' || state.screen === 'battle') {
+    state.playTimeSeconds++;
+  }
+}, 1000);
+
+// 主动画循环
+function gameLoop() {
+  state.animFrame++;
+  if (state.screen === 'world') {
+    renderWorld();
+  } else if (state.screen === 'battle') {
+    renderBattle();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = function() {
+  try {
+    const pref = JSON.parse(localStorage.getItem(PREF_STORAGE_KEY) || '{}');
+    if (pref.muted) {
+      sfx.muted = true;
+      document.getElementById('btn-mute').textContent = '🔇 音效:关';
+    }
+  } catch (e) {}
+  updateContinueButtonState();
+  updateHUD();
+  gameLoop();
+};
+</script>
+</body>
+</html>
