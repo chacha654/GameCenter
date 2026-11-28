@@ -1,14 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>星际连连看 · Starry Link</title>
+  <title>星空连连看 · Starry Link</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap"
-    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --neon-cyan: #00f3ff;
@@ -202,30 +199,6 @@
       z-index: 5;
     }
 
-    /* 英雄砖块特殊外观 */
-    .tile-card.hero-tile {
-      border: 2px solid #facc15;
-      background: linear-gradient(145deg,
-          rgba(250, 204, 21, 0.2),
-          rgba(168, 85, 247, 0.25));
-      box-shadow:
-        0 0 12px rgba(250, 204, 21, 0.65),
-        inset 0 0 10px rgba(250, 204, 21, 0.25);
-      animation: heroPulse 1.8s infinite alternate;
-    }
-
-    @keyframes heroPulse {
-      from {
-        box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
-      }
-
-      to {
-        box-shadow:
-          0 0 20px rgba(250, 204, 21, 0.9),
-          0 0 30px rgba(168, 85, 247, 0.45);
-      }
-    }
-
     /* 提示高亮状态 */
     .tile-card.hint-highlight {
       border: 2px solid #facc15;
@@ -234,13 +207,8 @@
     }
 
     @keyframes pulseHint {
-      from {
-        transform: scale(1);
-      }
-
-      to {
-        transform: scale(1.08);
-      }
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
     }
 
     /* 消除动画 */
@@ -249,23 +217,9 @@
     }
 
     @keyframes vanishBurst {
-      0% {
-        transform: scale(1.08);
-        filter: brightness(2.2);
-        opacity: 1;
-      }
-
-      50% {
-        transform: scale(1.22);
-        filter: brightness(3);
-        opacity: 0.85;
-      }
-
-      100% {
-        transform: scale(0.1);
-        filter: brightness(1);
-        opacity: 0;
-      }
+      0% { transform: scale(1.08); filter: brightness(2.2); opacity: 1; }
+      50% { transform: scale(1.22); filter: brightness(3); opacity: 0.85; }
+      100% { transform: scale(0.1); filter: brightness(1); opacity: 0; }
     }
 
     /* 闪电特效覆盖层 Canvas */
@@ -284,7 +238,6 @@
     }
   </style>
 </head>
-
 <body class="px-2 py-3 sm:px-6 sm:py-4">
 
   <!-- 深空星云背景与动态星空画布 -->
@@ -296,16 +249,14 @@
     <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- 游戏标题 -->
       <div class="flex items-center gap-3">
-        <div
-          class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
         </div>
         <div>
-          <h1
-            class="text-lg sm:text-xl font-bold tracking-wider bg-gradient-to-r from-cyan-300 via-sky-200 to-purple-300 bg-clip-text text-transparent">
-            星际连连看 <span class="font-orbitron text-xs sm:text-sm font-normal text-cyan-400/90">STARRY LINK</span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-wider bg-gradient-to-r from-cyan-300 via-sky-200 to-purple-300 bg-clip-text text-transparent">
+            星空连连看 <span class="font-orbitron text-xs sm:text-sm font-normal text-cyan-400/90">STARRY LINK</span>
           </h1>
           <p class="text-[11px] text-slate-400 hidden sm:block">最多两折星际跃迁连线 · 闪电粒子消除</p>
         </div>
@@ -313,47 +264,37 @@
 
       <!-- 实时数据仪表盘 -->
       <div class="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm">
-        <div
-          class="hud-stat-box bg-slate-900/60 border border-cyan-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+        <div class="hud-stat-box bg-slate-900/60 border border-cyan-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
           <div class="text-[10px] text-slate-400">得分</div>
-          <div id="scoreDisplay" class="hud-stat-value font-orbitron font-bold text-cyan-300 text-sm sm:text-base">0
-          </div>
+          <div id="scoreDisplay" class="hud-stat-value font-orbitron font-bold text-cyan-300 text-sm sm:text-base">0</div>
         </div>
-        <div
-          class="hud-stat-box bg-slate-900/60 border border-purple-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+        <div class="hud-stat-box bg-slate-900/60 border border-purple-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
           <div class="text-[10px] text-slate-400">连击</div>
-          <div id="comboDisplay" class="hud-stat-value font-orbitron font-bold text-purple-300 text-sm sm:text-base">x0
-          </div>
+          <div id="comboDisplay" class="hud-stat-value font-orbitron font-bold text-purple-300 text-sm sm:text-base">x0</div>
         </div>
         <div class="hud-stat-box bg-slate-900/60 border border-sky-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
           <div class="text-[10px] text-slate-400">剩余</div>
-          <div id="remainDisplay" class="hud-stat-value font-orbitron font-bold text-emerald-300 text-sm sm:text-base">0
-          </div>
+          <div id="remainDisplay" class="hud-stat-value font-orbitron font-bold text-emerald-300 text-sm sm:text-base">0</div>
         </div>
-        <div
-          class="hud-stat-box bg-slate-900/60 border border-indigo-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
+        <div class="hud-stat-box bg-slate-900/60 border border-indigo-500/25 rounded-xl px-2.5 sm:px-3 py-1.5 text-center">
           <div class="text-[10px] text-slate-400">用时</div>
-          <div id="timerDisplay" class="hud-stat-value font-orbitron font-bold text-amber-300 text-sm sm:text-base">
-            00:00</div>
+          <div id="timerDisplay" class="hud-stat-value font-orbitron font-bold text-amber-300 text-sm sm:text-base">00:00</div>
         </div>
       </div>
 
       <!-- 功能工具按钮组 -->
       <div class="flex items-center gap-2 flex-wrap">
-        <button id="btnHint"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="提示一对可消除方块">
+        <button id="btnHint" class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5" title="提示一对可消除方块">
           <span>💡</span><span>提示</span>
         </button>
-        <button id="btnShuffle"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="重新排列剩余方块">
+        <button id="btnShuffle" class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5" title="重新排列剩余方块">
           <span>🔀</span><span>洗牌</span>
         </button>
-        <button id="btnRestart"
-          class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5"
-          title="重新开始本局">
+        <button id="btnRestart" class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5" title="重新开始本局">
           <span>🔄</span><span>重开</span>
+        </button>
+        <button id="btnCustomAssets" class="cyber-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 border-purple-400/60" title="上传或替换方块图片">
+          <span>🖼️</span><span>自定义图标</span>
         </button>
         <button id="btnSound" class="cyber-btn rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium" title="开启/关闭音效">
           🔊
@@ -368,20 +309,18 @@
         <span>星域规模（5档调节）：</span>
       </div>
       <div id="difficultyGroup" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button data-level="0" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">迷你 (6×4)</button>
-        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">简单 (9×6)</button>
-        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">标准 (12×7)</button>
-        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">困难 (14×8)</button>
-        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">炼狱 (16×10)</button>
+        <button data-level="0" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">1. 迷你</button>
+        <button data-level="1" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">2. 简单</button>
+        <button data-level="2" class="cyber-btn active-level rounded-lg px-2.5 py-1.5 text-xs">3. 标准</button>
+        <button data-level="3" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">4. 困难</button>
+        <button data-level="4" class="cyber-btn rounded-lg px-2.5 py-1.5 text-xs">5. 炼狱</button>
       </div>
     </div>
   </header>
 
   <!-- 浮动状态提示条 -->
-  <div id="toastBanner"
-    class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-3">
-    <div id="toastText"
-      class="glass-panel px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-cyan-200 border-cyan-400/70 shadow-lg shadow-cyan-500/30">
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-3">
+    <div id="toastText" class="glass-panel px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-cyan-200 border-cyan-400/70 shadow-lg shadow-cyan-500/30">
       提示信息
     </div>
   </div>
@@ -396,13 +335,54 @@
     </div>
   </main>
 
+  <!-- 自定义资源弹窗 Modal -->
+  <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-panel w-full max-w-xl rounded-2xl p-5 sm:p-6 border-purple-400/50 relative max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base sm:text-lg font-bold text-cyan-300 flex items-center gap-2">
+          <span>🖼️</span> 自定义方块图片资源
+        </h2>
+        <button id="closeCustomModal" class="text-slate-400 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm text-slate-300">
+        <div class="bg-slate-900/70 border border-cyan-500/30 rounded-xl p-3.5 space-y-2">
+          <p class="font-semibold text-cyan-200">方式一：网页直接批量上传本地图片（推荐 · 即刻生效）</p>
+          <p class="text-xs text-slate-400">支持 PNG / JPG / SVG / WebP / GIF。选择多张图片后，系统将自动用你的图片替换当前棋盘图标（建议上传 6~16 张）。</p>
+          <div class="pt-1 flex flex-wrap items-center gap-3">
+            <label class="cyber-btn rounded-xl px-4 py-2 cursor-pointer inline-flex items-center gap-2 font-medium">
+              <span>📁 选择本地图片文件（可多选）</span>
+              <input id="fileUploadInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <button id="btnResetAssets" class="cyber-btn rounded-xl px-4 py-2 text-xs border-rose-400/50 text-rose-200">
+              恢复默认星空图标
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-purple-500/30 rounded-xl p-3.5 space-y-1.5">
+          <p class="font-semibold text-purple-200">方式二：代码配置文件永久替换</p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            打开本 HTML 文件，搜索顶部配置对象 <code class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">TILE_CONFIG.images</code>，直接将数组里的元素替换为你自己的图片相对路径（如 <code class="text-emerald-300">'./assets/icon1.png'</code>）或网络图片链接即可。
+          </p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300">当前生效图标库预览（共 <span id="assetCountLabel" class="text-cyan-300 font-bold">14</span> 种）：</span>
+          </div>
+          <div id="assetPreviewGrid" class="grid grid-cols-5 sm:grid-cols-7 gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-700/60">
+            <!-- 动态渲染当前图标预览 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 胜利结算弹窗 Modal -->
-  <div id="victoryModal"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-    <div
-      class="glass-panel w-full max-w-md rounded-2xl p-6 text-center border-cyan-400/60 shadow-2xl shadow-cyan-500/20">
-      <div
-        class="w-16 h-16 mx-auto mb-3 rounded-full bg-gradient-to-tr from-cyan-400 to-purple-500 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/40">
+  <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-6 text-center border-cyan-400/60 shadow-2xl shadow-cyan-500/20">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-gradient-to-tr from-cyan-400 to-purple-500 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/40">
         🚀
       </div>
       <h2 class="text-2xl font-bold bg-gradient-to-r from-cyan-300 to-purple-300 bg-clip-text text-transparent mb-1">
@@ -439,8 +419,13 @@
   <script>
     /**
      * ============================================================================
-     * 【1. 默认星空方块图标配置】
-     * 使用内置 SVG 图标作为普通方块图片，并提供加载失败时的备用图标。
+     * 【1. 自定义方块图片资源配置区 - TILE_CONFIG】
+     * 说明：
+     * 如果你想用自己的图片替换游戏方块，只需修改下方的 `images` 数组即可！
+     * 支持格式：
+     *   1) 本地相对路径，例如: './images/planet1.png', './assets/star.jpg'
+     *   2) 网络图片 URL，例如: 'https://example.com/icon.png'
+     *   3) Base64 / SVG Data URI 字符串
      * ============================================================================
      */
     const svgToUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}`;
@@ -481,15 +466,11 @@
     ];
 
     const TILE_CONFIG = {
-      // 内置默认星空图标
+      // 在此处替换为你自己的图片路径数组，即可直接更换方块皮肤！
       images: [...DEFAULT_SPACE_SVGS],
       // 加载失败时的备用占位图
       fallbackImage: svgToUri(`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><text x="32" y="38" font-size="22" fill="#38bdf8" text-anchor="middle" font-family="sans-serif">★</text></svg>`)
     };
-
-    // 英雄砖块配置
-    const HERO_TILE_ID = 9999;
-    const HERO_TILE_IMAGE = './pictures/hero.png';
 
     /**
      * ============================================================================
@@ -498,11 +479,11 @@
      * ============================================================================
      */
     const DIFFICULTY_LEVELS = [
-      { id: 0, name: '迷你', cols: 6, rows: 4, types: 6 }, // 24格 (12对)
-      { id: 1, name: '简单', cols: 9, rows: 6, types: 10 }, // 54格 (24对)
-      { id: 2, name: '标准', cols: 12, rows: 7, types: 12 }, // 84格 (30对)
-      { id: 3, name: '困难', cols: 14, rows: 8, types: 14 }, // 112格 (48对)
-      { id: 4, name: '炼狱', cols: 16, rows: 10, types: 16 }  // 160格 (80对)
+      { id: 0, name: '迷你', cols: 6,  rows: 4,  types: 6  }, // 24格
+      { id: 1, name: '简单', cols: 8,  rows: 6,  types: 10 }, // 48格
+      { id: 2, name: '标准', cols: 11, rows: 8,  types: 12 }, // 88格
+      { id: 3, name: '困难', cols: 14, rows: 9,  types: 14 }, // 126格
+      { id: 4, name: '炼狱', cols: 16, rows: 10,  types: 16 }  // 160格
     ];
 
     /**
@@ -582,7 +563,7 @@
         const zapOsc = this.ctx.createOscillator();
         const zapGain = this.ctx.createGain();
         zapOsc.type = 'sawtooth';
-        const baseFreq = 650 + Math.min(combo * 62.5, 500);
+        const baseFreq = 650 + Math.min(combo * 55, 500);
         zapOsc.frequency.setValueAtTime(baseFreq, now);
         zapOsc.frequency.exponentialRampToValueAtTime(baseFreq * 2.1, now + 0.12);
         zapOsc.frequency.exponentialRampToValueAtTime(320, now + 0.28);
@@ -941,7 +922,6 @@
         this.combo = 0;
         this.maxCombo = 0;
         this.lastMatchTime = 0;
-        this.comboResetTimer = null;
         this.remainingTiles = 0;
         this.elapsedSeconds = 0;
         this.timerInterval = null;
@@ -991,8 +971,71 @@
           this.startNewGame(nextIdx);
         });
 
+        // 自定义图片资源弹窗控制
+        const customModal = document.getElementById('customModal');
+        document.getElementById('btnCustomAssets').addEventListener('click', () => {
+          this.renderAssetPreview();
+          customModal.classList.remove('hidden');
+          customModal.classList.add('flex');
+        });
+
+        document.getElementById('closeCustomModal').addEventListener('click', () => {
+          customModal.classList.add('hidden');
+          customModal.classList.remove('flex');
+        });
+
+        customModal.addEventListener('click', (e) => {
+          if (e.target === customModal) {
+            customModal.classList.add('hidden');
+            customModal.classList.remove('flex');
+          }
+        });
+
+        // 本地批量上传图片替换方块
+        document.getElementById('fileUploadInput').addEventListener('change', (e) => {
+          const files = Array.from(e.target.files || []);
+          if (files.length === 0) return;
+
+          const newUrls = files.map(file => URL.createObjectURL(file));
+          // 如果上传数量不足16张，循环补齐以适配高难度棋盘
+          const filledImages = [];
+          for (let i = 0; i < Math.max(16, newUrls.length); i++) {
+            filledImages.push(newUrls[i % newUrls.length]);
+          }
+          TILE_CONFIG.images = filledImages;
+          this.renderAssetPreview();
+          this.startNewGame(this.levelIndex);
+          this.showToast(`已成功导入 ${files.length} 张自定义图片并重新发牌！`);
+          e.target.value = '';
+        });
+
+        // 恢复默认星空图标
+        document.getElementById('btnResetAssets').addEventListener('click', () => {
+          TILE_CONFIG.images = [...DEFAULT_SPACE_SVGS];
+          this.renderAssetPreview();
+          this.startNewGame(this.levelIndex);
+          this.showToast('已恢复默认星空矢量图标库');
+        });
+
         // 窗口尺寸变化时动态自适应棋盘缩放
         window.addEventListener('resize', () => this.adjustBoardSize());
+      }
+
+      renderAssetPreview() {
+        const grid = document.getElementById('assetPreviewGrid');
+        const label = document.getElementById('assetCountLabel');
+        label.textContent = TILE_CONFIG.images.length;
+        grid.innerHTML = '';
+
+        TILE_CONFIG.images.forEach((src, index) => {
+          const item = document.createElement('div');
+          item.className = 'aspect-square rounded-lg bg-slate-900 border border-cyan-500/30 p-1.5 flex flex-col items-center justify-center relative';
+          item.innerHTML = `
+            <img src="${src}" onerror="this.src='${TILE_CONFIG.fallbackImage}'" class="w-full h-full object-contain" alt="图标${index + 1}" />
+            <span class="absolute bottom-0.5 right-1 text-[9px] font-orbitron text-slate-400">#${index + 1}</span>
+          `;
+          grid.appendChild(item);
+        });
       }
 
       showToast(msg) {
@@ -1021,9 +1064,6 @@
         });
 
         // 初始化状态
-        clearTimeout(this.comboResetTimer);
-        this.comboResetTimer = null;
-
         this.selected = null;
         this.score = 0;
         this.combo = 0;
@@ -1044,11 +1084,7 @@
           pool.push(typeId, typeId);
         }
 
-        // 将第一对普通砖块替换为英雄砖块
-        pool[0] = HERO_TILE_ID;
-        pool[1] = HERO_TILE_ID;
-
-        // 洗牌，让英雄砖块随机出现在棋盘上
+        // 洗牌
         this.fisherYatesShuffle(pool);
 
         // 构建带外围一圈空气墙的网格 (rows + 2) × (cols + 2)
@@ -1120,25 +1156,10 @@
               }
 
               const img = document.createElement('img');
-
-              const isHero = val === HERO_TILE_ID;
-
-              const imgSrc = isHero
-                ? HERO_TILE_IMAGE
-                : TILE_CONFIG.images[(val - 1) % TILE_CONFIG.images.length] || TILE_CONFIG.fallbackImage;
-
+              const imgSrc = TILE_CONFIG.images[(val - 1) % TILE_CONFIG.images.length] || TILE_CONFIG.fallbackImage;
               img.src = imgSrc;
-              img.alt = isHero ? '英雄砖块' : `星际节点-${val}`;
-              img.onerror = () => {
-                img.src = TILE_CONFIG.fallbackImage;
-              };
-
-              // 英雄砖块特殊样式
-              if (isHero) {
-                card.classList.add('hero-tile');
-              }
-
-              card.appendChild(img);
+              img.alt = `星际节点-${val}`;
+              img.onerror = () => { img.src = TILE_CONFIG.fallbackImage; };
 
               card.appendChild(img);
               card.addEventListener('click', () => this.handleTileClick(r, c));
@@ -1172,20 +1193,10 @@
         this.boardGrid.style.width = `${this.cols * tileSize + (this.cols - 1) * gap}px`;
         this.boardGrid.style.height = `${this.rows * tileSize + (this.rows - 1) * gap}px`;
 
-        // 扩展闪电画布，容纳棋盘外围一圈路径
+        // 同步调整特效叠加层 Canvas 的宽高分辨率
         requestAnimationFrame(() => {
-          const bleed = this.tileSize + this.tileGap;
-
-          this.fxCanvas.style.left = `-${bleed}px`;
-          this.fxCanvas.style.top = `-${bleed}px`;
-          this.fxCanvas.style.right = 'auto';
-          this.fxCanvas.style.bottom = 'auto';
-
-          this.fxCanvas.style.width = `${this.boardContainer.clientWidth + bleed * 2}px`;
-          this.fxCanvas.style.height = `${this.boardContainer.clientHeight + bleed * 2}px`;
-
-          this.fxCanvas.width = this.boardContainer.clientWidth + bleed * 2;
-          this.fxCanvas.height = this.boardContainer.clientHeight + bleed * 2;
+          this.fxCanvas.width = this.boardContainer.clientWidth;
+          this.fxCanvas.height = this.boardContainer.clientHeight;
         });
       }
 
@@ -1251,21 +1262,15 @@
         const stepY = this.tileSize + this.tileGap;
 
         // c=1 对应第0列中心；c=0 对应外围左侧空气通道；c=cols+1 对应外围右侧空气通道
-        const bleed = this.tileSize + this.tileGap;
-
-        const x = offsetX + (c - 1) * stepX + this.tileSize / 2 + bleed;
-        const y = offsetY + (r - 1) * stepY + this.tileSize / 2 + bleed;
+        const x = offsetX + (c - 1) * stepX + this.tileSize / 2;
+        const y = offsetY + (r - 1) * stepY + this.tileSize / 2;
         return { x, y };
       }
 
       // 执行成功消除：播放闪电特效、计分、更新网格、检测死局或胜利
-
       executeMatch(p1, p2, path) {
         this.isLocked = true;
         this.selected = null;
-
-        // 判断是否为英雄砖块
-        const isHeroMatch = this.grid[p1.r][p1.c] === HERO_TILE_ID;
 
         // 计算连击
         const now = Date.now();
@@ -1274,149 +1279,51 @@
         } else {
           this.combo = 1;
         }
-
         this.lastMatchTime = now;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
 
-        // 3.5 秒内没有新的消除时，当前连击归零
-        clearTimeout(this.comboResetTimer);
-        this.comboResetTimer = setTimeout(() => {
-          this.combo = 0;
-          this.lastMatchTime = 0;
-          this.updateStatsUI();
-          this.comboResetTimer = null;
-        }, 3500);
-
-        // 基础消除分数
+        // 得分计算
         const gained = 100 + (this.combo - 1) * 25;
         this.score += gained;
-
-        // 英雄技能：随机抽取额外三对砖块
-        let bonusTargets = [];
-
-        if (isHeroMatch) {
-          const pairMap = new Map();
-
-          // 收集棋盘上剩余的普通砖块对
-          for (let r = 1; r <= this.rows; r++) {
-            for (let c = 1; c <= this.cols; c++) {
-              const val = this.grid[r][c];
-
-              if (val > 0 && val !== HERO_TILE_ID) {
-                if (!pairMap.has(val)) {
-                  pairMap.set(val, []);
-                }
-
-                pairMap.get(val).push({ r, c });
-              }
-            }
-          }
-
-          // 将相同 ID 的砖块拆分成多个两块一组的配对
-          const availablePairs = [];
-
-          for (const pair of pairMap.values()) {
-            for (let i = 0; i + 1 < pair.length; i += 2) {
-              availablePairs.push(pair.slice(i, i + 2));
-            }
-          }
-
-          // 随机打乱所有可用配对
-          this.fisherYatesShuffle(availablePairs);
-
-          // 随机抽取最多三对
-          bonusTargets = availablePairs
-            .slice(0, 3)
-            .flat();
-
-          // 额外消除奖励分数
-          this.score += (bonusTargets.length / 2) * 100;
-
-          // 提示实际消除数量
-          const bonusPairCount = bonusTargets.length / 2;
-
-          this.showToast(
-            `⚡ 英雄技能发动！额外消除 ${bonusPairCount} 对砖块！`
-          );
-          this.combo += bonusPairCount;
-          this.maxCombo = Math.max(this.maxCombo, this.combo);
-        }
-        
-        // 播放音效
-        soundFX.playLightningMatch(this.combo);
-
-        // 本次需要消除的所有砖块
-        const allTargets = [p1, p2, ...bonusTargets];
-
-        this.remainingTiles -= allTargets.length;
+        this.remainingTiles -= 2;
         this.updateStatsUI();
 
-        // 英雄砖块之间的正常连线
-        const pixelPath = path.map(pt =>
-          this.gridToCanvasPixel(pt.r, pt.c)
-        );
-
+        // 播放闪电电流音效与闪电视觉特效
+        soundFX.playLightningMatch(this.combo);
+        const pixelPath = path.map(pt => this.gridToCanvasPixel(pt.r, pt.c));
         this.fxRenderer.triggerLightning(pixelPath);
 
-        // 英雄技能：向额外目标发射闪电
-        if (isHeroMatch) {
-          bonusTargets.forEach((target, index) => {
-            // 两个英雄砖块轮流发射闪电
-            const source = index % 2 === 0 ? p1 : p2;
+        const card1 = this.getCardElement(p1.r, p1.c);
+        const card2 = this.getCardElement(p2.r, p2.c);
+        if (card1) { card1.classList.remove('selected'); card1.classList.add('eliminating'); }
+        if (card2) { card2.classList.remove('selected'); card2.classList.add('eliminating'); }
 
-            const start = this.gridToCanvasPixel(source.r, source.c);
-            const end = this.gridToCanvasPixel(target.r, target.c);
+        // 更新逻辑数据
+        this.grid[p1.r][p1.c] = 0;
+        this.grid[p2.r][p2.c] = 0;
 
-            // 创建独立闪电连接
-            this.fxRenderer.triggerLightning([start, end]);
-          });
-        }
-
-        // 播放所有目标砖块的消除动画
-        allTargets.forEach(pos => {
-          const card = this.getCardElement(pos.r, pos.c);
-
-          if (card) {
-            card.classList.remove('selected');
-            card.classList.add('eliminating');
-          }
-
-          // 更新逻辑网格
-          this.grid[pos.r][pos.c] = 0;
-        });
-
-        // 等待动画完成后移除 DOM
         setTimeout(() => {
-          allTargets.forEach(pos => {
-            const cell = this.boardGrid.querySelector(
-              `.tile-cell[data-r="${pos.r}"][data-c="${pos.c}"]`
-            );
-
-            if (cell) {
-              cell.innerHTML = '';
-            }
-          });
+          // 移除 DOM 卡片
+          const cell1 = this.boardGrid.querySelector(`.tile-cell[data-r="${p1.r}"][data-c="${p1.c}"]`);
+          const cell2 = this.boardGrid.querySelector(`.tile-cell[data-r="${p2.r}"][data-c="${p2.c}"]`);
+          if (cell1) cell1.innerHTML = '';
+          if (cell2) cell2.innerHTML = '';
 
           this.isLocked = false;
 
-          // 判断是否胜利
+          // 判断是否全部消除胜利
           if (this.remainingTiles <= 0) {
             this.handleVictory();
             return;
           }
 
-          // 自动死局检测
+          // 自动死局检测：如果剩余方块没有任何可消除对，自动触发星际重排
           if (!this.findAnyValidPair()) {
-            this.showToast('⚡ 检测到星域能量闭锁，无解，自动启动星际重排！');
-
-            setTimeout(() => {
-              this.shuffleRemaining(false);
-            }, 450);
+            this.showToast('⚡ 检测到星域能量闭锁（无解），自动启动星际重排！');
+            setTimeout(() => this.shuffleRemaining(false), 450);
           }
-
-        }, 350);
+        }, 280);
       }
-
 
       handleVictory() {
         clearInterval(this.timerInterval);
@@ -1615,5 +1522,4 @@
     });
   </script>
 </body>
-
 </html>
