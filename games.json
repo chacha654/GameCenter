@@ -16,12 +16,20 @@
     "url": "./field_combat_neo/"
   },
   {
+    "name": "freecell",
+    "url": "./freecell/"
+  },
+  {
     "name": "galaga",
     "url": "./galaga/"
   },
   {
     "name": "galaxian",
     "url": "./galaxian/"
+  },
+  {
+    "name": "go",
+    "url": "./go/"
   },
   {
     "name": "gomoku",
