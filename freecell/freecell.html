@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>空当接龙 · 精修版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap');
+
+    :root {
+      --felt-center: #21634e;
+      --felt-edge: #11382c;
+      --card-bg: #fcfbf7;
+      --card-border: #d8d4c8;
+      --suit-red: #d63031;
+      --suit-black: #1e272e;
+      --slot-border: rgba(255, 255, 255, 0.22);
+      --slot-bg: rgba(0, 0, 0, 0.16);
+      --highlight-gold: #ffd32a;
+      --highlight-cyan: #00d8d6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 50% 25%, var(--felt-center) 0%, var(--felt-edge) 100%);
+      color: #f5f6fa;
+    }
+
+    /* 细腻牌桌绒面纹理 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.06;
+      background-image: radial-gradient(#ffffff 0.75px, transparent 0.75px);
+      background-size: 14px 14px;
+      z-index: 0;
+    }
+
+    /* 顶部控制栏 */
+    .top-bar {
+      position: relative;
+      z-index: 20;
+      background: rgba(10, 32, 25, 0.75);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 按钮精修质感 */
+    .btn-felt {
+      background: linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.06) 100%);
+      border: 1px solid rgba(255,255,255,0.2);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.15);
+      transition: all 0.15s ease;
+    }
+    .btn-felt:hover:not(:disabled) {
+      background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.1) 100%);
+      border-color: rgba(255,255,255,0.38);
+      transform: translateY(-1px);
+    }
+    .btn-felt:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .btn-felt:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .btn-accent {
+      background: linear-gradient(180deg, #f6b93b 0%, #e58e26 100%);
+      border: 1px solid #fad390;
+      color: #1e272e;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .btn-accent:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fad390 0%, #f6b93b 100%);
+    }
+
+    /* 棋盘主容器 */
+    .board-container {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 12px 12px 8px;
+      height: calc(100vh - 56px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部 8 个槽位网格 (4空闲 + 4回收) */
+    .top-slots-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: clamp(6px, 1.2vw, 14px);
+      margin-bottom: clamp(12px, 2vh, 22px);
+      flex-shrink: 0;
+    }
+
+    .slot-divider {
+      position: relative;
+    }
+
+    /* 单个槽位样式 */
+    .card-slot {
+      position: relative;
+      aspect-ratio: 2.5 / 3.5;
+      border-radius: clamp(6px, 0.9vw, 10px);
+      border: 1.5px dashed var(--slot-border);
+      background: var(--slot-bg);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .card-slot.foundation-slot {
+      border-style: solid;
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    .slot-watermark {
+      font-size: clamp(1.3rem, 2.8vw, 2.4rem);
+      opacity: 0.16;
+      pointer-events: none;
+      font-weight: 700;
+    }
+
+    .slot-label {
+      position: absolute;
+      bottom: 4px;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+    }
+
+    /* 合法落点高亮 */
+    .drop-target-active {
+      border-color: var(--highlight-cyan) !important;
+      background-color: rgba(0, 216, 214, 0.16) !important;
+      box-shadow: 0 0 14px rgba(0, 216, 214, 0.45), inset 0 0 8px rgba(0, 216, 214, 0.25) !important;
+    }
+
+    /* 底部 8 列牌区 */
+    .tableau-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: clamp(6px, 1.2vw, 14px);
+      flex: 1;
+      min-height: 0;
+    }
+
+    .tableau-col {
+      position: relative;
+      height: 100%;
+      border-radius: clamp(6px, 0.9vw, 10px);
+      transition: background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .tableau-col.empty-col-guide::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      aspect-ratio: 2.5 / 3.5;
+      border-radius: clamp(6px, 0.9vw, 10px);
+      border: 1.5px dashed rgba(255, 255, 255, 0.12);
+      background: rgba(0, 0, 0, 0.08);
+      pointer-events: none;
+    }
+
+    /* 单张扑克牌 DOM 设计 */
+    .playing-card {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      aspect-ratio: 2.5 / 3.5;
+      background: linear-gradient(165deg, #ffffff 0%, #f6f4ec 100%);
+      border: 1px solid var(--card-border);
+      border-radius: clamp(6px, 0.9vw, 10px);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s ease, top 0.16s ease;
+      will-change: transform, top;
+      overflow: hidden;
+    }
+
+    .playing-card.red {
+      color: var(--suit-red);
+    }
+
+    .playing-card.black {
+      color: var(--suit-black);
+    }
+
+    /* 悬停微抬升（仅桌面端） */
+    @media (hover: hover) {
+      .playing-card.movable:hover {
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.6);
+      }
+    }
+
+    /* 选中状态 */
+    .playing-card.selected {
+      transform: translateY(-6px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45), 0 0 0 2.5px var(--highlight-gold);
+      z-index: 50 !important;
+    }
+
+    /* 提示高亮动画 */
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 3px #00d8d6, 0 0 18px rgba(0, 216, 214, 0.85);
+        transform: translateY(-5px) scale(1.02);
+      }
+      50% {
+        box-shadow: 0 0 0 4px #ffd32a, 0 0 24px rgba(255, 211, 42, 0.95);
+        transform: translateY(-8px) scale(1.03);
+      }
+    }
+
+    .hint-highlight {
+      animation: hintPulse 0.75s ease-in-out 2;
+      z-index: 60 !important;
+    }
+
+    .slot-hint-highlight {
+      animation: hintPulse 0.75s ease-in-out 2;
+    }
+
+    /* 牌面角落角标（保证被遮挡时依然清晰可读） */
+    .card-corner-top {
+      position: absolute;
+      top: clamp(3px, 0.55vw, 6px);
+      left: clamp(4px, 0.7vw, 8px);
+      right: clamp(4px, 0.7vw, 8px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .card-rank {
+      font-weight: 800;
+      font-size: clamp(13px, 1.85vw, 21px);
+      letter-spacing: -0.04em;
+    }
+
+    .card-suit-small {
+      font-size: clamp(12px, 1.65vw, 19px);
+      line-height: 1;
+    }
+
+    /* 牌面中央大花色/宫廷装饰 */
+    .card-center {
+      position: absolute;
+      inset: 21% 14% 10% 14%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* 经典数字牌点位网格容器 */
+    .pip-grid {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pip-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-size: clamp(13px, 2.3vw, 22px);
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pip-item.inverted {
+      transform: translate(-50%, -50%) rotate(180deg);
+    }
+
+    /* A 牌华丽中央大花色 */
+    .pip-ace-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .pip-ace-ring {
+      width: 72%;
+      aspect-ratio: 1 / 1;
+      border-radius: 9999px;
+      border: 1px solid currentColor;
+      opacity: 0.16;
+      position: absolute;
+    }
+
+    .pip-ace-symbol {
+      font-size: clamp(26px, 4.2vw, 52px);
+      line-height: 1;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.12));
+    }
+
+    /* J / Q / K 宫廷牌画框与矢量插画 */
+    .court-frame {
+      width: 100%;
+      height: 100%;
+      border-radius: 5px;
+      border: 1.5px solid #c59b27;
+      background: linear-gradient(180deg, rgba(255, 249, 232, 0.92) 0%, rgba(246, 237, 212, 0.92) 100%);
+      box-shadow: inset 0 0 0 1px rgba(30, 39, 46, 0.14);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .court-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 拖拽幽灵层 */
+    #drag-layer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* 轻提示 Toast */
+    #toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 10000;
+      white-space: nowrap;
+    }
+
+    #toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 胜利瀑布画布 */
+    #victory-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8000;
+    }
+
+    /* 移动端微调 */
+    @media (max-width: 640px) {
+      .board-container {
+        padding: 8px 6px 6px;
+        height: calc(100vh - 86px);
+      }
+      .card-corner-top {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+      }
+      .card-center {
+        inset: 34% 8% 8% 8%;
+      }
+      .pip-item {
+        font-size: clamp(8px, 2.3vw, 12px);
+      }
+      .slot-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部状态与控制栏 -->
+  <header class="top-bar px-3 py-2">
+    <div class="max-w-[1060px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- 左侧标题与局号 -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-amber-300 font-bold text-sm">♠</span>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">空当接龙</h1>
+        </div>
+
+        <button id="btn-seed" title="点击输入指定局号" class="btn-felt px-2.5 py-1 rounded-lg text-xs text-emerald-100 flex items-center gap-1 cursor-pointer">
+          <span class="opacity-70">局号</span>
+          <span id="display-seed" class="font-bold text-amber-300 tabular-nums">#1</span>
+        </button>
+      </div>
+
+      <!-- 中间计步与计时 -->
+      <div class="flex items-center gap-4 text-xs sm:text-sm bg-black/25 px-3 py-1 rounded-lg border border-white/10">
+        <div class="flex items-center gap-1.5">
+          <span class="text-emerald-200/70">步数</span>
+          <span id="display-moves" class="font-bold text-white tabular-nums w-8 text-right">0</span>
+        </div>
+        <div class="w-px h-3.5 bg-white/15"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-emerald-200/70">用时</span>
+          <span id="display-time" class="font-bold text-white tabular-nums w-12 text-right">00:00</span>
+        </div>
+      </div>
+
+      <!-- 右侧操作按钮组 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-new" class="btn-felt px-2.5 py-1.5 rounded-lg text-xs font-medium text-white cursor-pointer">新局</button>
+        <button id="btn-restart" class="btn-felt px-2.5 py-1.5 rounded-lg text-xs font-medium text-white cursor-pointer">重玩</button>
+        <button id="btn-undo" disabled class="btn-felt px-2.5 py-1.5 rounded-lg text-xs font-medium text-white cursor-pointer">撤销</button>
+        <button id="btn-hint" class="btn-felt px-2.5 py-1.5 rounded-lg text-xs font-medium text-cyan-200 cursor-pointer">提示</button>
+        <button id="btn-autofinish" class="btn-accent px-2.5 py-1.5 rounded-lg text-xs cursor-pointer hidden">自动收牌</button>
+        <button id="btn-sound" title="开关音效" class="btn-felt p-1.5 rounded-lg text-xs text-white cursor-pointer" aria-label="音效开关">
+          <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 游戏主桌面 -->
+  <main class="board-container">
+    <!-- 顶部 8 个槽位：左侧 4 个空闲单元，右侧 4 个回收单元 -->
+    <section class="top-slots-grid" aria-label="空闲与回收单元">
+      <!-- 4 个空闲单元 -->
+      <div class="card-slot freecell-slot" data-zone="freecell" data-index="0">
+        <span class="slot-label">空闲</span>
+      </div>
+      <div class="card-slot freecell-slot" data-zone="freecell" data-index="1">
+        <span class="slot-label">空闲</span>
+      </div>
+      <div class="card-slot freecell-slot" data-zone="freecell" data-index="2">
+        <span class="slot-label">空闲</span>
+      </div>
+      <div class="card-slot freecell-slot" data-zone="freecell" data-index="3">
+        <span class="slot-label">空闲</span>
+      </div>
+
+      <!-- 4 个回收单元 (顺序: 黑桃♠, 红心♥, 梅花♣, 方块♦) -->
+      <div class="card-slot foundation-slot" data-zone="foundation" data-index="0" data-suit="S">
+        <span class="slot-watermark text-slate-900">♠</span>
+      </div>
+      <div class="card-slot foundation-slot" data-zone="foundation" data-index="1" data-suit="H">
+        <span class="slot-watermark text-red-600">♥</span>
+      </div>
+      <div class="card-slot foundation-slot" data-zone="foundation" data-index="2" data-suit="C">
+        <span class="slot-watermark text-slate-900">♣</span>
+      </div>
+      <div class="card-slot foundation-slot" data-zone="foundation" data-index="3" data-suit="D">
+        <span class="slot-watermark text-red-600">♦</span>
+      </div>
+    </section>
+
+    <!-- 下方 8 列牌区 -->
+    <section id="tableau-grid" class="tableau-grid" aria-label="牌列区">
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="0"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="1"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="2"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="3"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="4"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="5"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="6"></div>
+      <div class="tableau-col empty-col-guide" data-zone="tableau" data-index="7"></div>
+    </section>
+  </main>
+
+  <!-- 拖拽浮动层 -->
+  <div id="drag-layer"></div>
+
+  <!-- 轻提示气泡 -->
+  <div id="toast-msg" role="status" aria-live="polite"></div>
+
+  <!-- 胜利动画画布 -->
+  <canvas id="victory-canvas" class="hidden"></canvas>
+
+  <!-- 选局号弹窗 -->
+  <div id="seed-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-2xl p-5 w-full max-w-xs shadow-2xl">
+      <h2 class="text-base font-bold text-white mb-1">选择牌局编号</h2>
+      <p class="text-xs text-slate-400 mb-3">输入 1 ~ 999999 之间的整数可重现指定牌局</p>
+      <input id="seed-input" type="number" min="1" max="999999" placeholder="例如: 11982"
+        class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-amber-400 mb-4 tabular-nums" />
+      <div class="flex justify-end gap-2">
+        <button id="seed-cancel" class="px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/10 cursor-pointer">取消</button>
+        <button id="seed-confirm" class="btn-accent px-4 py-1.5 rounded-lg text-xs cursor-pointer">开始此局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 胜利结算弹窗 -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div class="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-400/40 text-amber-300 text-2xl flex items-center justify-center mx-auto mb-3">
+        🏆
+      </div>
+      <h2 class="text-xl font-extrabold text-white mb-1">恭喜通关！</h2>
+      <p class="text-xs text-emerald-300 mb-4">牌局 #<span id="win-seed">1</span> 已全部归位</p>
+
+      <div class="grid grid-cols-2 gap-3 bg-black/30 rounded-xl p-3 mb-5 border border-white/10">
+        <div>
+          <div class="text-[11px] text-slate-400">总步数</div>
+          <div id="win-moves" class="text-lg font-bold text-white tabular-nums">0</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">通关用时</div>
+          <div id="win-time" class="text-lg font-bold text-amber-300 tabular-nums">00:00</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 justify-center">
+        <button id="win-replay" class="btn-felt flex-1 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer">重玩本局</button>
+        <button id="win-next" class="btn-accent flex-1 py-2.5 rounded-xl text-xs cursor-pointer">下一局</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 音效模块 (Web Audio API 合成细腻纸牌音效，无需外部音频文件)
+     * ============================================================================
+     */
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      }
+
+      // 模拟纸牌轻滑/落桌声
+      function playCardMove(pitchBoost = 0) {
+        if (!enabled) return;
+        ensureContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = 260 + pitchBoost * 22;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.055);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+
+      // 回收单元清脆音阶
+      function playFoundation(rank) {
+        if (!enabled) return;
+        ensureContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        // A(1) 到 K(13) 逐级升高音调
+        const freq = 380 * Math.pow(1.05946, rank);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.12);
+
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      // 提示音 / 违规轻震音
+      function playError() {
+        if (!enabled) return;
+        ensureContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.11);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      // 胜利和弦
+      function playWin() {
+        if (!enabled) return;
+        ensureContext();
+        if (!ctx) return;
+
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const now = ctx.currentTime + idx * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.46);
+        });
+      }
+
+      return {
+        toggle() {
+          enabled = !enabled;
+          return enabled;
+        },
+        isEnabled: () => enabled,
+        playCardMove,
+        playFoundation,
+        playError,
+        playWin
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 2. 牌组定义与种子伪随机数生成器 (Seeded PRNG)
+     * ============================================================================
+     */
+    const SUITS = ['S', 'H', 'C', 'D']; // 黑桃, 红心, 梅花, 方块
+    const SUIT_SYMBOLS = { S: '♠', H: '♥', C: '♣', D: '♦' };
+    const SUIT_COLORS = { S: 'black', H: 'red', C: 'black', D: 'red' };
+    const RANK_LABELS = {
+      1: 'A', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7',
+      8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K'
+    };
+
+    // 经典微软空当接龙线性同余伪随机洗牌算法，保证相同局号每次发牌完全一致
+    function createShuffledDeck(seed) {
+      let state = seed >>> 0;
+      function nextRand() {
+        state = (Math.imul(state, 214013) + 2531011) >>> 0;
+        return (state >>> 16) & 0x7fff;
+      }
+
+      // 构建标准 52 张牌（按梅花、方块、红心、黑桃排序以兼容经典局号）
+      const deck = [];
+      const orderSuits = ['C', 'D', 'H', 'S'];
+      for (let rank = 1; rank <= 13; rank++) {
+        for (const suit of orderSuits) {
+          deck.push({
+            id: `${suit}${rank}`,
+            suit,
+            rank,
+            color: SUIT_COLORS[suit],
+            label: RANK_LABELS[rank],
+            symbol: SUIT_SYMBOLS[suit]
+          });
+        }
+      }
+
+      // Fisher-Yates 洗牌
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = nextRand() % (i + 1);
+        const temp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = temp;
+      }
+      return deck;
+    }
+
+    /**
+     * ============================================================================
+     * 3. 空当接龙核心规则与多牌连移 (Supermove) 引擎
+     * ============================================================================
+     */
+    const Rules = {
+      // 检查一组牌是否构成合法的红黑交替递减序列
+      isValidSequence(cards) {
+        if (!cards || cards.length === 0) return false;
+        for (let i = 0; i < cards.length - 1; i++) {
+          const upper = cards[i];
+          const lower = cards[i + 1];
+          if (upper.color === lower.color) return false;
+          if (upper.rank !== lower.rank + 1) return false;
+        }
+        return true;
+      },
+
+      // 计算当前允许一次性移动的最大牌数
+      // 公式: (1 + 空闲单元数) * (2 ^ 中转空列数)
+      // 关键边界: 如果目标位置本身是空列，该目标空列不可作为中转空列使用！
+      getMaxMovableCards(state, isTargetEmptyTableau = false) {
+        const emptyFreeCells = state.freeCells.filter(c => c === null).length;
+        let emptyTableauCols = state.tableau.filter(col => col.length === 0).length;
+        if (isTargetEmptyTableau && emptyTableauCols > 0) {
+          emptyTableauCols -= 1;
+        }
+        return (1 + emptyFreeCells) * Math.pow(2, emptyTableauCols);
+      },
+
+      // 校验单张牌是否可放入指定回收单元
+      canMoveToFoundation(card, foundationIndex, state) {
+        const expectedSuit = SUITS[foundationIndex];
+        if (card.suit !== expectedSuit) return false;
+        const pile = state.foundations[foundationIndex];
+        const expectedRank = pile.length + 1;
+        return card.rank === expectedRank;
+      },
+
+      // 校验多张/单张牌能否从 source 移动到 target
+      // 返回 { valid: boolean, reason?: string }
+      validateMove(state, source, target) {
+        if (!source || !target) return { valid: false };
+        if (source.zone === target.zone && source.index === target.index) {
+          return { valid: false };
+        }
+
+        // 获取待移动的牌组
+        let movingCards = [];
+        if (source.zone === 'freecell') {
+          const card = state.freeCells[source.index];
+          if (!card) return { valid: false };
+          movingCards = [card];
+        } else if (source.zone === 'tableau') {
+          const col = state.tableau[source.index];
+          if (!col || source.cardIndex < 0 || source.cardIndex >= col.length) {
+            return { valid: false };
+          }
+          movingCards = col.slice(source.cardIndex);
+        } else {
+          return { valid: false };
+        }
+
+        // 1. 牌组本身必须是合法交替降序序列
+        if (!this.isValidSequence(movingCards)) {
+          return { valid: false, reason: '选中的牌不是红黑交替递减序列' };
+        }
+
+        // 2. 目标是空闲单元 (FreeCell)
+        if (target.zone === 'freecell') {
+          if (movingCards.length > 1) {
+            return { valid: false, reason: '空闲单元每次只能放 1 张牌' };
+          }
+          if (state.freeCells[target.index] !== null) {
+            return { valid: false };
+          }
+          return { valid: true };
+        }
+
+        // 3. 目标是回收单元 (Foundation)
+        if (target.zone === 'foundation') {
+          if (movingCards.length > 1) {
+            return { valid: false, reason: '回收单元每次只能放入 1 张牌' };
+          }
+          if (!this.canMoveToFoundation(movingCards[0], target.index, state)) {
+            return { valid: false };
+          }
+          return { valid: true };
+        }
+
+        // 4. 目标是牌列 (Tableau)
+        if (target.zone === 'tableau') {
+          const targetCol = state.tableau[target.index];
+          const isTargetEmpty = targetCol.length === 0;
+          const maxMovable = this.getMaxMovableCards(state, isTargetEmpty);
+
+          if (!isTargetEmpty) {
+            const bottomCard = targetCol[targetCol.length - 1];
+            const topMoving = movingCards[0];
+            if (bottomCard.color === topMoving.color || bottomCard.rank !== topMoving.rank + 1) {
+              return { valid: false };
+            }
+          }
+
+          if (movingCards.length > maxMovable) {
+            return {
+              valid: false,
+              reason: `空位不足：当前最多可移动 ${maxMovable} 张牌（尝试移动 ${movingCards.length} 张）`
+            };
+          }
+
+          return { valid: true };
+        }
+
+        return { valid: false };
+      },
+
+      // 判断一张牌是否可以“安全自动上牌”到回收单元
+      // 安全定义：A 和 2 永远安全；其他点数 N，当且仅当异色两门花色在回收单元中都已至少达到 N-1 时才安全
+      // 这样保证不会提前收走下层牌列需要的垫牌
+      isSafeToAutoMove(card, state) {
+        if (card.rank <= 2) return true;
+        const neededOppositeRank = card.rank - 1;
+        for (let i = 0; i < 4; i++) {
+          const suit = SUITS[i];
+          if (SUIT_COLORS[suit] !== card.color) {
+            if (state.foundations[i].length < neededOppositeRank) {
+              return false;
+            }
+          }
+        }
+        return true;
+      },
+
+      // 检查是否满足一键自动收牌条件（所有牌列均已严格降序，无乱序压牌）
+      canAutoFinishAll(state) {
+        for (const col of state.tableau) {
+          for (let i = 0; i < col.length - 1; i++) {
+            if (col[i].rank < col[i + 1].rank) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 4. 游戏状态管理与历史栈 (Undo / Timer / Auto-Move / Hint)
+     * ============================================================================
+     */
+    const Game = (() => {
+      let seed = 1;
+      let state = null;
+      let history = [];
+      let moves = 0;
+      let elapsedSeconds = 0;
+      let timerId = null;
+      let hasStartedTimer = false;
+      let isVictory = false;
+      let lastHintKey = '';
+
+      function cloneState(s) {
+        return {
+          freeCells: s.freeCells.slice(),
+          foundations: s.foundations.map(p => p.slice()),
+          tableau: s.tableau.map(c => c.slice())
+        };
+      }
+
+      function startTimer() {
+        if (hasStartedTimer || isVictory) return;
+        hasStartedTimer = true;
+        timerId = setInterval(() => {
+          elapsedSeconds++;
+          UI.updateStats(seed, moves, elapsedSeconds, history.length > 0);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function initGame(newSeed) {
+        stopTimer();
+        seed = newSeed;
+        const deck = createShuffledDeck(seed);
+
+        state = {
+          freeCells: [null, null, null, null],
+          foundations: [[], [], [], []], // S, H, C, D
+          tableau: [[], [], [], [], [], [], [], []]
+        };
+
+        // 轮流发牌：前 4 列各 7 张，后 4 列各 6 张
+        deck.forEach((card, idx) => {
+          state.tableau[idx % 8].push(card);
+        });
+
+        history = [];
+        moves = 0;
+        elapsedSeconds = 0;
+        hasStartedTimer = false;
+        isVictory = false;
+        lastHintKey = '';
+
+        UI.hideVictory();
+        UI.clearSelection();
+        UI.render(state);
+        UI.updateStats(seed, moves, elapsedSeconds, false);
+        UI.toggleAutoFinishBtn(Rules.canAutoFinishAll(state));
+
+        // 开局如有可安全上牌的 A，稍作延迟自动飞入回收位
+        setTimeout(() => runSafeAutoMoves(), 260);
+      }
+
+      // 执行一次移动并压入撤销栈
+      function executeMove(source, target, skipAutoMove = false) {
+        const check = Rules.validateMove(state, source, target);
+        if (!check.valid) {
+          if (check.reason) {
+            UI.showToast(check.reason);
+            SoundFX.playError();
+          }
+          return false;
+        }
+
+        startTimer();
+        history.push({
+          state: cloneState(state),
+          moves
+        });
+
+        let movingCards = [];
+        if (source.zone === 'freecell') {
+          movingCards = [state.freeCells[source.index]];
+          state.freeCells[source.index] = null;
+        } else if (source.zone === 'tableau') {
+          movingCards = state.tableau[source.index].splice(source.cardIndex);
+        }
+
+        if (target.zone === 'freecell') {
+          state.freeCells[target.index] = movingCards[0];
+          SoundFX.playCardMove(0);
+        } else if (target.zone === 'foundation') {
+          state.foundations[target.index].push(movingCards[0]);
+          SoundFX.playFoundation(movingCards[0].rank);
+        } else if (target.zone === 'tableau') {
+          state.tableau[target.index].push(...movingCards);
+          SoundFX.playCardMove(movingCards.length);
+        }
+
+        moves++;
+        lastHintKey = '';
+        UI.clearSelection();
+        UI.render(state);
+        UI.updateStats(seed, moves, elapsedSeconds, history.length > 0);
+        UI.toggleAutoFinishBtn(Rules.canAutoFinishAll(state));
+
+        if (checkVictory()) return true;
+
+        if (!skipAutoMove) {
+          setTimeout(() => runSafeAutoMoves(), 150);
+        }
+        return true;
+      }
+
+      // 链式执行安全自动上牌
+      function runSafeAutoMoves() {
+        if (isVictory) return;
+
+        // 检查空闲单元与每列底部牌
+        const candidates = [];
+        state.freeCells.forEach((card, idx) => {
+          if (card) candidates.push({ zone: 'freecell', index: idx, card });
+        });
+        state.tableau.forEach((col, idx) => {
+          if (col.length > 0) {
+            candidates.push({
+              zone: 'tableau',
+              index: idx,
+              cardIndex: col.length - 1,
+              card: col[col.length - 1]
+            });
+          }
+        });
+
+        for (const item of candidates) {
+          const fIdx = SUITS.indexOf(item.card.suit);
+          if (Rules.canMoveToFoundation(item.card, fIdx, state) && Rules.isSafeToAutoMove(item.card, state)) {
+            if (item.zone === 'freecell') {
+              state.freeCells[item.index] = null;
+            } else {
+              state.tableau[item.index].pop();
+            }
+            state.foundations[fIdx].push(item.card);
+            SoundFX.playFoundation(item.card.rank);
+            UI.render(state);
+            UI.toggleAutoFinishBtn(Rules.canAutoFinishAll(state));
+
+            if (!checkVictory()) {
+              setTimeout(() => runSafeAutoMoves(), 110);
+            }
+            return;
+          }
+        }
+
+        // 自动上牌结束后检查是否死局
+        checkDeadlock();
+      }
+
+      // 一键自动收牌（通关收尾动画）
+      function runAutoFinishAll() {
+        if (isVictory) return;
+        let movedAny = false;
+
+        const step = () => {
+          if (checkVictory()) return;
+          let found = false;
+
+          for (let i = 0; i < 4; i++) {
+            const card = state.freeCells[i];
+            if (card) {
+              const fIdx = SUITS.indexOf(card.suit);
+              if (Rules.canMoveToFoundation(card, fIdx, state)) {
+                state.freeCells[i] = null;
+                state.foundations[fIdx].push(card);
+                SoundFX.playFoundation(card.rank);
+                found = true;
+                break;
+              }
+            }
+          }
+
+          if (!found) {
+            for (let c = 0; c < 8; c++) {
+              const col = state.tableau[c];
+              if (col.length > 0) {
+                const card = col[col.length - 1];
+                const fIdx = SUITS.indexOf(card.suit);
+                if (Rules.canMoveToFoundation(card, fIdx, state)) {
+                  col.pop();
+                  state.foundations[fIdx].push(card);
+                  SoundFX.playFoundation(card.rank);
+                  found = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (found) {
+            if (!movedAny) {
+              history.push({ state: cloneState(state), moves });
+              movedAny = true;
+            }
+            moves++;
+            UI.render(state);
+            UI.updateStats(seed, moves, elapsedSeconds, history.length > 0);
+            setTimeout(step, 55);
+          }
+        };
+
+        step();
+      }
+
+      // 双击快捷移动：优先送入回收单元，否则送入第一个空闲单元
+      function quickMove(source) {
+        let card = null;
+        if (source.zone === 'freecell') {
+          card = state.freeCells[source.index];
+        } else if (source.zone === 'tableau') {
+          const col = state.tableau[source.index];
+          if (source.cardIndex !== col.length - 1) return false;
+          card = col[source.cardIndex];
+        }
+        if (!card) return false;
+
+        const fIdx = SUITS.indexOf(card.suit);
+        if (Rules.canMoveToFoundation(card, fIdx, state)) {
+          return executeMove(source, { zone: 'foundation', index: fIdx });
+        }
+
+        if (source.zone !== 'freecell') {
+          const emptyFreeIdx = state.freeCells.findIndex(c => c === null);
+          if (emptyFreeIdx !== -1) {
+            return executeMove(source, { zone: 'freecell', index: emptyFreeIdx });
+          }
+        }
+
+        UI.showToast('当前没有可用的回收位或空闲单元');
+        SoundFX.playError();
+        return false;
+      }
+
+      function undo() {
+        if (history.length === 0 || isVictory) return;
+        const prev = history.pop();
+        state = prev.state;
+        moves = prev.moves;
+        lastHintKey = '';
+        SoundFX.playCardMove(-1);
+        UI.clearSelection();
+        UI.render(state);
+        UI.updateStats(seed, moves, elapsedSeconds, history.length > 0);
+        UI.toggleAutoFinishBtn(Rules.canAutoFinishAll(state));
+      }
+
+      // 智能提示算法：按价值排序所有合法移动，避免无意义来回倒腾
+      function findAllValidMoves() {
+        const list = [];
+
+        // 1. 收集所有可移动源
+        const sources = [];
+        state.freeCells.forEach((card, idx) => {
+          if (card) sources.push({ zone: 'freecell', index: idx, cards: [card] });
+        });
+        state.tableau.forEach((col, colIdx) => {
+          for (let cardIdx = col.length - 1; cardIdx >= 0; cardIdx--) {
+            const sub = col.slice(cardIdx);
+            if (Rules.isValidSequence(sub)) {
+              sources.push({ zone: 'tableau', index: colIdx, cardIndex: cardIdx, cards: sub });
+            } else {
+              break;
+            }
+          }
+        });
+
+        for (const src of sources) {
+          const topCard = src.cards[0];
+
+          // A. 移向回收单元 (最高优先级: 100)
+          if (src.cards.length === 1) {
+            const fIdx = SUITS.indexOf(topCard.suit);
+            if (Rules.canMoveToFoundation(topCard, fIdx, state)) {
+              list.push({
+                source: src,
+                target: { zone: 'foundation', index: fIdx },
+                score: 100,
+                desc: `将 ${topCard.symbol}${topCard.label} 收入回收单元`
+              });
+            }
+          }
+
+          // B. 移向其他牌列
+          for (let tColIdx = 0; tColIdx < 8; tColIdx++) {
+            if (src.zone === 'tableau' && src.index === tColIdx) continue;
+            const targetCol = state.tableau[tColIdx];
+            const res = Rules.validateMove(state, src, { zone: 'tableau', index: tColIdx });
+            if (!res.valid) continue;
+
+            // 过滤掉无意义的“整列搬到另一个空列”
+            if (src.zone === 'tableau' && src.cardIndex === 0 && targetCol.length === 0) {
+              continue;
+            }
+
+            let score = 50;
+            if (targetCol.length > 0) {
+              score += 20; // 接在已有牌列上优于占用空列
+              if (src.zone === 'freecell') score += 15; // 释放空闲单元
+              if (src.zone === 'tableau' && src.cardIndex === 0) score += 18; // 能腾出新空列
+            } else {
+              // 移入空列：只有能腾出空位或释放压在底下的牌才有意义
+              score = 35;
+            }
+
+            list.push({
+              source: src,
+              target: { zone: 'tableau', index: tColIdx },
+              score,
+              desc: `移动 ${topCard.symbol}${topCard.label}${src.cards.length > 1 ? ` 等 ${src.cards.length} 张牌` : ''} 至第 ${tColIdx + 1} 列`
+            });
+          }
+
+          // C. 移向空闲单元 (最低优先级: 10)
+          if (src.zone === 'tableau' && src.cards.length === 1) {
+            const emptyFreeIdx = state.freeCells.findIndex(c => c === null);
+            if (emptyFreeIdx !== -1) {
+              list.push({
+                source: src,
+                target: { zone: 'freecell', index: emptyFreeIdx },
+                score: 10,
+                desc: `将 ${topCard.symbol}${topCard.label} 暂存至空闲单元`
+              });
+            }
+          }
+        }
+
+        list.sort((a, b) => b.score - a.score);
+        return list;
+      }
+
+      function showHint() {
+        if (isVictory) return;
+        const validMoves = findAllValidMoves();
+        if (validMoves.length === 0) {
+          UI.showToast('当前已无合法移动，可点击“撤销”回退几步');
+          SoundFX.playError();
+          return;
+        }
+
+        // 如果连续点击提示，轮换展示前几优解
+        let chosen = validMoves[0];
+        if (validMoves.length > 1) {
+          const firstKey = `${chosen.source.zone}-${chosen.source.index}-${chosen.source.cardIndex ?? 0}->${chosen.target.zone}-${chosen.target.index}`;
+          if (firstKey === lastHintKey) {
+            chosen = validMoves[1];
+          }
+        }
+        lastHintKey = `${chosen.source.zone}-${chosen.source.index}-${chosen.source.cardIndex ?? 0}->${chosen.target.zone}-${chosen.target.index}`;
+
+        UI.highlightHint(chosen.source, chosen.target);
+        UI.showToast(`提示：${chosen.desc}`);
+        SoundFX.playCardMove(2);
+      }
+
+      function checkDeadlock() {
+        if (isVictory) return;
+        const validMoves = findAllValidMoves();
+        if (validMoves.length === 0) {
+          UI.showToast('⚠️ 当前已无可用走法，可按“撤销”或“重玩”');
+          SoundFX.playError();
+        }
+      }
+
+      function checkVictory() {
+        const totalInFoundations = state.foundations.reduce((sum, p) => sum + p.length, 0);
+        if (totalInFoundations === 52) {
+          isVictory = true;
+          stopTimer();
+          SoundFX.playWin();
+          UI.showVictory(seed, moves, elapsedSeconds);
+          return true;
+        }
+        return false;
+      }
+
+      return {
+        initGame,
+        executeMove,
+        quickMove,
+        undo,
+        showHint,
+        runAutoFinishAll,
+        getState: () => state,
+        getSeed: () => seed,
+        restart: () => initGame(seed),
+        newRandomGame: () => initGame(Math.floor(Math.random() * 999999) + 1)
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 5. DOM 渲染器、交互控制器（点击 + 拖拽）与胜利瀑布动画
+     * ============================================================================
+     */
+    const UI = (() => {
+      const tableauGrid = document.getElementById('tableau-grid');
+      const freeCellSlots = Array.from(document.querySelectorAll('.freecell-slot'));
+      const foundationSlots = Array.from(document.querySelectorAll('.foundation-slot'));
+      const tableauCols = Array.from(document.querySelectorAll('.tableau-col'));
+      const dragLayer = document.getElementById('drag-layer');
+      const toastEl = document.getElementById('toast-msg');
+
+      let selection = null; // { zone, index, cardIndex }
+      let toastTimer = null;
+      let victoryAnimId = null;
+
+      // 标准扑克牌 2~10 点位坐标表 (x%, y%, 是否倒置180度)
+      const PIP_LAYOUTS = {
+        2: [
+          [50, 18, false], [50, 82, true]
+        ],
+        3: [
+          [50, 17, false], [50, 50, false], [50, 83, true]
+        ],
+        4: [
+          [28, 18, false], [72, 18, false],
+          [28, 82, true],  [72, 82, true]
+        ],
+        5: [
+          [28, 18, false], [72, 18, false],
+          [50, 50, false],
+          [28, 82, true],  [72, 82, true]
+        ],
+        6: [
+          [28, 18, false], [72, 18, false],
+          [28, 50, false], [72, 50, false],
+          [28, 82, true],  [72, 82, true]
+        ],
+        7: [
+          [28, 18, false], [72, 18, false],
+          [50, 34, false],
+          [28, 50, false], [72, 50, false],
+          [28, 82, true],  [72, 82, true]
+        ],
+        8: [
+          [28, 18, false], [72, 18, false],
+          [50, 34, false],
+          [28, 50, false], [72, 50, false],
+          [50, 66, true],
+          [28, 82, true],  [72, 82, true]
+        ],
+        9: [
+          [28, 15, false], [72, 15, false],
+          [28, 38, false], [72, 38, false],
+          [50, 50, false],
+          [28, 62, true],  [72, 62, true],
+          [28, 85, true],  [72, 85, true]
+        ],
+        10: [
+          [28, 15, false], [72, 15, false],
+          [50, 26.5, false],
+          [28, 38, false], [72, 38, false],
+          [28, 62, true],  [72, 62, true],
+          [50, 73.5, true],
+          [28, 85, true],  [72, 85, true]
+        ]
+      };
+
+      // 宫廷牌矢量插画生成器（侍从 J / 王后 Q / 国王 K）
+      function renderCourtArtwork(card) {
+        const primary = card.color === 'red' ? '#c0392b' : '#1e272e';
+        const secondary = card.color === 'red' ? '#1e3799' : '#b71540';
+        const gold = '#e5a922';
+        const goldLight = '#ffeaa7';
+        const skin = '#fde3c8';
+        const line = '#1e272e';
+
+        if (card.rank === 11) {
+          // 侍从 (Jack / Knave)：羽帽、卷发、束腰外衣与战戟
+          return `
+            <div class="court-frame">
+              <svg class="court-svg" viewBox="0 0 100 130" aria-hidden="true">
+                <!-- 角落小花色徽记 -->
+                <text x="12" y="20" font-size="14" fill="${primary}" text-anchor="middle">${card.symbol}</text>
+                <text x="88" y="120" font-size="14" fill="${primary}" text-anchor="middle" transform="rotate(180 88 115)">${card.symbol}</text>
+
+                <!-- 礼仪长戟 -->
+                <line x1="20" y1="22" x2="20" y2="126" stroke="${gold}" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M20 12 L25 26 L20 23 L15 26 Z" fill="${line}"/>
+                <path d="M20 20 C27 18, 28 28, 20 28" fill="${primary}" stroke="${line}" stroke-width="1"/>
+
+                <!-- 宫廷外衣与披肩 -->
+                <path d="M24 126 C26 95, 36 86, 50 86 C64 86, 74 95, 76 126 Z" fill="${primary}" stroke="${line}" stroke-width="1.8"/>
+                <path d="M36 88 L50 124 L64 88" fill="${secondary}" stroke="${line}" stroke-width="1.5"/>
+                <path d="M44 87 L50 104 L56 87 Z" fill="${goldLight}" stroke="${line}" stroke-width="1.2"/>
+                <!-- 白色褶皱领 -->
+                <path d="M37 84 Q50 93 63 84 L59 79 Q50 85 41 79 Z" fill="#ffffff" stroke="${line}" stroke-width="1.3"/>
+
+                <!-- 卷发与脸庞 -->
+                <path d="M33 52 C29 66, 33 77, 40 79 L60 79 C67 77, 71 66, 67 52 Z" fill="#8c5828" stroke="${line}" stroke-width="1.5"/>
+                <path d="M38 52 C38 71, 43 79, 50 79 C57 79, 62 71, 62 52 Z" fill="${skin}" stroke="${line}" stroke-width="1.6"/>
+                <!-- 五官 -->
+                <circle cx="45" cy="60" r="1.4" fill="${line}"/>
+                <circle cx="55" cy="60" r="1.4" fill="${line}"/>
+                <path d="M50 60 L49 66 L51 66" fill="none" stroke="${line}" stroke-width="1.2" stroke-linecap="round"/>
+                <path d="M46 71 Q50 73.5 54 71" fill="none" stroke="${primary}" stroke-width="1.4" stroke-linecap="round"/>
+
+                <!-- 侍从羽帽 -->
+                <path d="M58 42 C72 28, 83 32, 79 44 C73 41, 65 44, 59 47 Z" fill="${goldLight}" stroke="${gold}" stroke-width="1.4"/>
+                <path d="M32 49 C34 36, 66 36, 68 49 Z" fill="${secondary}" stroke="${line}" stroke-width="1.6"/>
+                <rect x="31" y="47" width="38" height="6" rx="3" fill="${gold}" stroke="${line}" stroke-width="1.4"/>
+                <circle cx="50" cy="50" r="2.2" fill="${primary}"/>
+              </svg>
+            </div>
+          `;
+        }
+
+        if (card.rank === 12) {
+          // 王后 (Queen)：三尖王冠、头纱、礼服与郁金香权杖
+          return `
+            <div class="court-frame">
+              <svg class="court-svg" viewBox="0 0 100 130" aria-hidden="true">
+                <text x="12" y="20" font-size="14" fill="${primary}" text-anchor="middle">${card.symbol}</text>
+                <text x="88" y="120" font-size="14" fill="${primary}" text-anchor="middle" transform="rotate(180 88 115)">${card.symbol}</text>
+
+                <!-- 头纱背景 -->
+                <path d="M33 44 C24 68, 25 94, 30 112 L70 112 C75 94, 76 68, 67 44 Z" fill="#ffffff" stroke="${line}" stroke-width="1.4"/>
+
+                <!-- 华丽王后长裙 -->
+                <path d="M22 126 C25 94, 36 85, 50 85 C64 85, 75 94, 78 126 Z" fill="${primary}" stroke="${line}" stroke-width="1.8"/>
+                <path d="M37 86 L50 124 L63 86 Z" fill="${goldLight}" stroke="${line}" stroke-width="1.4"/>
+                <path d="M42 96 L58 96 M44 106 L56 106" stroke="${gold}" stroke-width="1.6"/>
+                <!-- 珍珠项链 -->
+                <path d="M40 81 Q50 88 60 81" fill="none" stroke="${gold}" stroke-width="2" stroke-dasharray="2 2"/>
+
+                <!-- 长发与脸庞 -->
+                <path d="M35 48 C32 64, 34 78, 41 81 L59 81 C66 78, 68 64, 65 48 Z" fill="#b97729" stroke="${line}" stroke-width="1.4"/>
+                <path d="M39 50 C39 69, 44 77, 50 77 C56 77, 61 69, 61 50 Z" fill="${skin}" stroke="${line}" stroke-width="1.6"/>
+                <!-- 精致五官 -->
+                <circle cx="45.5" cy="58" r="1.4" fill="${line}"/>
+                <circle cx="54.5" cy="58" r="1.4" fill="${line}"/>
+                <path d="M50 58 L49.2 64 L51 64" fill="none" stroke="${line}" stroke-width="1.1" stroke-linecap="round"/>
+                <path d="M46.5 69 Q50 72 53.5 69" fill="none" stroke="${primary}" stroke-width="1.5" stroke-linecap="round"/>
+
+                <!-- 王后皇冠 -->
+                <path d="M35 48 L34 32 L43 41 L50 28 L57 41 L66 32 L65 48 Z" fill="${gold}" stroke="${line}" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="34" cy="30" r="2" fill="${primary}"/>
+                <circle cx="50" cy="26" r="2.3" fill="${secondary}"/>
+                <circle cx="66" cy="30" r="2" fill="${primary}"/>
+
+                <!-- 郁金香花朵权杖 -->
+                <line x1="79" y1="68" x2="75" y2="125" stroke="#1e8449" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M73 68 C71 58, 76 54, 79 60 C82 54, 87 58, 85 68 Z" fill="${primary}" stroke="${line}" stroke-width="1.2"/>
+              </svg>
+            </div>
+          `;
+        }
+
+        // 国王 (King)：帝国皇冠、络腮胡、王袍、宝剑与十字宝球
+        return `
+          <div class="court-frame">
+            <svg class="court-svg" viewBox="0 0 100 130" aria-hidden="true">
+              <text x="12" y="20" font-size="14" fill="${primary}" text-anchor="middle">${card.symbol}</text>
+              <text x="88" y="120" font-size="14" fill="${primary}" text-anchor="middle" transform="rotate(180 88 115)">${card.symbol}</text>
+
+              <!-- 皇家宝剑 -->
+              <path d="M18 32 L21 22 L24 32 L23 86 L19 86 Z" fill="#dfe6e9" stroke="${line}" stroke-width="1.3"/>
+              <rect x="13" y="85" width="16" height="3.5" rx="1.5" fill="${gold}" stroke="${line}" stroke-width="1.2"/>
+              <rect x="19.5" y="88.5" width="3" height="9" fill="${primary}" stroke="${line}" stroke-width="1.1"/>
+
+              <!-- 皇家披风与王袍 -->
+              <path d="M19 126 C22 92, 34 84, 50 84 C66 84, 78 92, 81 126 Z" fill="${primary}" stroke="${line}" stroke-width="1.8"/>
+              <!-- 貂皮白色领边 -->
+              <path d="M31 85 Q50 96 69 85 L65 79 Q50 88 35 79 Z" fill="#ffffff" stroke="${line}" stroke-width="1.4"/>
+              <path d="M38 89 L50 124 L62 89 Z" fill="${secondary}" stroke="${line}" stroke-width="1.4"/>
+              <line x1="50" y1="90" x2="50" y2="124" stroke="${gold}" stroke-width="2.4"/>
+
+              <!-- 头发与帝王脸庞 -->
+              <path d="M33 48 C30 62, 32 76, 39 80 L61 80 C68 76, 70 62, 67 48 Z" fill="#636e72" stroke="${line}" stroke-width="1.4"/>
+              <path d="M38 49 C38 68, 43 76, 50 76 C57 76, 62 68, 62 49 Z" fill="${skin}" stroke="${line}" stroke-width="1.6"/>
+              <!-- 浓密胡须与八字胡 -->
+              <path d="M38 62 C38 75, 44 82, 50 82 C56 82, 62 75, 62 62 C58 67, 54 68, 50 67 C46 68, 42 67, 38 62 Z" fill="#dfe6e9" stroke="${line}" stroke-width="1.3"/>
+              <path d="M43 66 Q50 62 57 66" fill="none" stroke="${line}" stroke-width="1.6" stroke-linecap="round"/>
+              <!-- 威严双眼 -->
+              <circle cx="45" cy="56" r="1.5" fill="${line}"/>
+              <circle cx="55" cy="56" r="1.5" fill="${line}"/>
+              <path d="M42 53 L47 54 M58 53 L53 54" stroke="${line}" stroke-width="1.3" stroke-linecap="round"/>
+
+              <!-- 帝国皇冠 -->
+              <path d="M34 48 L32 31 L41 39 L50 27 L59 39 L68 31 L66 48 Z" fill="${gold}" stroke="${line}" stroke-width="1.5" stroke-linejoin="round"/>
+              <rect x="34" y="44" width="32" height="5" fill="${primary}" stroke="${line}" stroke-width="1.2"/>
+              <path d="M50 20 L50 27 M47 23 L53 23" stroke="${gold}" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="50" cy="46.5" r="2" fill="${goldLight}"/>
+
+              <!-- 帝王十字宝球 -->
+              <circle cx="79" cy="105" r="7.5" fill="${gold}" stroke="${line}" stroke-width="1.4"/>
+              <path d="M71.5 105 L86.5 105 M79 97.5 L79 112.5" stroke="${primary}" stroke-width="1.3"/>
+              <path d="M79 91 L79 97.5 M76.5 93.5 L81.5 93.5" stroke="${gold}" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+        `;
+      }
+
+      // 渲染卡牌中央区域（A / 2~10 点数阵列 / JQK 宫廷插画）
+      function renderCardCenterHTML(card) {
+        if (card.rank === 1) {
+          return `
+            <div class="pip-ace-wrap">
+              <div class="pip-ace-ring"></div>
+              <span class="pip-ace-symbol">${card.symbol}</span>
+            </div>
+          `;
+        }
+
+        if (card.rank >= 2 && card.rank <= 10) {
+          const coords = PIP_LAYOUTS[card.rank];
+          const pipsHTML = coords
+            .map(
+              ([x, y, inv]) =>
+                `<span class="pip-item${inv ? ' inverted' : ''}" style="left:${x}%;top:${y}%;">${card.symbol}</span>`
+            )
+            .join('');
+          return `<div class="pip-grid">${pipsHTML}</div>`;
+        }
+
+        return renderCourtArtwork(card);
+      }
+
+      // 创建单张扑克牌 DOM 元素
+      function createCardElement(card, isMovable = true) {
+        const el = document.createElement('div');
+        el.className = `playing-card ${card.color} ${isMovable ? 'movable' : ''}`;
+        el.dataset.cardId = card.id;
+
+        el.innerHTML = `
+          <div class="card-corner-top">
+            <span class="card-rank">${card.label}</span>
+            <span class="card-suit-small">${card.symbol}</span>
+          </div>
+          <div class="card-center">
+            ${renderCardCenterHTML(card)}
+          </div>
+        `;
+        return el;
+      }
+
+      // 动态计算每列牌的垂直重叠间距，确保即使 19 张长龙也不会溢出屏幕底部
+      function computeColumnOffset(colLength) {
+        if (colLength <= 1) return 0;
+        const colHeight = tableauGrid.clientHeight || 500;
+        const sampleColWidth = tableauCols[0]?.clientWidth || 100;
+        const cardHeight = sampleColWidth * (3.5 / 2.5);
+
+        const isMobile = window.innerWidth <= 640;
+        const idealOffset = isMobile ? Math.min(30, cardHeight * 0.34) : Math.min(36, cardHeight * 0.28);
+        const maxAvailable = Math.max(40, colHeight - cardHeight - 8);
+        const fittedOffset = maxAvailable / (colLength - 1);
+
+        return Math.max(15, Math.min(idealOffset, fittedOffset));
+      }
+
+      // 渲染整个牌桌
+      function render(state) {
+        if (!state) return;
+
+        // 1. 渲染 4 个空闲单元
+        freeCellSlots.forEach((slot, idx) => {
+          slot.querySelectorAll('.playing-card').forEach(n => n.remove());
+          const card = state.freeCells[idx];
+          if (card) {
+            const cardEl = createCardElement(card, true);
+            cardEl.style.top = '0px';
+            if (selection && selection.zone === 'freecell' && selection.index === idx) {
+              cardEl.classList.add('selected');
+            }
+            bindCardEvents(cardEl, { zone: 'freecell', index: idx, cardIndex: 0 });
+            slot.appendChild(cardEl);
+          }
+        });
+
+        // 2. 渲染 4 个回收单元
+        foundationSlots.forEach((slot, idx) => {
+          slot.querySelectorAll('.playing-card').forEach(n => n.remove());
+          const pile = state.foundations[idx];
+          if (pile.length > 0) {
+            const topCard = pile[pile.length - 1];
+            const cardEl = createCardElement(topCard, false);
+            cardEl.style.top = '0px';
+            slot.appendChild(cardEl);
+          }
+        });
+
+        // 3. 渲染 8 列牌区
+        tableauCols.forEach((colEl, colIdx) => {
+          colEl.innerHTML = '';
+          const cards = state.tableau[colIdx];
+          colEl.classList.toggle('empty-col-guide', cards.length === 0);
+
+          const offset = computeColumnOffset(cards.length);
+
+          // 找出从底部向上连续合法的最大序列起点，用于鼠标悬停反馈
+          let firstMovableIdx = cards.length - 1;
+          while (firstMovableIdx > 0 && Rules.isValidSequence(cards.slice(firstMovableIdx - 1))) {
+            firstMovableIdx--;
+          }
+
+          cards.forEach((card, cardIdx) => {
+            const isMovable = cardIdx >= firstMovableIdx;
+            const cardEl = createCardElement(card, isMovable);
+            cardEl.style.top = `${cardIdx * offset}px`;
+            cardEl.style.zIndex = cardIdx + 1;
+
+            if (
+              selection &&
+              selection.zone === 'tableau' &&
+              selection.index === colIdx &&
+              cardIdx >= selection.cardIndex
+            ) {
+              cardEl.classList.add('selected');
+            }
+
+            bindCardEvents(cardEl, { zone: 'tableau', index: colIdx, cardIndex: cardIdx });
+            colEl.appendChild(cardEl);
+          });
+        });
+
+        updateDropHighlights();
+      }
+
+      // 高亮当前选中牌组的所有合法落点
+      function updateDropHighlights() {
+        document.querySelectorAll('.drop-target-active').forEach(el => {
+          el.classList.remove('drop-target-active');
+        });
+        if (!selection) return;
+
+        const state = Game.getState();
+        freeCellSlots.forEach((slot, idx) => {
+          if (Rules.validateMove(state, selection, { zone: 'freecell', index: idx }).valid) {
+            slot.classList.add('drop-target-active');
+          }
+        });
+        foundationSlots.forEach((slot, idx) => {
+          if (Rules.validateMove(state, selection, { zone: 'foundation', index: idx }).valid) {
+            slot.classList.add('drop-target-active');
+          }
+        });
+        tableauCols.forEach((col, idx) => {
+          if (Rules.validateMove(state, selection, { zone: 'tableau', index: idx }).valid) {
+            col.classList.add('drop-target-active');
+          }
+        });
+      }
+
+      // 绑定单张牌的点击、双击、右键与指针拖拽
+      function bindCardEvents(cardEl, sourceInfo) {
+        // 右键快捷归位
+        cardEl.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          clearSelection();
+          Game.quickMove(sourceInfo);
+        });
+
+        // 双击快捷归位
+        cardEl.addEventListener('dblclick', e => {
+          e.stopPropagation();
+          clearSelection();
+          Game.quickMove(sourceInfo);
+        });
+
+        // 指针按下：统一处理点击选中与拖拽移动
+        cardEl.addEventListener('pointerdown', e => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.stopPropagation();
+
+          const state = Game.getState();
+
+          // 如果当前已选中了别的牌，且点击的这张牌正好在某个目标列上，尝试将其作为落点
+          if (selection && !(selection.zone === sourceInfo.zone && selection.index === sourceInfo.index)) {
+            if (sourceInfo.zone === 'tableau') {
+              const moved = Game.executeMove(selection, { zone: 'tableau', index: sourceInfo.index });
+              if (moved) return;
+            }
+          }
+
+          // 校验这张牌（及其下方牌组）是否合法可选
+          let movingCards = [];
+          if (sourceInfo.zone === 'freecell') {
+            movingCards = [state.freeCells[sourceInfo.index]];
+          } else {
+            movingCards = state.tableau[sourceInfo.index].slice(sourceInfo.cardIndex);
+          }
+
+          if (!Rules.isValidSequence(movingCards)) {
+            showToast('只能移动红黑交替且点数连续递减的牌组');
+            SoundFX.playError();
+            return;
+          }
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let isDragging = false;
+          let ghostCards = [];
+          const rect = cardEl.getBoundingClientRect();
+          const grabOffsetX = startX - rect.left;
+          const grabOffsetY = startY - rect.top;
+
+          function onPointerMove(moveEvt) {
+            const dx = moveEvt.clientX - startX;
+            const dy = moveEvt.clientY - startY;
+
+            if (!isDragging && Math.hypot(dx, dy) > 6) {
+              isDragging = true;
+              selection = sourceInfo;
+              render(state);
+
+              // 生成拖拽幽灵牌叠
+              const offset = computeColumnOffset(state.tableau[sourceInfo.index]?.length || 1);
+              dragLayer.innerHTML = '';
+              dragLayer.style.width = `${rect.width}px`;
+
+              movingCards.forEach((c, idx) => {
+                const ghost = createCardElement(c, false);
+                ghost.style.top = `${idx * offset}px`;
+                ghost.style.boxShadow = '0 14px 28px rgba(0,0,0,0.48)';
+                dragLayer.appendChild(ghost);
+                ghostCards.push(ghost);
+              });
+
+              // 隐藏原位置正在被拖拽的卡牌
+              if (sourceInfo.zone === 'freecell') {
+                const orig = freeCellSlots[sourceInfo.index].querySelector('.playing-card');
+                if (orig) orig.style.opacity = '0.25';
+              } else {
+                const colCards = tableauCols[sourceInfo.index].querySelectorAll('.playing-card');
+                for (let i = sourceInfo.cardIndex; i < colCards.length; i++) {
+                  colCards[i].style.opacity = '0.25';
+                }
+              }
+            }
+
+            if (isDragging) {
+              dragLayer.style.transform = `translate3d(${moveEvt.clientX - grabOffsetX}px, ${moveEvt.clientY - grabOffsetY}px, 0)`;
+            }
+          }
+
+          function onPointerUp(upEvt) {
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+
+            if (isDragging) {
+              dragLayer.innerHTML = '';
+              const dropTarget = detectDropTarget(upEvt.clientX, upEvt.clientY);
+              if (dropTarget) {
+                const moved = Game.executeMove(sourceInfo, dropTarget);
+                if (!moved) render(state);
+              } else {
+                render(state);
+              }
+            } else {
+              // 纯点击切换选中状态
+              if (
+                selection &&
+                selection.zone === sourceInfo.zone &&
+                selection.index === sourceInfo.index &&
+                selection.cardIndex === sourceInfo.cardIndex
+              ) {
+                clearSelection();
+              } else {
+                selection = sourceInfo;
+                SoundFX.playCardMove(0);
+                render(state);
+              }
+            }
+          }
+
+          window.addEventListener('pointermove', onPointerMove);
+          window.addEventListener('pointerup', onPointerUp);
+        });
+      }
+
+      // 根据释放坐标探测目标槽位或牌列
+      function detectDropTarget(x, y) {
+        const elements = document.elementsFromPoint(x, y);
+        for (const el of elements) {
+          const slot = el.closest('.card-slot');
+          if (slot) {
+            return {
+              zone: slot.dataset.zone,
+              index: Number(slot.dataset.index)
+            };
+          }
+          const col = el.closest('.tableau-col');
+          if (col) {
+            return {
+              zone: 'tableau',
+              index: Number(col.dataset.index)
+            };
+          }
+        }
+        return null;
+      }
+
+      // 绑定空槽位与空列的点击落牌事件
+      function bindSlotClickEvents() {
+        [...freeCellSlots, ...foundationSlots].forEach(slot => {
+          slot.addEventListener('click', () => {
+            if (!selection) return;
+            Game.executeMove(selection, {
+              zone: slot.dataset.zone,
+              index: Number(slot.dataset.index)
+            });
+          });
+        });
+
+        tableauCols.forEach(col => {
+          col.addEventListener('click', () => {
+            if (!selection) return;
+            Game.executeMove(selection, {
+              zone: 'tableau',
+              index: Number(col.dataset.index)
+            });
+          });
+        });
+
+        // 点击空白背景取消选中
+        document.body.addEventListener('click', e => {
+          if (!e.target.closest('.playing-card') && !e.target.closest('.card-slot') && !e.target.closest('.tableau-col') && !e.target.closest('button')) {
+            if (selection) clearSelection();
+          }
+        });
+      }
+
+      function clearSelection() {
+        selection = null;
+        render(Game.getState());
+      }
+
+      function highlightHint(source, target) {
+        clearSelection();
+        if (source.zone === 'freecell') {
+          const card = freeCellSlots[source.index].querySelector('.playing-card');
+          if (card) card.classList.add('hint-highlight');
+        } else if (source.zone === 'tableau') {
+          const cards = tableauCols[source.index].querySelectorAll('.playing-card');
+          for (let i = source.cardIndex; i < cards.length; i++) {
+            cards[i].classList.add('hint-highlight');
+          }
+        }
+
+        if (target.zone === 'freecell') {
+          freeCellSlots[target.index].classList.add('slot-hint-highlight');
+          setTimeout(() => freeCellSlots[target.index].classList.remove('slot-hint-highlight'), 1600);
+        } else if (target.zone === 'foundation') {
+          foundationSlots[target.index].classList.add('slot-hint-highlight');
+          setTimeout(() => foundationSlots[target.index].classList.remove('slot-hint-highlight'), 1600);
+        } else if (target.zone === 'tableau') {
+          const tCards = tableauCols[target.index].querySelectorAll('.playing-card');
+          if (tCards.length > 0) {
+            tCards[tCards.length - 1].classList.add('hint-highlight');
+          } else {
+            tableauCols[target.index].classList.add('drop-target-active');
+            setTimeout(() => tableauCols[target.index].classList.remove('drop-target-active'), 1600);
+          }
+        }
+      }
+
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2300);
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = (sec % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateStats(seed, moves, sec, canUndo) {
+        document.getElementById('display-seed').textContent = `#${seed}`;
+        document.getElementById('display-moves').textContent = moves;
+        document.getElementById('display-time').textContent = formatTime(sec);
+        document.getElementById('btn-undo').disabled = !canUndo;
+      }
+
+      function toggleAutoFinishBtn(visible) {
+        const btn = document.getElementById('btn-autofinish');
+        btn.classList.toggle('hidden', !visible);
+      }
+
+      // 经典纸牌弹跳瀑布胜利特效
+      function startVictoryCascade() {
+        const canvas = document.getElementById('victory-canvas');
+        canvas.classList.remove('hidden');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const ctx = canvas.getContext('2d');
+
+        const particles = [];
+        const cardW = Math.min(82, window.innerWidth / 10);
+        const cardH = cardW * 1.4;
+
+        let spawnIndex = 0;
+        const allCards = [];
+        for (let r = 13; r >= 1; r--) {
+          SUITS.forEach((suit, fIdx) => {
+            const rect = foundationSlots[fIdx].getBoundingClientRect();
+            allCards.push({
+              label: RANK_LABELS[r],
+              symbol: SUIT_SYMBOLS[suit],
+              color: SUIT_COLORS[suit] === 'red' ? '#d63031' : '#1e272e',
+              startX: rect.left,
+              startY: rect.top
+            });
+          });
+        }
+
+        let frameCount = 0;
+        function animate() {
+          if (frameCount % 4 === 0 && spawnIndex < allCards.length) {
+            const c = allCards[spawnIndex++];
+            particles.push({
+              ...c,
+              x: c.startX,
+              y: c.startY,
+              vx: (Math.random() - 0.5) * 9 - 2,
+              vy: -(Math.random() * 4 + 2),
+              gravity: 0.45,
+              bounce: 0.78
+            });
+          }
+          frameCount++;
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.vy += p.gravity;
+            p.x += p.vx;
+            p.y += p.vy;
+
+            if (p.y + cardH > canvas.height) {
+              p.y = canvas.height - cardH;
+              p.vy = -p.vy * p.bounce;
+            }
+
+            // 绘制留影扑克牌
+            ctx.fillStyle = '#fcfbf7';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(p.x, p.y, cardW, cardH, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = p.color;
+            ctx.font = `bold ${Math.floor(cardW * 0.24)}px Inter, sans-serif`;
+            ctx.fillText(`${p.label}${p.symbol}`, p.x + 6, p.y + cardW * 0.26);
+            ctx.font = `${Math.floor(cardW * 0.48)}px Inter, sans-serif`;
+            ctx.fillText(p.symbol, p.x + cardW * 0.28, p.y + cardH * 0.64);
+
+            if (p.x < -cardW || p.x > canvas.width + cardW) {
+              particles.splice(i, 1);
+            }
+          }
+
+          if (spawnIndex < allCards.length || particles.length > 0) {
+            victoryAnimId = requestAnimationFrame(animate);
+          }
+        }
+
+        animate();
+      }
+
+      function stopVictoryCascade() {
+        if (victoryAnimId) {
+          cancelAnimationFrame(victoryAnimId);
+          victoryAnimId = null;
+        }
+        const canvas = document.getElementById('victory-canvas');
+        canvas.classList.add('hidden');
+      }
+
+      function showVictory(seed, moves, sec) {
+        startVictoryCascade();
+        document.getElementById('win-seed').textContent = seed;
+        document.getElementById('win-moves').textContent = moves;
+        document.getElementById('win-time').textContent = formatTime(sec);
+        const modal = document.getElementById('victory-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function hideVictory() {
+        stopVictoryCascade();
+        const modal = document.getElementById('victory-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      bindSlotClickEvents();
+
+      return {
+        render,
+        clearSelection,
+        highlightHint,
+        showToast,
+        updateStats,
+        toggleAutoFinishBtn,
+        showVictory,
+        hideVictory
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 6. 全局按钮事件、键盘快捷键与响应式监听
+     * ============================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-new').addEventListener('click', () => Game.newRandomGame());
+      document.getElementById('btn-restart').addEventListener('click', () => Game.restart());
+      document.getElementById('btn-undo').addEventListener('click', () => Game.undo());
+      document.getElementById('btn-hint').addEventListener('click', () => Game.showHint());
+      document.getElementById('btn-autofinish').addEventListener('click', () => Game.runAutoFinishAll());
+
+      // 音效开关
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        const on = SoundFX.toggle();
+        document.getElementById('icon-sound-on').classList.toggle('hidden', !on);
+        document.getElementById('icon-sound-off').classList.toggle('hidden', on);
+        UI.showToast(on ? '音效已开启' : '音效已静音');
+      });
+
+      // 选局号弹窗逻辑
+      const seedModal = document.getElementById('seed-modal');
+      const seedInput = document.getElementById('seed-input');
+
+      document.getElementById('btn-seed').addEventListener('click', () => {
+        seedInput.value = Game.getSeed();
+        seedModal.classList.remove('hidden');
+        seedModal.classList.add('flex');
+        seedInput.focus();
+        seedInput.select();
+      });
+
+      document.getElementById('seed-cancel').addEventListener('click', () => {
+        seedModal.classList.add('hidden');
+        seedModal.classList.remove('flex');
+      });
+
+      const submitSeed = () => {
+        const val = parseInt(seedInput.value, 10);
+        if (isNaN(val) || val < 1 || val > 999999) {
+          UI.showToast('请输入 1 到 999999 之间的有效整数');
+          return;
+        }
+        seedModal.classList.add('hidden');
+        seedModal.classList.remove('flex');
+        Game.initGame(val);
+      };
+
+      document.getElementById('seed-confirm').addEventListener('click', submitSeed);
+      seedInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') submitSeed();
+        if (e.key === 'Escape') {
+          seedModal.classList.add('hidden');
+          seedModal.classList.remove('flex');
+        }
+      });
+
+      // 胜利弹窗按钮
+      document.getElementById('win-replay').addEventListener('click', () => Game.restart());
+      document.getElementById('win-next').addEventListener('click', () => Game.newRandomGame());
+
+      // 键盘快捷键：Ctrl+Z / Cmd+Z 撤销，H 提示，Esc 取消选中
+      window.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          Game.undo();
+        } else if (e.key.toLowerCase() === 'h' && document.activeElement !== seedInput) {
+          Game.showHint();
+        } else if (e.key === 'Escape') {
+          UI.clearSelection();
+        }
+      });
+
+      // 窗口大小变化时重新计算每列卡牌压缩间距
+      window.addEventListener('resize', () => {
+        UI.render(Game.getState());
+      });
+
+      // 默认从经典 1 号局开始（也可点“新局”随机）
+      Game.initGame(1);
+    });
+  </script>
+</body>
+</html>
