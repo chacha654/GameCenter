@@ -334,6 +334,7 @@
             }
 
             .play-btn {
+                width: 50px;
                 padding: 7px 9px;
                 font-size: 11px;
             }
@@ -536,7 +537,7 @@
                     const link = document.createElement("a");
                     link.className = `play-btn ${info.color}`;
                     link.href = game.url;
-                    link.textContent = "开始游戏 →";
+                    link.textContent = "开始游戏";
 
                     textArea.append(title, description);
                     content.append(textArea, link);
