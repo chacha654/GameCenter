@@ -66,5 +66,9 @@
   {
     "name": "travian-phone",
     "url": "./travian-phone/"
+  },
+  {
+    "name": "travian-web",
+    "url": "./travian-web/"
   }
 ]
