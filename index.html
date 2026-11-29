@@ -167,7 +167,7 @@
         /* 游戏区域 */
         .container {
             width: 86%;
-            max-width: 820px;
+            max-width: 1200px;
             margin: auto;
         }
 
@@ -190,7 +190,7 @@
         /* 卡片网格 */
         .game-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 12px;
         }
 
@@ -209,11 +209,11 @@
         }
 
         .game-cover {
-            height: 88px;
+            height: 28px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 40px;
+            font-size: 20px;
             position: relative;
         }
 
@@ -366,111 +366,185 @@
         <p>Made with ❤️ and imagination</p>
     </footer>
 
+
     <script>
+        // ============================================================
         // 游戏信息配置
         // key 对应 games.json 中的文件夹名称
+        // ============================================================
         const gameInfo = {
+            // 益智棋牌
             gomoku: {
                 title: "五子棋",
-                description: "Gomoku · 策略棋类",
+                description: "策略棋类",
                 icon: "⚫",
                 color: "green"
             },
+            go: {
+                title: "围棋",
+                description: "经典策略棋类",
+                icon: "⚪",
+                color: "green"
+            },
+            "chinese-chess": {
+                title: "中国象棋",
+                description: "传统棋牌",
+                icon: "♟️",
+                color: "orange"
+            },
+            freecell: {
+                title: "空当接龙",
+                description: "经典纸牌游戏",
+                icon: "🃏",
+                color: "purple"
+            },
             nonogram: {
                 title: "数织",
-                description: "Nonogram · 逻辑益智",
+                description: "逻辑益智",
                 icon: "🔢",
                 color: "blue"
             },
-            matching: {
-                title: "连连看",
-                description: "Matching · 休闲消除",
+            sokoban: {
+                title: "推箱子",
+                description: "益智解谜",
+                icon: "📦",
+                color: "orange"
+            },
+    
+            // 休闲消除
+            "starrylink-web": {
+                title: "星空连连看（桌面版）",
+                description: "休闲消除",
                 icon: "🪐",
                 color: "purple"
             },
+            "starrylink-phone": {
+                title: "星空连连看（手机版）",
+                description: "休闲消除",
+                icon: "🪐",
+                color: "purple"
+            },
+    
+            // 动作射击
             contra: {
                 title: "魂斗罗",
-                description: "Contra · 横版射击",
+                description: "横版射击",
                 icon: "🔫",
                 color: "red"
             },
             galaxian: {
                 title: "小蜜蜂",
-                description: "Galaxian · 街机射击",
+                description: "经典街机射击",
                 icon: "👾",
                 color: "cyan"
             },
+            galaga: {
+                title: "大蜜蜂",
+                description: "经典街机射击",
+                icon: "🚀",
+                color: "blue"
+            },
+            castlevania: {
+                title: "恶魔城：月影轮舞",
+                description: "横版动作冒险",
+                icon: "🏰",
+                color: "orange"
+            },
+            field_combat_neo: {
+                title: "杀戮战场：出击",
+                description: "即时战略",
+                icon: "🪖",
+                color: "green"
+            },
+    
+            // 街机游戏
             pinball: {
                 title: "弹球",
-                description: "Pinball · 街机弹球",
+                description: "经典街机弹球",
                 icon: "🎱",
                 color: "orange"
+            },
+    
+            // 策略经营
+            tower: {
+                title: "魔塔",
+                description: "策略闯关",
+                icon: "🏯",
+                color: "red"
+            },
+            "travian-phone": {
+                title: "Travian（手机版）",
+                description: "策略经营",
+                icon: "🏰",
+                color: "green"
             }
         };
-
-        // 读取 games.json
+    
+        // ============================================================
+        // 读取 games.json 并生成游戏卡片
+        // ============================================================
         async function loadGames() {
             const grid = document.getElementById("game-grid");
-
+    
             try {
                 const response = await fetch("./games.json");
-
+    
                 if (!response.ok) {
                     throw new Error("无法读取 games.json");
                 }
-
+    
                 const games = await response.json();
-
+    
                 grid.innerHTML = "";
-
+    
                 games.forEach(game => {
                     const info = gameInfo[game.name] || {
                         title: game.name,
-                        description: "New Game · 新游戏",
+                        description: "新游戏",
                         icon: "🎮",
                         color: "blue"
                     };
-
+    
                     const card = document.createElement("div");
                     card.className = "game-card";
-
+    
                     const cover = document.createElement("div");
                     cover.className = `game-cover ${info.color}`;
                     cover.textContent = info.icon;
-
+    
                     const content = document.createElement("div");
                     content.className = "game-info";
-
+    
                     const title = document.createElement("h3");
-                    title.textContent = info.title;
-
+                    title.textContent = info.title + info.icon;
+    
                     const description = document.createElement("p");
-                    description.textContent = info.description;
-
+                    description.textContent = game.name + " · " + info.description;
+    
                     const link = document.createElement("a");
                     link.className = "play-btn";
                     link.href = game.url;
                     link.textContent = "开始游戏 →";
-
+    
                     content.append(title, description, link);
                     card.append(cover, content);
+    
                     grid.appendChild(card);
                 });
-
+    
                 if (games.length === 0) {
                     grid.textContent = "暂时没有发现游戏";
                 }
-
+    
             } catch (error) {
-                console.error(error);
+                console.error("游戏列表加载失败：", error);
                 grid.textContent = "游戏列表加载失败";
             }
         }
-
+    
         loadGames();
-
-
     </script>
+    
 
 </body>
 

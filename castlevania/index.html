@@ -63,8 +63,8 @@
             transform: translateX(-50%);
             z-index: 30;
             display: flex;
-            gap: 8px;
-            opacity: 0.75;
+            gap: 6px;
+            opacity: 0.72;
             transition: opacity 0.2s;
         }
         #top-controls:hover {
@@ -74,8 +74,8 @@
             background: rgba(15, 23, 42, 0.85);
             border: 1px solid #64748b;
             color: #f8fafc;
-            padding: 4px 10px;
-            font-size: 13px;
+            padding: 3px 8px;
+            font-size: 12px;
             border-radius: 6px;
             cursor: pointer;
             font-family: inherit;
@@ -89,15 +89,15 @@
 
         /* 底部按键提示栏（桌面端） */
         #key-hints {
-            margin-top: 10px;
+            margin-top: 8px;
             display: flex;
             flex-wrap: wrap;
             justify-content: center;
-            gap: 14px;
-            font-size: 14px;
+            gap: 10px;
+            font-size: 13px;
             color: #94a3b8;
             background: rgba(15, 23, 42, 0.7);
-            padding: 6px 16px;
+            padding: 5px 14px;
             border-radius: 8px;
             border: 1px solid #1e293b;
         }
@@ -107,9 +107,9 @@
             color: #e2e8f0;
             border: 1px solid #475569;
             border-radius: 4px;
-            padding: 1px 6px;
-            font-size: 12px;
-            margin-right: 4px;
+            padding: 1px 5px;
+            font-size: 11px;
+            margin-right: 3px;
             box-shadow: 0 2px 0 #0f172a;
         }
 
@@ -125,6 +125,9 @@
             align-items: flex-end;
             z-index: 50;
             pointer-events: none;
+        }
+        #touch-controls.force-show {
+            display: flex !important;
         }
         @media (max-width: 820px), (pointer: coarse) {
             #touch-controls {
@@ -163,7 +166,6 @@
             font-weight: bold;
             font-size: 14px;
             box-shadow: 0 4px 0 rgba(15, 23, 42, 0.85);
-            active: transform: translateY(2px);
             touch-action: manipulation;
         }
         .v-btn:active, .v-btn.pressed {
@@ -192,14 +194,15 @@
             <button class="hud-btn" id="btn-audio" title="切换BGM与音效">🔊 音效: 开</button>
             <button class="hud-btn" id="btn-menu" title="打开魂魄与装备菜单 (Enter)">📜 魂魄/装备 [Enter]</button>
             <button class="hud-btn" id="btn-map" title="切换恶魔城全图 (M / Tab)">🗺️ 地图 [M]</button>
+            <button class="hud-btn" id="btn-pad" title="显示或隐藏虚拟手柄">🎮 手柄</button>
         </div>
     </div>
 
     <div id="key-hints">
         <span><span class="key-tag">A/D / ←→</span>移动</span>
-        <span><span class="key-tag">S / ↓</span>下蹲</span>
+        <span><span class="key-tag">S/↓ + 跳</span>下穿平台</span>
         <span><span class="key-tag">W / K / Space</span>跳跃(二段跳)</span>
-        <span><span class="key-tag">J / Z</span>武器攻击</span>
+        <span><span class="key-tag">J / Z</span>攻击(下蹲+J滑铲)</span>
         <span><span class="key-tag">U / X / ↑+J</span>红魂技</span>
         <span><span class="key-tag">I / C</span>蓝魂(长按)</span>
         <span><span class="key-tag">Q / L</span>后撤步</span>
@@ -233,8 +236,9 @@
 <script>
 /**
  * ============================================================================
- * 恶魔城：月影轮舞 (Castlevania: Nocturne of Eclipse)
- * 致敬 GBA 经典《恶魔城：晓月圆舞曲》HTML5 像素动作 RPG
+ * 恶魔城：月影轮舞 (Castlevania: Nocturne of Eclipse) - 完整扩展版
+ * 包含：下穿单向平台、12个连通区域、隐藏墙壁、3大Boss多阶段战斗、
+ *       8把特色武器、12种三色战术魂（12.5%经典掉落率）、8种经典怪物
  * ============================================================================
  */
 
@@ -242,18 +246,15 @@
     'use strict';
 
     // ------------------------------------------------------------------------
-    // 1. 核心常量与画布初始化 (GBA 240x160 的 2倍分辨率 480x320，保留完美像素比例)
+    // 1. 核心常量与画布初始化
     // ------------------------------------------------------------------------
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const NATIVE_W = 480;
     const NATIVE_H = 320;
-    const TILE_SIZE = 16;
 
-    // 禁用图像平滑以保证纯正 GBA 像素锐利度
     ctx.imageSmoothingEnabled = false;
 
-    // 游戏状态枚举
     const STATE = {
         TITLE: 0,
         PLAYING: 1,
@@ -267,8 +268,8 @@
     let frameCount = 0;
     let lastTime = 0;
     let screenShake = 0;
-    let hitStop = 0; // 打击顿帧，增强动作手感
-    let flashScreen = 0; // 全屏闪光特效（如吸魂、升级）
+    let hitStop = 0;
+    let flashScreen = 0;
 
     // ------------------------------------------------------------------------
     // 2. Web Audio API GBA 复古芯片音乐与音效合成器
@@ -303,7 +304,7 @@
             }
         }
 
-        playTone(freq, duration, type = 'square', volume = 0.08, slideTo = null) {
+        playTone(freq, duration, type = 'square', volume = 0.07, slideTo = null) {
             if (!this.enabled) return;
             this.init();
             try {
@@ -354,10 +355,17 @@
             } catch (e) {}
         }
 
-        // 各类经典音效
         sfxSlash() {
-            this.playNoise(0.09, 0.07);
-            this.playTone(420, 0.08, 'sawtooth', 0.05, 140);
+            this.playNoise(0.08, 0.07);
+            this.playTone(440, 0.07, 'sawtooth', 0.05, 150);
+        }
+        sfxVacuumBlade() {
+            this.playNoise(0.05, 0.06);
+            this.playTone(980, 0.07, 'sine', 0.06, 1650);
+        }
+        sfxThunder() {
+            this.playNoise(0.22, 0.12);
+            this.playTone(190, 0.2, 'sawtooth', 0.09, 45);
         }
         sfxJump() {
             this.playTone(180, 0.14, 'square', 0.06, 460);
@@ -370,11 +378,15 @@
             this.playTone(240, 0.1, 'triangle', 0.05, 110);
         }
         sfxHit() {
-            this.playNoise(0.12, 0.1);
-            this.playTone(130, 0.12, 'sawtooth', 0.09, 55);
+            this.playNoise(0.11, 0.09);
+            this.playTone(135, 0.11, 'sawtooth', 0.08, 55);
+        }
+        sfxWallBreak() {
+            this.playNoise(0.25, 0.14);
+            this.playTone(110, 0.25, 'square', 0.1, 40);
         }
         sfxHurt() {
-            this.playTone(220, 0.25, 'sawtooth', 0.12, 65);
+            this.playTone(220, 0.25, 'sawtooth', 0.11, 65);
         }
         sfxSoulAcquire() {
             const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
@@ -404,14 +416,12 @@
             this.playTone(880, 0.1, 'square', 0.06);
         }
 
-        // 哥特风巴洛克城堡 BGM 循环
         startBGM(boss = false) {
             this.stopBGM();
             if (!this.enabled) return;
             this.isBossMusic = boss;
             this.bgmStep = 0;
 
-            // 城堡走廊旋律（D小调哥特风格）
             const castleLead = [
                 293.66, 0, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23,
                 329.63, 0, 392.00, 493.88, 523.25, 493.88, 440.00, 329.63,
@@ -425,7 +435,6 @@
                 110.00, 110.00, 138.59, 138.59, 146.83, 146.83, 146.83, 0
             ];
 
-            // Boss战急促旋律
             const bossLead = [
                 293.66, 311.13, 293.66, 261.63, 293.66, 349.23, 329.63, 311.13,
                 293.66, 440.00, 415.30, 392.00, 349.23, 329.63, 311.13, 277.18
@@ -435,7 +444,7 @@
                 146.83, 146.83, 138.59, 138.59, 116.54, 116.54, 110.00, 110.00
             ];
 
-            const tempo = boss ? 135 : 195;
+            const tempo = boss ? 132 : 195;
             this.bgmTimer = setInterval(() => {
                 if (!this.enabled || gameState !== STATE.PLAYING) return;
                 const leadArr = boss ? bossLead : castleLead;
@@ -443,10 +452,10 @@
                 const idx = this.bgmStep % leadArr.length;
 
                 if (leadArr[idx] > 0) {
-                    this.playTone(leadArr[idx], tempo / 1100, 'triangle', 0.032);
+                    this.playTone(leadArr[idx], tempo / 1100, 'triangle', 0.03);
                 }
                 if (bassArr[idx] > 0) {
-                    this.playTone(bassArr[idx], tempo / 1100, 'square', 0.022);
+                    this.playTone(bassArr[idx], tempo / 1100, 'square', 0.02);
                 }
                 this.bgmStep++;
             }, tempo);
@@ -483,7 +492,6 @@
         keys[e.code] = false;
     });
 
-    // 触摸按钮绑定
     document.querySelectorAll('.v-btn').forEach(btn => {
         const code = btn.getAttribute('data-key');
         if (!code) return;
@@ -506,7 +514,6 @@
         btn.addEventListener('mouseleave', release);
     });
 
-    // 顶部按钮事件
     document.getElementById('btn-audio').addEventListener('click', () => audio.toggle());
     document.getElementById('btn-menu').addEventListener('click', () => {
         if (gameState === STATE.PLAYING) {
@@ -526,6 +533,9 @@
             audio.sfxMenuSelect();
         }
     });
+    document.getElementById('btn-pad').addEventListener('click', () => {
+        document.getElementById('touch-controls').classList.toggle('force-show');
+    });
 
     function clearJustPressed() {
         for (const k in justPressed) {
@@ -541,121 +551,221 @@
     }
 
     // ------------------------------------------------------------------------
-    // 4. 数据库：武器与《晓月圆舞曲》三色战术魂 (Tactical Soul)
+    // 4. 武器库（8把经典神兵）与三色战术魂魄系统（12种）
     // ------------------------------------------------------------------------
-    const WEAPONS = [
-        {
+    const WEAPONS_DB = {
+        short_sword: {
             id: 'short_sword',
-            name: '银制短剑',
-            en: 'SHORT SWORD',
-            atk: 12,
+            name: '短剑 (Short Sword)',
+            atk: 10,
             rangeX: 28,
             rangeY: 16,
-            speed: 14,
+            speed: 12,
             color: '#e2e8f0',
             trail: '#93c5fd',
-            desc: '轻便的银质短剑，挥砍迅速。'
+            special: 'none',
+            desc: '初始制式银剑，轻便迅捷，适合基础连击。'
         },
-        {
-            id: 'broadsword',
-            name: '瓦尔哈拉大剑',
-            en: 'BROADSWORD',
+        rapier: {
+            id: 'rapier',
+            name: '细剑 (Rapier)',
+            atk: 15,
+            rangeX: 40,
+            rangeY: 12,
+            speed: 10,
+            color: '#f8fafc',
+            trail: '#38bdf8',
+            special: 'rapier',
+            desc: '修长刺剑，攻速极快，突刺距离优秀。'
+        },
+        broad_sword: {
+            id: 'broad_sword',
+            name: '阔剑 (Broad Sword)',
             atk: 24,
             rangeX: 44,
             rangeY: 26,
-            speed: 22,
-            color: '#fde047',
-            trail: '#f59e0b',
-            desc: '沉重的双手重剑，范围巨大威力惊人。'
+            speed: 20,
+            color: '#cbd5e1',
+            trail: '#fde047',
+            special: 'none',
+            desc: '厚重的双手阔剑，大范围横扫压制敌人。'
         },
-        {
-            id: 'estoc',
-            name: '月光细剑',
-            en: 'MOONLIGHT RAPIER',
-            atk: 18,
-            rangeX: 40,
-            rangeY: 12,
-            speed: 12,
+        battle_axe: {
+            id: 'battle_axe',
+            name: '战斧 (Battle Axe)',
+            atk: 34,
+            rangeX: 42,
+            rangeY: 32,
+            speed: 24,
+            color: '#fbbf24',
+            trail: '#f59e0b',
+            special: 'axe',
+            desc: '沉重黄金战斧，拥有毁灭性的单发高爆发伤害。'
+        },
+        flameberge: {
+            id: 'flameberge',
+            name: '火焰剑 (Flameberge)',
+            atk: 30,
+            rangeX: 44,
+            rangeY: 24,
+            speed: 17,
+            color: '#f97316',
+            trail: '#ef4444',
+            special: 'fire',
+            desc: '波浪形炎之魔剑，挥砍迸发灼热火焰粒子并追加炎伤。'
+        },
+        mjolnir: {
+            id: 'mjolnir',
+            name: '雷神之锤 (Mjolnir)',
+            atk: 42,
+            rangeX: 46,
+            rangeY: 34,
+            speed: 23,
+            color: '#fef08a',
+            trail: '#38bdf8',
+            special: 'thunder',
+            desc: '蕴含雷霆神力的战锤，挥击引落天雷轰击前方敌人！'
+        },
+        deaths_scythe: {
+            id: 'deaths_scythe',
+            name: "死神之镰 (Death's Scythe)",
+            atk: 48,
+            rangeX: 56,
+            rangeY: 38,
+            speed: 21,
             color: '#c084fc',
-            trail: '#e879f9',
-            desc: '凝聚月华的刺剑，攻击速度极快。'
+            trail: '#7e22ce',
+            special: 'scythe',
+            desc: '死神遗留的冥界大镰，超大范围暗紫斩击波收割一切。'
+        },
+        valmanway: {
+            id: 'valmanway',
+            name: '真空刃 (Valmanway)',
+            atk: 26,
+            rangeX: 48,
+            rangeY: 28,
+            speed: 7,
+            color: '#67e8f9',
+            trail: '#22d3ee',
+            special: 'vacuum',
+            desc: '传说级极品神兵！移动中无缝高速斩击，释放多道真空剑气！'
         }
-    ];
+    };
 
-    // 战术魂魄库
     const SOULS_DB = {
-        // Bullet 魂 (红魂：主动攻击技能)
+        // --- BULLET 红魂（主动消耗MP技能） ---
         skeleton: {
             id: 'skeleton',
             type: 'BULLET',
-            name: '骷髅投骨',
-            en: 'SKELETON',
+            name: '飞骨 (Skeleton)',
             mpCost: 8,
             color: '#ef4444',
-            desc: '消耗8 MP，向前方抛物线投掷旋转骨头。'
+            desc: '消耗8 MP，向前方高弧度投掷旋转骨头。'
+        },
+        hellfire: {
+            id: 'hellfire',
+            type: 'BULLET',
+            name: '地狱火 (Dracula)',
+            mpCost: 22,
+            color: '#ef4444',
+            desc: '消耗22 MP，释放伯爵标志性的三向扩散地狱火球。'
         },
         axe_armor: {
             id: 'axe_armor',
             type: 'BULLET',
-            name: '回旋巨斧',
-            en: 'AXE ARMOR',
+            name: '飞斧 (Axe Armor)',
+            mpCost: 15,
+            color: '#ef4444',
+            desc: '消耗15 MP，抛投贯穿敌人的巨大回旋战斧。'
+        },
+        medusa_beam: {
+            id: 'medusa_beam',
+            type: 'BULLET',
+            name: '美杜莎石化眼 (Medusa)',
             mpCost: 16,
             color: '#ef4444',
-            desc: '消耗16 MP，投掷出巨大的回旋战斧贯穿敌人。'
+            desc: '消耗16 MP，发射高速直线石化魔眼激光，穿透整排敌人。'
         },
         death_scythe: {
             id: 'death_scythe',
             type: 'BULLET',
-            name: '死神之镰',
-            en: 'DEATH SCYTHE',
-            mpCost: 25,
+            name: '死神镰刀 (Death)',
+            mpCost: 24,
             color: '#ef4444',
-            desc: '消耗25 MP，召唤暗影死神之镰追踪斩击敌人。'
+            desc: '消耗24 MP，召唤自动追踪敌人的旋转冥界小镰刀。'
         },
 
-        // Guardian 魂 (蓝魂：持续维持技能)
-        bat: {
-            id: 'bat',
+        // --- GUARDIAN 蓝魂（长按持续维持技能） ---
+        bat_familiar: {
+            id: 'bat_familiar',
             type: 'GUARDIAN',
-            name: '蝙蝠超声波',
-            en: 'GIANT BAT',
-            mpDrain: 0.25,
+            name: '蝙蝠使魔 (Bat Familiar)',
+            mpDrain: 0.18,
             color: '#3b82f6',
-            desc: '持续消耗MP，在周身释放守护蝙蝠与声波护盾。'
+            desc: '持续消耗MP，召唤恶魔蝙蝠使魔自动追踪喷射声波攻击敌人。'
         },
-        ghost_aura: {
-            id: 'ghost_aura',
+        bone_shield: {
+            id: 'bone_shield',
             type: 'GUARDIAN',
-            name: '幽冥鬼火',
-            en: 'ECTOPLASM',
-            mpDrain: 0.2,
+            name: '旋转骨盾 (Bone Pillar)',
+            mpDrain: 0.22,
             color: '#3b82f6',
-            desc: '持续消耗MP，召唤两团绕身旋转的蓝色鬼火。'
+            desc: '持续消耗MP，召唤三团鬼火骨盾环绕周身，撞击敌人并抵消弹幕。'
+        },
+        devil_wings: {
+            id: 'devil_wings',
+            type: 'GUARDIAN',
+            name: '恶魔之翼 (Flame Demon)',
+            mpDrain: 0.15,
+            color: '#3b82f6',
+            desc: '持续消耗MP，展开恶魔双翼，大幅降低下落速度滑翔并提升移速！'
         },
 
-        // Enchant 魂 (黄魂：被动常驻能力)
+        // --- ENCHANT 黄魂（常驻被动能力） ---
         double_jump: {
             id: 'double_jump',
             type: 'ENCHANT',
-            name: '飞翔之翼',
-            en: 'MALPHAS',
+            name: '飞翔之翼 (Malphas)',
             mpCost: 0,
             color: '#eab308',
             desc: '常驻能力：允许在空中进行二次跳跃。'
         },
-        str_boost: {
-            id: 'str_boost',
+        skeleton_str: {
+            id: 'skeleton_str',
             type: 'ENCHANT',
-            name: '狂战士之魂',
-            en: 'MINOTAUR',
+            name: '骷髅之力 (Final Guard)',
             mpCost: 0,
             color: '#eab308',
-            desc: '常驻能力：力量(STR)大幅提升 +8。'
+            desc: '常驻能力：力量大幅强化，总攻击力(ATK)提升 +25%！'
+        },
+        great_armor_def: {
+            id: 'great_armor_def',
+            type: 'ENCHANT',
+            name: '巨魔之体 (Great Armor)',
+            mpCost: 0,
+            color: '#eab308',
+            desc: '常驻能力：防御力(DEF)提升 +30%，受击击退与硬直减半！'
+        },
+        greed_soul: {
+            id: 'greed_soul',
+            type: 'ENCHANT',
+            name: '贪婪之戒魂 (Ghost)',
+            mpCost: 0,
+            color: '#eab308',
+            desc: '常驻能力：普通怪物魂魄掉落率由 12.5% 提升至 22%，经验获取 +25%！'
+        },
+        mana_spring: {
+            id: 'mana_spring',
+            type: 'ENCHANT',
+            name: '魔力源泉 (Merman)',
+            mpCost: 0,
+            color: '#eab308',
+            desc: '常驻能力：魔力(MP)自动恢复速度翻倍！'
         }
     };
 
     // ------------------------------------------------------------------------
-    // 5. 角色状态与属性系统 (类似来须苍真 Soma Cruz)
+    // 5. 角色状态与属性系统 (银发白衣少年)
     // ------------------------------------------------------------------------
     const player = {
         x: 64,
@@ -664,13 +774,15 @@
         h: 30,
         vx: 0,
         vy: 0,
-        facing: 1, // 1: 右, -1: 左
+        facing: 1,
         onGround: false,
         crouching: false,
         jumpsUsed: 0,
-        maxJumps: 2, // 装备飞翔之翼时为2，否则1
+        maxJumps: 2,
 
-        // 动作计时器
+        // 动作与下穿计时器
+        dropThroughTimer: 0, // 大于0时忽略单向平台碰撞，实现顺畅下穿
+        slideTimer: 0,       // 下蹲+攻击触发经典恶魔城滑铲
         attackTimer: 0,
         attackCooldown: 0,
         dashTimer: 0,
@@ -680,190 +792,446 @@
         animFrame: 0,
         animTimer: 0,
 
-        // 残影队列
         afterimages: [],
 
         // RPG 属性
         level: 1,
         exp: 0,
-        nextExp: 50,
-        hp: 120,
-        maxHp: 120,
-        mp: 80,
-        maxMp: 80,
-        str: 10,
-        con: 8,
-        int: 10,
-        lck: 8,
+        nextExp: 45,
+        hp: 150,
+        maxHp: 150,
+        mp: 100,
+        maxMp: 100,
+        str: 12,
+        con: 10,
+        int: 12,
+        lck: 10,
         gold: 0,
 
-        // 装备与魂魄库存
-        weapons: [WEAPONS[0], WEAPONS[1], WEAPONS[2]],
-        equippedWeapon: WEAPONS[0],
+        // 仓库与当前装备
+        ownedWeapons: ['short_sword', 'rapier'],
+        equippedWeaponId: 'short_sword',
 
-        ownedSouls: ['skeleton', 'bat', 'double_jump'], // 初始赠送基础三色魂供体验，打怪可吸取更多
+        ownedSouls: ['skeleton', 'bat_familiar', 'double_jump'],
         equippedBullet: 'skeleton',
-        equippedGuardian: 'bat',
+        equippedGuardian: 'bat_familiar',
         equippedEnchant: 'double_jump'
     };
 
+    function getEquippedWeapon() {
+        return WEAPONS_DB[player.equippedWeaponId] || WEAPONS_DB.short_sword;
+    }
+
+    function getPlayerAttack() {
+        const wpn = getEquippedWeapon();
+        let baseAtk = player.str + wpn.atk;
+        if (player.equippedEnchant === 'skeleton_str') {
+            baseAtk = Math.floor(baseAtk * 1.25);
+        }
+        return baseAtk;
+    }
+
+    function getPlayerDefense() {
+        let def = player.con;
+        if (player.equippedEnchant === 'great_armor_def') {
+            def = Math.floor(def * 1.3) + 4;
+        }
+        return def;
+    }
+
     // ------------------------------------------------------------------------
-    // 6. 恶魔城多区域地图架构 (Rooms & Minimap)
+    // 6. 12个连通恶魔城房间与隐藏墙壁地图架构
     // ------------------------------------------------------------------------
-    // 房间网格坐标 (gx, gy) 用于绘制右上角经典恶魔城小地图
+    // 地图网格布局 (gx, gy):
+    // [0,3]01正门 - [1,3]02猩红长廊 - [2,3]03守护者圣堂 - [3,3]04藏书阁
+    //                  |                                   |
+    //               [1,4]05地下水道 - [2,4]06东侧存档室   [3,2]07机械钟楼 - [4,2]08炼金实验室
+    //                                                      |
+    //                                                   [3,1]09斗技场 - [4,1]10西侧存档室
+    //                                                      |
+    //                                                   [3,0]11恶魔城最上部 - [4,0]12混沌王座
     const ROOMS = [
         {
             id: 0,
-            name: '恶魔城正门走廊',
-            gx: 0, gy: 2,
-            bgTheme: 'corridor',
+            name: '01 城堡正门',
+            gx: 0, gy: 3,
+            bgTheme: 'entrance',
             width: 960,
             height: 320,
             explored: true,
-            exits: { right: { toRoom: 1, spawnX: 24, spawnY: 240 } },
+            exits: {
+                right: { toRoom: 1, spawnX: 20, spawnY: 248 }
+            },
             platforms: [
-                // 地面与台阶
                 { x: 0, y: 288, w: 960, h: 32, type: 'solid' },
-                { x: 180, y: 240, w: 80, h: 12, type: 'oneway' },
-                { x: 320, y: 208, w: 96, h: 12, type: 'oneway' },
-                { x: 480, y: 176, w: 80, h: 12, type: 'oneway' },
-                { x: 640, y: 224, w: 112, h: 12, type: 'oneway' },
-                { x: 800, y: 192, w: 80, h: 12, type: 'oneway' }
+                { x: 220, y: 236, w: 96, h: 10, type: 'oneway' },
+                { x: 380, y: 196, w: 96, h: 10, type: 'oneway' },
+                { x: 540, y: 236, w: 96, h: 10, type: 'oneway' },
+                { x: 720, y: 204, w: 112, h: 10, type: 'oneway' }
             ],
             candles: [
-                { x: 120, y: 264, drop: 'heart' },
-                { x: 260, y: 264, drop: 'gold' },
-                { x: 365, y: 184, drop: 'heart' },
-                { x: 520, y: 152, drop: 'potion' },
-                { x: 700, y: 200, drop: 'heart' },
-                { x: 860, y: 264, drop: 'gold' }
+                { x: 140, y: 264, drop: 'heart' },
+                { x: 260, y: 212, drop: 'gold' },
+                { x: 420, y: 172, drop: 'heart' },
+                { x: 640, y: 264, drop: 'meat' },
+                { x: 840, y: 264, drop: 'heart' }
             ],
             enemies: [
-                { type: 'skeleton', x: 240, y: 256 },
-                { type: 'bat', x: 420, y: 150 },
+                { type: 'skeleton', x: 260, y: 256 },
+                { type: 'bat', x: 420, y: 140 },
                 { type: 'skeleton', x: 580, y: 256 },
-                { type: 'bat', x: 750, y: 140 },
-                { type: 'skeleton', x: 840, y: 256 }
+                { type: 'bat', x: 760, y: 150 },
+                { type: 'skeleton', x: 860, y: 256 }
             ]
         },
         {
             id: 1,
-            name: '彩绘玻璃礼拜堂',
-            gx: 1, gy: 2,
-            bgTheme: 'chapel',
+            name: '02 猩红长廊',
+            gx: 1, gy: 3,
+            bgTheme: 'corridor',
             width: 960,
             height: 320,
             explored: false,
             exits: {
-                left: { toRoom: 0, spawnX: 910, spawnY: 240 },
-                right: { toRoom: 2, spawnX: 24, spawnY: 240 },
-                top: { toRoom: 3, spawnX: 480, spawnY: 250 }
+                left: { toRoom: 0, spawnX: 920, spawnY: 248 },
+                right: { toRoom: 2, spawnX: 20, spawnY: 248 },
+                bottom: { toRoom: 4, spawnX: 120, spawnY: 36 }
             },
             platforms: [
-                { x: 0, y: 288, w: 960, h: 32, type: 'solid' },
-                { x: 140, y: 236, w: 96, h: 12, type: 'oneway' },
-                { x: 290, y: 192, w: 96, h: 12, type: 'oneway' },
-                { x: 430, y: 144, w: 100, h: 12, type: 'oneway' },
-                { x: 448, y: 92, w: 64, h: 12, type: 'oneway' }, // 通往上方存档室的跳台
-                { x: 600, y: 208, w: 112, h: 12, type: 'oneway' },
-                { x: 760, y: 240, w: 96, h: 12, type: 'oneway' }
+                { x: 0, y: 288, w: 420, h: 32, type: 'solid' },
+                { x: 540, y: 288, w: 420, h: 32, type: 'solid' },
+                { x: 420, y: 288, w: 120, h: 10, type: 'oneway' }, // 可下穿通往 05 地下水道的木板桥
+                { x: 150, y: 232, w: 96, h: 10, type: 'oneway' },
+                { x: 300, y: 188, w: 96, h: 10, type: 'oneway' },
+                { x: 560, y: 188, w: 96, h: 10, type: 'oneway' },
+                { x: 710, y: 232, w: 96, h: 10, type: 'oneway' }
             ],
             candles: [
-                { x: 180, y: 212, drop: 'heart' },
-                { x: 330, y: 168, drop: 'gold' },
-                { x: 480, y: 120, drop: 'heart' },
-                { x: 650, y: 184, drop: 'potion' },
-                { x: 820, y: 264, drop: 'heart' }
+                { x: 190, y: 208, drop: 'heart' },
+                { x: 340, y: 164, drop: 'gold' },
+                { x: 600, y: 164, drop: 'potion' },
+                { x: 750, y: 208, drop: 'heart' }
             ],
             enemies: [
-                { type: 'axe_armor', x: 260, y: 252 },
-                { type: 'bat', x: 350, y: 130 },
-                { type: 'skeleton', x: 520, y: 256 },
+                { type: 'axe_armor', x: 240, y: 252 },
+                { type: 'ghost', x: 380, y: 150 },
+                { type: 'bat', x: 500, y: 130 },
                 { type: 'axe_armor', x: 680, y: 252 },
-                { type: 'bat', x: 810, y: 160 }
+                { type: 'skeleton', x: 840, y: 256 }
+            ]
+        },
+        {
+            id: 2,
+            name: '03 守护者圣堂',
+            gx: 2, gy: 3,
+            bgTheme: 'chapel',
+            width: 480,
+            height: 320,
+            explored: false,
+            isBossRoom: true,
+            bossDefeated: false,
+            exits: {
+                left: { toRoom: 1, spawnX: 920, spawnY: 248 },
+                right: { toRoom: 3, spawnX: 20, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 480, h: 32, type: 'solid' },
+                { x: 60, y: 216, w: 80, h: 10, type: 'oneway' },
+                { x: 340, y: 216, w: 80, h: 10, type: 'oneway' }
+            ],
+            candles: [
+                { x: 36, y: 264, drop: 'heart' },
+                { x: 444, y: 264, drop: 'meat' }
+            ],
+            enemies: [
+                { type: 'boss_great_armor', x: 340, y: 224 }
             ]
         },
         {
             id: 3,
-            name: '祈祷存档室 (SAVE)',
-            gx: 1, gy: 1,
+            name: '04 藏书阁',
+            gx: 3, gy: 3,
+            bgTheme: 'library',
+            width: 960,
+            height: 320,
+            explored: false,
+            exits: {
+                left: { toRoom: 2, spawnX: 440, spawnY: 248 },
+                top: { toRoom: 6, spawnX: 160, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 960, h: 32, type: 'solid' },
+                { x: 120, y: 236, w: 112, h: 10, type: 'oneway' },
+                { x: 280, y: 184, w: 112, h: 10, type: 'oneway' },
+                { x: 140, y: 132, w: 112, h: 10, type: 'oneway' },
+                { x: 140, y: 80, w: 80, h: 10, type: 'oneway' }, // 通往上方 07 机械钟楼
+                { x: 460, y: 216, w: 128, h: 10, type: 'oneway' },
+                { x: 640, y: 176, w: 112, h: 10, type: 'oneway' }
+            ],
+            // 隐藏墙壁密室：击破 x=816 处的裂纹墙，内部藏有极品神兵“真空刃”！
+            secretWall: {
+                x: 816, y: 192, w: 24, h: 96,
+                broken: false,
+                rewardType: 'weapon',
+                rewardId: 'valmanway',
+                rewardX: 888, rewardY: 260
+            },
+            candles: [
+                { x: 170, y: 212, drop: 'heart' },
+                { x: 330, y: 160, drop: 'potion' },
+                { x: 520, y: 192, drop: 'gold' },
+                { x: 690, y: 152, drop: 'heart' }
+            ],
+            enemies: [
+                { type: 'ghost', x: 240, y: 160 },
+                { type: 'flame_demon', x: 420, y: 252 },
+                { type: 'ghost', x: 560, y: 140 },
+                { type: 'flame_demon', x: 720, y: 252 }
+            ]
+        },
+        {
+            id: 4,
+            name: '05 地下水道',
+            gx: 1, gy: 4,
+            bgTheme: 'reservoir',
+            width: 960,
+            height: 320,
+            explored: false,
+            hasWater: true,
+            exits: {
+                top: { toRoom: 1, spawnX: 470, spawnY: 248 },
+                right: { toRoom: 5, spawnX: 24, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 960, h: 32, type: 'solid' },
+                { x: 96, y: 76, w: 80, h: 10, type: 'oneway' },
+                { x: 120, y: 136, w: 96, h: 10, type: 'oneway' },
+                { x: 160, y: 204, w: 112, h: 10, type: 'oneway' },
+                { x: 340, y: 224, w: 128, h: 10, type: 'oneway' },
+                { x: 540, y: 204, w: 112, h: 10, type: 'oneway' },
+                { x: 720, y: 228, w: 112, h: 10, type: 'oneway' }
+            ],
+            candles: [
+                { x: 200, y: 180, drop: 'heart' },
+                { x: 400, y: 200, drop: 'meat' },
+                { x: 590, y: 180, drop: 'gold' },
+                { x: 770, y: 204, drop: 'heart' }
+            ],
+            enemies: [
+                { type: 'merman', x: 280, y: 256 },
+                { type: 'merman', x: 460, y: 256 },
+                { type: 'bat', x: 520, y: 140 },
+                { type: 'merman', x: 660, y: 256 },
+                { type: 'ghost', x: 820, y: 180 }
+            ]
+        },
+        {
+            id: 5,
+            name: '06 东侧存档室',
+            gx: 2, gy: 4,
             bgTheme: 'save',
             width: 480,
             height: 320,
             explored: false,
             isSaveRoom: true,
             exits: {
-                bottom: { toRoom: 1, spawnX: 472, spawnY: 64 }
+                left: { toRoom: 4, spawnX: 920, spawnY: 248 }
             },
             platforms: [
-                { x: 0, y: 288, w: 192, h: 32, type: 'solid' },
-                { x: 288, y: 288, w: 192, h: 32, type: 'solid' },
-                { x: 192, y: 288, w: 96, h: 12, type: 'oneway' }
+                { x: 0, y: 288, w: 480, h: 32, type: 'solid' }
             ],
             candles: [
                 { x: 80, y: 264, drop: 'heart' },
-                { x: 400, y: 264, drop: 'heart' }
+                { x: 400, y: 264, drop: 'potion' }
             ],
             enemies: []
         },
         {
-            id: 2,
-            name: '齿轮钟楼回廊',
-            gx: 2, gy: 2,
+            id: 6,
+            name: '07 机械钟楼',
+            gx: 3, gy: 2,
             bgTheme: 'clocktower',
             width: 960,
             height: 320,
             explored: false,
             exits: {
-                left: { toRoom: 1, spawnX: 910, spawnY: 240 },
-                right: { toRoom: 4, spawnX: 36, spawnY: 240 }
+                bottom: { toRoom: 3, spawnX: 172, spawnY: 48 },
+                right: { toRoom: 7, spawnX: 20, spawnY: 248 },
+                top: { toRoom: 8, spawnX: 80, spawnY: 248 }
             },
             platforms: [
-                { x: 0, y: 288, w: 300, h: 32, type: 'solid' },
-                { x: 360, y: 288, w: 240, h: 32, type: 'solid' },
-                { x: 660, y: 288, w: 300, h: 32, type: 'solid' },
-                { x: 280, y: 240, w: 100, h: 12, type: 'oneway' },
-                { x: 440, y: 196, w: 96, h: 12, type: 'oneway' },
-                { x: 580, y: 240, w: 100, h: 12, type: 'oneway' },
-                { x: 740, y: 200, w: 96, h: 12, type: 'oneway' }
+                { x: 0, y: 288, w: 120, h: 32, type: 'solid' },
+                { x: 120, y: 288, w: 80, h: 10, type: 'oneway' }, // 下穿返回 04 藏书阁
+                { x: 200, y: 288, w: 220, h: 32, type: 'solid' },
+                { x: 520, y: 288, w: 440, h: 32, type: 'solid' },
+                { x: 240, y: 232, w: 96, h: 10, type: 'oneway' },
+                { x: 380, y: 188, w: 112, h: 10, type: 'oneway' },
+                { x: 540, y: 148, w: 96, h: 10, type: 'oneway' },
+                { x: 700, y: 108, w: 112, h: 10, type: 'oneway' },
+                { x: 720, y: 68, w: 80, h: 10, type: 'oneway' }, // 通往上方 09 斗技场
+                { x: 740, y: 224, w: 112, h: 10, type: 'oneway' }
             ],
             candles: [
-                { x: 140, y: 264, drop: 'heart' },
-                { x: 330, y: 216, drop: 'potion' },
-                { x: 485, y: 172, drop: 'heart' },
-                { x: 780, y: 176, drop: 'gold' }
+                { x: 280, y: 208, drop: 'heart' },
+                { x: 430, y: 164, drop: 'meat' },
+                { x: 580, y: 124, drop: 'heart' },
+                { x: 800, y: 200, drop: 'gold' }
             ],
             enemies: [
-                { type: 'bat', x: 220, y: 180 },
-                { type: 'axe_armor', x: 460, y: 252 },
-                { type: 'bat', x: 620, y: 160 },
-                { type: 'axe_armor', x: 780, y: 252 },
-                { type: 'skeleton', x: 880, y: 256 }
+                { type: 'medusa', x: 360, y: 150 },
+                { type: 'axe_armor', x: 580, y: 252 },
+                { type: 'medusa', x: 680, y: 110 },
+                { type: 'medusa', x: 860, y: 180 },
+                { type: 'final_guard', x: 820, y: 250 }
             ]
         },
         {
-            id: 4,
-            name: '暗影王座 · 死神祭坛',
-            gx: 3, gy: 2,
-            bgTheme: 'boss',
+            id: 7,
+            name: '08 炼金实验室',
+            gx: 4, gy: 2,
+            bgTheme: 'lab',
+            width: 960,
+            height: 320,
+            explored: false,
+            exits: {
+                left: { toRoom: 6, spawnX: 920, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 960, h: 32, type: 'solid' },
+                { x: 160, y: 232, w: 112, h: 10, type: 'oneway' },
+                { x: 340, y: 184, w: 112, h: 10, type: 'oneway' },
+                { x: 520, y: 224, w: 112, h: 10, type: 'oneway' }
+            ],
+            // 隐藏墙壁密室：击破 x=816 裂纹墙获得“雷神之锤 (Mjolnir)”
+            secretWall: {
+                x: 816, y: 192, w: 24, h: 96,
+                broken: false,
+                rewardType: 'weapon',
+                rewardId: 'mjolnir',
+                rewardX: 888, rewardY: 260
+            },
+            candles: [
+                { x: 210, y: 208, drop: 'potion' },
+                { x: 390, y: 160, drop: 'heart' },
+                { x: 570, y: 200, drop: 'meat' }
+            ],
+            enemies: [
+                { type: 'flame_demon', x: 280, y: 252 },
+                { type: 'ghost', x: 440, y: 140 },
+                { type: 'flame_demon', x: 620, y: 252 },
+                { type: 'final_guard', x: 740, y: 250 }
+            ]
+        },
+        {
+            id: 8,
+            name: '09 斗技场',
+            gx: 3, gy: 1,
+            bgTheme: 'arena',
             width: 480,
             height: 320,
             explored: false,
             isBossRoom: true,
+            bossDefeated: false,
             exits: {
-                left: { toRoom: 2, spawnX: 910, spawnY: 240 }
+                bottom: { toRoom: 6, spawnX: 750, spawnY: 44 },
+                right: { toRoom: 9, spawnX: 20, spawnY: 248 },
+                top: { toRoom: 10, spawnX: 80, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 40, h: 32, type: 'solid' },
+                { x: 40, y: 288, w: 80, h: 10, type: 'oneway' },
+                { x: 120, y: 288, w: 360, h: 32, type: 'solid' },
+                { x: 64, y: 212, w: 88, h: 10, type: 'oneway' },
+                { x: 328, y: 212, w: 88, h: 10, type: 'oneway' },
+                { x: 190, y: 152, w: 100, h: 10, type: 'oneway' },
+                { x: 56, y: 92, w: 80, h: 10, type: 'oneway' } // 击败死神后可跳往上方 11 恶魔城最上部
+            ],
+            candles: [
+                { x: 24, y: 264, drop: 'heart' },
+                { x: 452, y: 264, drop: 'meat' }
+            ],
+            enemies: [
+                { type: 'boss_death', x: 340, y: 160 }
+            ]
+        },
+        {
+            id: 9,
+            name: '10 西侧存档室',
+            gx: 4, gy: 1,
+            bgTheme: 'save',
+            width: 480,
+            height: 320,
+            explored: false,
+            isSaveRoom: true,
+            exits: {
+                left: { toRoom: 8, spawnX: 440, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 480, h: 32, type: 'solid' }
+            ],
+            candles: [
+                { x: 80, y: 264, drop: 'meat' },
+                { x: 400, y: 264, drop: 'potion' }
+            ],
+            enemies: []
+        },
+        {
+            id: 10,
+            name: '11 恶魔城最上部',
+            gx: 3, gy: 0,
+            bgTheme: 'keep',
+            width: 960,
+            height: 320,
+            explored: false,
+            exits: {
+                bottom: { toRoom: 8, spawnX: 88, spawnY: 64 },
+                right: { toRoom: 11, spawnX: 24, spawnY: 248 }
+            },
+            platforms: [
+                { x: 0, y: 288, w: 40, h: 32, type: 'solid' },
+                { x: 40, y: 288, w: 80, h: 10, type: 'oneway' },
+                { x: 120, y: 288, w: 840, h: 32, type: 'solid' },
+                { x: 220, y: 236, w: 128, h: 10, type: 'oneway' },
+                { x: 420, y: 192, w: 128, h: 10, type: 'oneway' },
+                { x: 620, y: 236, w: 128, h: 10, type: 'oneway' }
+            ],
+            candles: [
+                { x: 280, y: 212, drop: 'meat' },
+                { x: 480, y: 168, drop: 'potion' },
+                { x: 680, y: 212, drop: 'heart' }
+            ],
+            enemies: [
+                { type: 'final_guard', x: 320, y: 250 },
+                { type: 'medusa', x: 460, y: 140 },
+                { type: 'flame_demon', x: 600, y: 252 },
+                { type: 'final_guard', x: 780, y: 250 }
+            ]
+        },
+        {
+            id: 11,
+            name: '12 混沌王座',
+            gx: 4, gy: 0,
+            bgTheme: 'throne',
+            width: 480,
+            height: 320,
+            explored: false,
+            isBossRoom: true,
+            bossDefeated: false,
+            exits: {
+                left: { toRoom: 10, spawnX: 920, spawnY: 248 }
             },
             platforms: [
                 { x: 0, y: 288, w: 480, h: 32, type: 'solid' },
-                { x: 64, y: 212, w: 80, h: 12, type: 'oneway' },
-                { x: 336, y: 212, w: 80, h: 12, type: 'oneway' }
+                { x: 56, y: 214, w: 88, h: 10, type: 'oneway' },
+                { x: 336, y: 214, w: 88, h: 10, type: 'oneway' },
+                { x: 192, y: 156, w: 96, h: 10, type: 'oneway' }
             ],
             candles: [
-                { x: 40, y: 264, drop: 'heart' },
-                { x: 440, y: 264, drop: 'heart' }
+                { x: 24, y: 264, drop: 'meat' },
+                { x: 452, y: 264, drop: 'potion' }
             ],
             enemies: [
-                { type: 'boss_death', x: 360, y: 180 }
+                { type: 'boss_dracula', x: 340, y: 224 }
             ]
         }
     ];
@@ -871,146 +1239,272 @@
     let currentRoom = ROOMS[0];
     let cameraX = 0;
 
-    // 房间动态实体池
     let activeEnemies = [];
     let activeCandles = [];
     let projectiles = [];
     let enemyProjectiles = [];
-    let pickups = []; // 红心、金币、药水
-    let soulOrbs = []; // 飞向主角的发光魂魄
+    let pickups = [];
+    let soulOrbs = [];
     let particles = [];
-    let floatingTexts = []; // 伤害数字、LEVEL UP、SOUL ACQUIRED!
+    let floatingTexts = [];
+    let lightningBolts = []; // 雷神之锤落雷特效
 
-    let savePromptTimer = 0;
     let soulBannerTimer = 0;
     let soulBannerName = '';
 
     // ------------------------------------------------------------------------
-    // 7. 房间加载与实体生成逻辑
+    // 6.5 本地存档与读档系统 (localStorage Save / Load)
     // ------------------------------------------------------------------------
+    const SAVE_STORAGE_KEY = 'castlevania_nocturne_eclipse_save_v1';
+    let playTimeFrames = 0;
+    let saveBannerTimer = 0;
+    let saveBannerInfo = '';
+    let titleMenuSelection = 0; // 0: CONTINUE (若有存档), 1: NEW GAME
+    let gameOverSelection = 0;  // 0: LOAD SAVE (若有存档), 1: NEW GAME
+
+    function formatPlayTime(frames) {
+        const totalSec = Math.floor(frames / 60);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function getMapCoveragePercent() {
+        const exploredCount = ROOMS.filter(r => r.explored).length;
+        return Math.round((exploredCount / ROOMS.length) * 100);
+    }
+
+    function getSaveData() {
+        try {
+            const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.roomId === 'number' && parsed.player) {
+                return parsed;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function saveGameToStorage() {
+        const data = {
+            version: 1,
+            timestamp: Date.now(),
+            roomId: currentRoom.id,
+            roomName: currentRoom.name,
+            spawnX: Math.round(player.x),
+            spawnY: Math.round(player.y),
+            playTimeFrames: playTimeFrames,
+            coverage: getMapCoveragePercent(),
+            player: {
+                level: player.level,
+                exp: player.exp,
+                nextExp: player.nextExp,
+                maxHp: player.maxHp,
+                maxMp: player.maxMp,
+                str: player.str,
+                con: player.con,
+                int: player.int,
+                lck: player.lck,
+                gold: player.gold,
+                ownedWeapons: [...player.ownedWeapons],
+                equippedWeaponId: player.equippedWeaponId,
+                ownedSouls: [...player.ownedSouls],
+                equippedBullet: player.equippedBullet,
+                equippedGuardian: player.equippedGuardian,
+                equippedEnchant: player.equippedEnchant
+            },
+            roomsState: ROOMS.map(r => ({
+                id: r.id,
+                explored: !!r.explored,
+                bossDefeated: !!r.bossDefeated,
+                secretBroken: r.secretWall ? !!r.secretWall.broken : false
+            }))
+        };
+        try {
+            localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
+            saveBannerTimer = 140;
+            saveBannerInfo = `${currentRoom.name}  •  LV.${player.level}  •  探索度 ${data.coverage}%`;
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function loadGameFromStorage() {
+        const data = getSaveData();
+        if (!data) return false;
+
+        playTimeFrames = data.playTimeFrames || 0;
+        const p = data.player;
+        player.level = p.level || 1;
+        player.exp = p.exp || 0;
+        player.nextExp = p.nextExp || 45;
+        player.maxHp = p.maxHp || 150;
+        player.hp = player.maxHp;
+        player.maxMp = p.maxMp || 100;
+        player.mp = player.maxMp;
+        player.str = p.str || 12;
+        player.con = p.con || 10;
+        player.int = p.int || 12;
+        player.lck = p.lck || 10;
+        player.gold = p.gold || 0;
+        player.ownedWeapons = Array.isArray(p.ownedWeapons) && p.ownedWeapons.length ? [...p.ownedWeapons] : ['short_sword'];
+        player.equippedWeaponId = p.equippedWeaponId || player.ownedWeapons[0];
+        player.ownedSouls = Array.isArray(p.ownedSouls) ? [...p.ownedSouls] : ['skeleton', 'bat_familiar', 'double_jump'];
+        player.equippedBullet = p.equippedBullet || 'skeleton';
+        player.equippedGuardian = p.equippedGuardian || 'bat_familiar';
+        player.equippedEnchant = p.equippedEnchant || 'double_jump';
+        player.invulnTimer = 0;
+
+        if (Array.isArray(data.roomsState)) {
+            data.roomsState.forEach(rs => {
+                const room = ROOMS.find(r => r.id === rs.id);
+                if (room) {
+                    room.explored = !!rs.explored;
+                    if (room.isBossRoom) room.bossDefeated = !!rs.bossDefeated;
+                    if (room.secretWall) room.secretWall.broken = !!rs.secretBroken;
+                }
+            });
+        }
+
+        loadRoom(data.roomId, data.spawnX || 240, data.spawnY || 248);
+        return true;
+    }
+
+    function clearSaveStorage() {
+        try {
+            localStorage.removeItem(SAVE_STORAGE_KEY);
+        } catch (e) {}
+    }
+
+    // ------------------------------------------------------------------------
+    // 7. 房间加载与怪物数据库（8种普通怪物 + 3位多阶段Boss）
+    // ------------------------------------------------------------------------
+    const ENEMY_DB = {
+        skeleton: {
+            name: '骷髅兵', w: 16, h: 32, hp: 32, atk: 12, exp: 12,
+            soulId: 'skeleton', weaponDrop: 'rapier'
+        },
+        bat: {
+            name: '吸血蝙蝠', w: 18, h: 14, hp: 18, atk: 10, exp: 8,
+            soulId: 'bat_familiar', weaponDrop: null
+        },
+        axe_armor: {
+            name: '重装斧骑士', w: 22, h: 36, hp: 75, atk: 20, exp: 28,
+            soulId: 'axe_armor', weaponDrop: 'battle_axe'
+        },
+        medusa: {
+            name: '美杜莎之首', w: 18, h: 18, hp: 28, atk: 18, exp: 16,
+            soulId: 'medusa_beam', weaponDrop: null
+        },
+        ghost: {
+            name: '幽灵', w: 16, h: 24, hp: 26, atk: 15, exp: 15,
+            soulId: 'greed_soul', weaponDrop: 'broad_sword'
+        },
+        merman: {
+            name: '半鱼人', w: 18, h: 32, hp: 46, atk: 18, exp: 20,
+            soulId: 'mana_spring', weaponDrop: null
+        },
+        flame_demon: {
+            name: '烈焰恶魔', w: 22, h: 34, hp: 95, atk: 26, exp: 42,
+            soulId: 'devil_wings', weaponDrop: 'flameberge'
+        },
+        final_guard: {
+            name: '最终守卫', w: 24, h: 38, hp: 130, atk: 32, exp: 55,
+            soulId: 'skeleton_str', weaponDrop: 'deaths_scythe'
+        },
+        boss_great_armor: {
+            name: 'BOSS: 巨型装甲守卫', w: 42, h: 56, hp: 340, atk: 24, exp: 150,
+            isBoss: true, soulId: 'great_armor_def'
+        },
+        boss_death: {
+            name: 'BOSS: 死神 (DEATH)', w: 36, h: 56, hp: 520, atk: 30, exp: 320,
+            isBoss: true, soulId: 'death_scythe'
+        },
+        boss_dracula: {
+            name: 'FINAL BOSS: 混沌伯爵·德古拉幻影', w: 32, h: 56, hp: 820, atk: 36, exp: 999,
+            isBoss: true, isFinalBoss: true, soulId: 'hellfire'
+        }
+    };
+
     function loadRoom(roomId, spawnX, spawnY) {
-        const room = ROOMS.find(r => r.id === roomId);
-        if (!room) return;
+        const room = ROOMS.find(r => r.id === roomId) || ROOMS[0];
         currentRoom = room;
-        room.explored = true;
+        currentRoom.explored = true;
 
         player.x = spawnX;
         player.y = spawnY;
         player.vx = 0;
         player.vy = 0;
-        player.afterimages = [];
+        player.dropThroughTimer = 0;
+        player.slideTimer = 0;
+        player._touchedSavePoint = false;
 
         projectiles = [];
         enemyProjectiles = [];
         pickups = [];
         soulOrbs = [];
+        particles = [];
+        lightningBolts = [];
 
-        // 生成烛台
-        activeCandles = room.candles.map(c => ({
-            x: c.x,
-            y: c.y,
-            w: 12,
-            h: 20,
-            drop: c.drop,
-            broken: false
+        activeCandles = (room.candles || []).map(c => ({
+            x: c.x, y: c.y, w: 12, h: 20, drop: c.drop, broken: false
         }));
 
-        // 生成怪物
-        activeEnemies = room.enemies.map(e => createEnemy(e.type, e.x, e.y));
+        // 若秘密墙壁已被击破且武器尚未拾取，重新放置掉落物
+        if (room.secretWall && room.secretWall.broken) {
+            spawnSecretReward(room.secretWall);
+        }
 
-        // 切换 BGM
-        if (room.isBossRoom && activeEnemies.length > 0) {
-            audio.startBGM(true);
-        } else if (audio.isBossMusic) {
-            audio.startBGM(false);
+        activeEnemies = [];
+        if (!(room.isBossRoom && room.bossDefeated)) {
+            for (const sp of (room.enemies || [])) {
+                const tpl = ENEMY_DB[sp.type];
+                if (!tpl) continue;
+                activeEnemies.push({
+                    type: sp.type,
+                    name: tpl.name,
+                    x: sp.x,
+                    y: sp.y,
+                    baseY: sp.y,
+                    w: tpl.w,
+                    h: tpl.h,
+                    hp: tpl.hp,
+                    maxHp: tpl.hp,
+                    atk: tpl.atk,
+                    exp: tpl.exp,
+                    soulId: tpl.soulId,
+                    weaponDrop: tpl.weaponDrop || null,
+                    isBoss: !!tpl.isBoss,
+                    isFinalBoss: !!tpl.isFinalBoss,
+                    facing: -1,
+                    vx: 0,
+                    vy: 0,
+                    hurtTimer: 0,
+                    aiTimer: Math.floor(Math.random() * 40),
+                    state: 'idle',
+                    phase: 1
+                });
+            }
+        }
+
+        cameraX = Math.max(0, Math.min(currentRoom.width - NATIVE_W, player.x + player.w / 2 - NATIVE_W / 2));
+
+        if (gameState === STATE.PLAYING) {
+            const hasBoss = activeEnemies.some(e => e.isBoss);
+            if (hasBoss !== audio.isBossMusic) {
+                audio.startBGM(hasBoss);
+            }
         }
     }
 
-    function createEnemy(type, x, y) {
-        if (type === 'skeleton') {
-            return {
-                type: 'skeleton',
-                name: '骷髅兵',
-                x, y, w: 16, h: 32,
-                vx: 0, vy: 0,
-                hp: 28, maxHp: 28,
-                atk: 14, exp: 18,
-                soulId: 'skeleton',
-                soulRate: 0.45,
-                facing: -1,
-                aiTimer: Math.random() * 60,
-                hurtTimer: 0
-            };
-        } else if (type === 'bat') {
-            return {
-                type: 'bat',
-                name: '吸血蝙蝠',
-                x, y, baseY: y, w: 18, h: 14,
-                vx: 0, vy: 0,
-                hp: 16, maxHp: 16,
-                atk: 10, exp: 14,
-                soulId: 'bat',
-                soulRate: 0.45,
-                facing: -1,
-                aiTimer: Math.random() * 100,
-                hurtTimer: 0
-            };
-        } else if (type === 'axe_armor') {
-            return {
-                type: 'axe_armor',
-                name: '重装斧骑士',
-                x, y, w: 22, h: 36,
-                vx: 0, vy: 0,
-                hp: 65, maxHp: 65,
-                atk: 22, exp: 42,
-                soulId: 'axe_armor',
-                soulRate: 0.5,
-                facing: -1,
-                aiTimer: Math.random() * 80,
-                hurtTimer: 0
-            };
-        } else if (type === 'boss_death') {
-            return {
-                type: 'boss_death',
-                name: '暗影死神 · 德古拉之影',
-                isBoss: true,
-                x, y, w: 36, h: 56,
-                vx: 0, vy: 0,
-                hp: 360, maxHp: 360,
-                atk: 28, exp: 300,
-                soulId: 'death_scythe',
-                soulRate: 1.0,
-                facing: -1,
-                aiTimer: 0,
-                phase: 1,
-                hurtTimer: 0
-            };
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    // 8. 粒子、飘字与吸魂特效辅助函数
-    // ------------------------------------------------------------------------
-    function spawnFloatingText(x, y, text, color = '#ffffff', scale = 1, duration = 45) {
-        floatingTexts.push({
-            x, y, text, color, scale,
-            vy: -0.75,
-            life: duration,
-            maxLife: duration
-        });
-    }
-
-    function spawnParticles(x, y, color, count = 8, speed = 2.5) {
-        for (let i = 0; i < count; i++) {
-            const angle = Math.random() * Math.PI * 2;
-            const spd = Math.random() * speed + 0.5;
-            particles.push({
-                x, y,
-                vx: Math.cos(angle) * spd,
-                vy: Math.sin(angle) * spd - 0.5,
-                color,
-                size: Math.random() < 0.5 ? 2 : 3,
-                life: 18 + Math.random() * 14
+    function spawnSecretReward(sw) {
+        if (sw.rewardType === 'weapon' && !player.ownedWeapons.includes(sw.rewardId)) {
+            pickups.push({
+                x: sw.rewardX, y: sw.rewardY, w: 14, h: 14,
+                type: 'weapon', weaponId: sw.rewardId,
+                vy: 0, life: 99999
             });
         }
     }
@@ -1018,62 +1512,70 @@
     function acquireSoul(soulId) {
         const soul = SOULS_DB[soulId];
         if (!soul) return;
-        audio.sfxSoulAcquire();
-        flashScreen = 15;
-        soulBannerTimer = 140;
-        soulBannerName = `${soul.name} (${soul.en})`;
-
         if (!player.ownedSouls.includes(soulId)) {
             player.ownedSouls.push(soulId);
-            // 自动装备新获得的对应类型强力魂魄
             if (soul.type === 'BULLET') player.equippedBullet = soulId;
-            if (soul.type === 'GUARDIAN') player.equippedGuardian = soulId;
-            if (soul.type === 'ENCHANT') player.equippedEnchant = soulId;
-        } else {
-            // 重复吸收转化为额外经验与MP回复
-            player.mp = Math.min(player.maxMp, player.mp + 20);
-            gainExp(15);
+            else if (soul.type === 'GUARDIAN') player.equippedGuardian = soulId;
+            else if (soul.type === 'ENCHANT') player.equippedEnchant = soulId;
         }
+        soulBannerName = `${soul.name} [${soul.type}]`;
+        soulBannerTimer = 130;
+        flashScreen = 14;
+        audio.sfxSoulAcquire();
     }
 
     function gainExp(amount) {
-        player.exp += amount;
+        const bonus = player.equippedEnchant === 'greed_soul' ? 1.25 : 1.0;
+        player.exp += Math.round(amount * bonus);
         while (player.exp >= player.nextExp) {
             player.exp -= player.nextExp;
             player.level++;
-            player.nextExp = Math.floor(player.nextExp * 1.45);
-            player.maxHp += 20;
+            player.nextExp = Math.round(player.nextExp * 1.35);
+            player.maxHp += 18;
             player.hp = player.maxHp;
             player.maxMp += 12;
             player.mp = player.maxMp;
-            player.str += 3;
+            player.str += 2;
             player.con += 2;
-            player.int += 3;
-            player.lck += 2;
-
+            player.int += 2;
+            player.lck += 1;
             audio.sfxLevelUp();
             flashScreen = 12;
-            spawnFloatingText(player.x + player.w / 2, player.y - 16, 'LEVEL UP!', '#fde047', 1.3, 75);
-            spawnParticles(player.x + 7, player.y + 15, '#fde047', 20, 3.5);
+            spawnFloatingText(player.x + 7, player.y - 16, 'LEVEL UP!', '#fde047', 1.2, 65);
         }
     }
 
-    // 计算当前总攻击力
-    function getPlayerAttack() {
-        let bonusStr = player.equippedEnchant === 'str_boost' ? 8 : 0;
-        return player.str + bonusStr + player.equippedWeapon.atk;
+    function spawnParticles(x, y, color, count, speed) {
+        for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = Math.random() * speed;
+            particles.push({
+                x, y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 0.5,
+                color,
+                size: Math.random() > 0.5 ? 2 : 3,
+                life: 14 + Math.floor(Math.random() * 14)
+            });
+        }
+    }
+
+    function spawnFloatingText(x, y, text, color, scale = 1, life = 40) {
+        floatingTexts.push({
+            x, y, text, color, scale, life, vy: -0.45
+        });
     }
 
     // ------------------------------------------------------------------------
-    // 9. 游戏主逻辑更新 (Update Loop)
+    // 9. 核心逻辑更新 (包含下穿单向平台 Drop-Through & 滑铲)
     // ------------------------------------------------------------------------
     function update() {
         frameCount++;
 
         if (screenShake > 0) screenShake--;
         if (flashScreen > 0) flashScreen--;
-        if (savePromptTimer > 0) savePromptTimer--;
         if (soulBannerTimer > 0) soulBannerTimer--;
+        if (saveBannerTimer > 0) saveBannerTimer--;
 
         if (hitStop > 0) {
             hitStop--;
@@ -1081,19 +1583,49 @@
             return;
         }
 
-        // 状态机分流
         if (gameState === STATE.TITLE) {
+            const hasSave = !!getSaveData();
+            if (!hasSave) titleMenuSelection = 1;
+            if (hasSave && isKeyJustPressed(['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'])) {
+                titleMenuSelection = titleMenuSelection === 0 ? 1 : 0;
+                audio.sfxMenuMove();
+            }
             if (isKeyJustPressed(['Enter', 'Space', 'KeyJ', 'KeyZ'])) {
                 audio.sfxMenuSelect();
-                resetGame();
+                if (hasSave && titleMenuSelection === 0) {
+                    loadGameFromStorage();
+                } else {
+                    resetGame();
+                }
                 gameState = STATE.PLAYING;
-                audio.startBGM(false);
+                audio.startBGM(currentRoom.isBossRoom && activeEnemies.length > 0);
             }
             clearJustPressed();
             return;
         }
 
-        if (gameState === STATE.GAMEOVER || gameState === STATE.VICTORY) {
+        if (gameState === STATE.GAMEOVER) {
+            const hasSave = !!getSaveData();
+            if (!hasSave) gameOverSelection = 1;
+            if (hasSave && isKeyJustPressed(['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'])) {
+                gameOverSelection = gameOverSelection === 0 ? 1 : 0;
+                audio.sfxMenuMove();
+            }
+            if (isKeyJustPressed(['Enter', 'Space', 'KeyJ', 'KeyZ'])) {
+                audio.sfxMenuSelect();
+                if (hasSave && gameOverSelection === 0) {
+                    loadGameFromStorage();
+                } else {
+                    resetGame();
+                }
+                gameState = STATE.PLAYING;
+                audio.startBGM(currentRoom.isBossRoom && activeEnemies.length > 0);
+            }
+            clearJustPressed();
+            return;
+        }
+
+        if (gameState === STATE.VICTORY) {
             if (isKeyJustPressed(['Enter', 'Space', 'KeyJ', 'KeyZ'])) {
                 audio.sfxMenuSelect();
                 resetGame();
@@ -1119,7 +1651,6 @@
             return;
         }
 
-        // 切换菜单或地图
         if (isKeyJustPressed(['Enter', 'Escape'])) {
             audio.sfxMenuSelect();
             gameState = STATE.MENU;
@@ -1133,6 +1664,7 @@
             return;
         }
 
+        playTimeFrames++;
         updatePlayer();
         updateProjectiles();
         updateEnemies();
@@ -1143,13 +1675,20 @@
         clearJustPressed();
     }
 
-    // 菜单光标状态
-    let menuRow = 0; // 0: 武器, 1: 红魂(Bullet), 2: 蓝魂(Guardian), 3: 黄魂(Enchant)
+    let menuRow = 0;
 
     function updateMenu() {
         if (isKeyJustPressed(['Escape', 'Enter'])) {
             audio.sfxMenuSelect();
             gameState = STATE.PLAYING;
+            return;
+        }
+        if (isKeyJustPressed(['Backspace', 'Delete'])) {
+            clearSaveStorage();
+            audio.sfxHurt();
+            resetGame();
+            gameState = STATE.PLAYING;
+            spawnFloatingText(player.x, player.y - 16, 'SAVE CLEARED & RESET!', '#f87171', 1, 70);
             return;
         }
         if (isKeyJustPressed(['ArrowUp', 'KeyW'])) {
@@ -1165,9 +1704,9 @@
             audio.sfxMenuSelect();
 
             if (menuRow === 0) {
-                const idx = player.weapons.indexOf(player.equippedWeapon);
-                const next = (idx + dir + player.weapons.length) % player.weapons.length;
-                player.equippedWeapon = player.weapons[next];
+                const idx = player.ownedWeapons.indexOf(player.equippedWeaponId);
+                const next = (idx + dir + player.ownedWeapons.length) % player.ownedWeapons.length;
+                player.equippedWeaponId = player.ownedWeapons[next];
             } else if (menuRow === 1) {
                 const list = player.ownedSouls.filter(id => SOULS_DB[id].type === 'BULLET');
                 if (list.length > 0) {
@@ -1196,33 +1735,60 @@
         if (player.invulnTimer > 0) player.invulnTimer--;
         if (player.attackCooldown > 0) player.attackCooldown--;
         if (player.soulCastTimer > 0) player.soulCastTimer--;
+        if (player.dropThroughTimer > 0) player.dropThroughTimer--;
 
-        // 自然缓慢回魔
-        if (frameCount % 20 === 0 && player.mp < player.maxMp && !player.guardianActive) {
+        // 自然回魔（装备魔力源泉黄魂时翻倍）
+        const regenInterval = player.equippedEnchant === 'mana_spring' ? 10 : 20;
+        if (frameCount % regenInterval === 0 && player.mp < player.maxMp && !player.guardianActive) {
             player.mp = Math.min(player.maxMp, player.mp + 1);
         }
 
-        // 后撤步 (Backdash - 晓月经典动作)
-        if (isKeyJustPressed(['KeyQ', 'KeyL']) && player.dashTimer <= 0 && player.attackTimer <= 0) {
+        const downHeld = isKeyDown(['ArrowDown', 'KeyS']);
+        const jumpPressed = isKeyJustPressed(['KeyK', 'Space', 'KeyZ']) || (isKeyJustPressed(['KeyW', 'ArrowUp']) && !currentRoom.isSaveRoom && !downHeld);
+        const attackPressed = isKeyJustPressed(['KeyJ']);
+
+        // 1. 后撤步 (Q / L)
+        if (isKeyJustPressed(['KeyQ', 'KeyL']) && player.dashTimer <= 0 && player.slideTimer <= 0 && player.attackTimer <= 0) {
             player.dashTimer = 14;
             player.invulnTimer = Math.max(player.invulnTimer, 10);
             player.vx = -player.facing * 4.2;
             audio.sfxDash();
         }
 
+        // 2. 滑铲逻辑（下蹲 + J键 或 冲刺）
+        if (downHeld && player.onGround && attackPressed && player.slideTimer <= 0) {
+            player.slideTimer = 18;
+            player.vx = player.facing * 4.4;
+            audio.sfxDash();
+        }
+
         if (player.dashTimer > 0) {
             player.dashTimer--;
             player.vx *= 0.92;
-            // 生成蓝色残影
             if (player.dashTimer % 2 === 0) {
                 player.afterimages.push({
                     x: player.x, y: player.y, facing: player.facing,
                     crouching: player.crouching, life: 12, color: 'rgba(96, 165, 250, 0.55)'
                 });
             }
+        } else if (player.slideTimer > 0) {
+            player.slideTimer--;
+            player.vx *= 0.94;
+            if (player.slideTimer % 3 === 0) {
+                player.afterimages.push({
+                    x: player.x, y: player.y, facing: player.facing,
+                    crouching: true, life: 10, color: 'rgba(250, 204, 21, 0.45)'
+                });
+            }
+            // 滑铲碰撞伤害
+            for (const e of activeEnemies) {
+                if (e.hp > 0 && rectOverlap(player, e)) {
+                    damageEnemy(e, Math.floor(getPlayerAttack() * 0.5), player.facing * 2);
+                }
+            }
         } else {
-            // 下蹲检测
-            const wantCrouch = isKeyDown(['ArrowDown', 'KeyS']) && player.onGround;
+            // 3. 下蹲姿态切换
+            const wantCrouch = downHeld && player.onGround;
             if (wantCrouch && !player.crouching) {
                 player.crouching = true;
                 player.y += 10;
@@ -1233,19 +1799,20 @@
                 player.h = 30;
             }
 
-            // 左右移动
+            // 4. 左右移动（真空刃支持移动中挥砍！）
             const moveLeft = isKeyDown(['ArrowLeft', 'KeyA']);
             const moveRight = isKeyDown(['ArrowRight', 'KeyD']);
+            const wpn = getEquippedWeapon();
+            const speedBonus = (player.guardianActive && player.equippedGuardian === 'devil_wings') ? 1.25 : 1.0;
 
-            if (player.attackTimer > 0 && player.onGround) {
-                // 地面挥剑时锁定水平移动（经典恶魔城手感）
+            if (player.attackTimer > 0 && player.onGround && wpn.special !== 'vacuum') {
                 player.vx = 0;
             } else if (!player.crouching) {
                 if (moveLeft) {
-                    player.vx = -2.2;
+                    player.vx = -2.25 * speedBonus;
                     if (player.attackTimer <= 0) player.facing = -1;
                 } else if (moveRight) {
-                    player.vx = 2.2;
+                    player.vx = 2.25 * speedBonus;
                     if (player.attackTimer <= 0) player.facing = 1;
                 } else {
                     player.vx = 0;
@@ -1256,10 +1823,30 @@
                 if (moveRight) player.facing = 1;
             }
 
-            // 跳跃与二段跳
-            if (isKeyJustPressed(['KeyK', 'Space', 'KeyW']) || (isKeyJustPressed(['ArrowUp']) && !currentRoom.isSaveRoom)) {
-                if (player.onGround) {
-                    player.vy = -5.4;
+            // 5. 核心手感升级：下蹲按跳 -> 100% 稳定触发下穿单向平台 (Drop-Through)
+            if (jumpPressed) {
+                if (downHeld && player.onGround) {
+                    // 检查脚下是否为单向平台
+                    const standingOnOneway = currentRoom.platforms.some(p =>
+                        p.type === 'oneway' &&
+                        player.x + player.w > p.x && player.x < p.x + p.w &&
+                        Math.abs((player.y + player.h) - p.y) <= 4
+                    );
+                    if (standingOnOneway) {
+                        player.dropThroughTimer = 16; // 忽略单向平台碰撞16帧
+                        player.onGround = false;
+                        player.y += 3;
+                        player.vy = 1.6;
+                        if (player.crouching) {
+                            player.crouching = false;
+                            player.y -= 10;
+                            player.h = 30;
+                        }
+                        audio.playTone(220, 0.08, 'triangle', 0.05, 130);
+                    }
+                } else if (player.onGround) {
+                    const jumpPower = (player.guardianActive && player.equippedGuardian === 'devil_wings') ? -5.9 : -5.4;
+                    player.vy = jumpPower;
                     player.onGround = false;
                     player.jumpsUsed = 1;
                     if (player.crouching) {
@@ -1277,16 +1864,30 @@
             }
         }
 
-        // 重力
-        player.vy += 0.26;
-        if (player.vy > 6.5) player.vy = 6.5;
+        // 6. 重力与恶魔之翼滑翔减速
+        let gravity = 0.26;
+        let maxFall = 6.5;
+        if (player.guardianActive && player.equippedGuardian === 'devil_wings' && player.vy > 0) {
+            gravity = 0.08;
+            maxFall = 1.4;
+        }
+        player.vy = Math.min(maxFall, player.vy + gravity);
 
-        // 水平移动与墙壁碰撞
+        // 7. 水平移动与实心墙/隐藏墙壁碰撞
         player.x += player.vx;
         if (player.x < 0) player.x = 0;
         if (player.x + player.w > currentRoom.width) player.x = currentRoom.width - player.w;
 
-        // 垂直移动与平台碰撞
+        // 未击破的隐藏墙壁阻挡通行
+        if (currentRoom.secretWall && !currentRoom.secretWall.broken) {
+            const sw = currentRoom.secretWall;
+            if (rectOverlap(player, sw)) {
+                if (player.vx > 0) player.x = sw.x - player.w;
+                else if (player.vx < 0) player.x = sw.x + sw.w;
+            }
+        }
+
+        // 8. 垂直移动与平台碰撞（严格区分 solid 实心与 oneway 单向平台）
         const prevBottom = player.y + player.h;
         player.y += player.vy;
         player.onGround = false;
@@ -1296,22 +1897,18 @@
             if (!withinX) continue;
 
             if (p.type === 'solid') {
-                // 从上方落地
-                if (player.vy >= 0 && prevBottom <= p.y + 4 && player.y + player.h >= p.y) {
+                if (player.vy >= 0 && prevBottom <= p.y + 5 && player.y + player.h >= p.y) {
                     player.y = p.y - player.h;
                     player.vy = 0;
                     player.onGround = true;
                     player.jumpsUsed = 0;
-                }
-                // 顶头
-                else if (player.vy < 0 && player.y <= p.y + p.h && prevBottom > p.y + p.h) {
+                } else if (player.vy < 0 && player.y <= p.y + p.h && prevBottom > p.y + p.h) {
                     player.y = p.y + p.h;
                     player.vy = 0;
                 }
             } else if (p.type === 'oneway') {
-                // 单向平台：下落时踩上（按住下+跳可穿透）
-                const dropThrough = isKeyDown(['ArrowDown', 'KeyS']) && isKeyJustPressed(['KeyK', 'Space']);
-                if (!dropThrough && player.vy >= 0 && prevBottom <= p.y + 5 && player.y + player.h >= p.y) {
+                // 若正在执行下穿动作 (dropThroughTimer > 0)，跳过单向平台顶部碰撞
+                if (player.dropThroughTimer <= 0 && player.vy >= 0 && prevBottom <= p.y + 5 && player.y + player.h >= p.y) {
                     player.y = p.y - player.h;
                     player.vy = 0;
                     player.onGround = true;
@@ -1320,44 +1917,40 @@
             }
         }
 
-        // 掉入深渊陷阱处理（如钟楼底部缺口）
-        if (player.y > currentRoom.height + 20) {
-            takeDamage(20);
-            player.x = 64;
-            player.y = 180;
-            player.vy = 0;
-        }
-
-        // 存档点交互 (Save Room 八面体)
+        // 掉入深渊陷阱拉回安全点
+        // 9. 存档点交互（触碰八面体自动存档 或 按上键手动存档）
         if (currentRoom.isSaveRoom) {
             const distToSave = Math.hypot((player.x + 7) - 240, (player.y + 15) - 245);
-            if (distToSave < 28 && isKeyJustPressed(['ArrowUp', 'KeyW'])) {
+            const manualSave = distToSave < 34 && isKeyJustPressed(['ArrowUp', 'KeyW']);
+            const touchSave = distToSave < 14 && saveBannerTimer <= 0 && !player._touchedSavePoint;
+            if (distToSave >= 24) {
+                player._touchedSavePoint = false;
+            }
+            if (manualSave || touchSave) {
+                player._touchedSavePoint = true;
                 player.hp = player.maxHp;
                 player.mp = player.maxMp;
+                saveGameToStorage();
                 audio.sfxSave();
                 flashScreen = 10;
-                savePromptTimer = 90;
-                spawnFloatingText(240, 215, 'HP/MP FULLY RESTORED!', '#38bdf8', 1, 70);
-                spawnParticles(240, 245, '#f87171', 18, 3);
+                spawnFloatingText(240, 206, 'HP/MP RESTORED & SAVED!', '#38bdf8', 1, 70);
+                spawnParticles(240, 245, '#f87171', 20, 3);
             }
         }
 
-        // 武器攻击 & 红魂释放
+        // 10. 武器攻击与红魂技能释放
         const upHeld = isKeyDown(['ArrowUp', 'KeyW']);
-        const attackInput = isKeyJustPressed(['KeyJ', 'KeyZ']);
-        const bulletInput = isKeyJustPressed(['KeyU', 'KeyX']) || (upHeld && attackInput);
+        const bulletInput = isKeyJustPressed(['KeyU', 'KeyX']) || (upHeld && attackPressed);
 
         if (bulletInput && player.soulCastTimer <= 0) {
             castBulletSoul();
-        } else if (attackInput && player.attackCooldown <= 0) {
+        } else if (attackPressed && player.attackCooldown <= 0 && player.slideTimer <= 0) {
             performWeaponAttack();
         }
 
-        if (player.attackTimer > 0) {
-            player.attackTimer--;
-        }
+        if (player.attackTimer > 0) player.attackTimer--;
 
-        // 蓝魂技能 (Guardian Soul - 按住 I 或 C)
+        // 11. 蓝魂守护技能 (I / C)
         const guardianInput = isKeyDown(['KeyI', 'KeyC']);
         const gSoul = SOULS_DB[player.equippedGuardian];
         if (guardianInput && gSoul && player.mp >= 2) {
@@ -1368,7 +1961,7 @@
             player.guardianActive = false;
         }
 
-        // 行走动画帧
+        // 12. 行走动画帧
         if (Math.abs(player.vx) > 0.1 && player.onGround) {
             player.animTimer++;
             if (player.animTimer >= 7) {
@@ -1379,26 +1972,65 @@
             player.animFrame = 0;
         }
 
-        // 残影衰减
         player.afterimages.forEach(img => img.life--);
         player.afterimages = player.afterimages.filter(img => img.life > 0);
 
-        // 检查房间边缘切换
         checkRoomTransitions();
     }
 
     function performWeaponAttack() {
-        const wpn = player.equippedWeapon;
+        const wpn = getEquippedWeapon();
         player.attackTimer = wpn.speed;
-        player.attackCooldown = wpn.speed + 4;
-        audio.sfxSlash();
+        player.attackCooldown = wpn.speed + (wpn.special === 'vacuum' ? 1 : 3);
+
+        // 武器专属挥砍特效与音效
+        if (wpn.special === 'vacuum') {
+            audio.sfxVacuumBlade();
+            // 真空刃释放3道高速真空剑气波
+            for (let i = -1; i <= 1; i++) {
+                projectiles.push({
+                    type: 'vacuum_wave',
+                    x: player.x + (player.facing === 1 ? player.w : -16),
+                    y: player.y + 8 + i * 7,
+                    w: 18, h: 6,
+                    vx: player.facing * 6.5,
+                    vy: 0,
+                    dmg: Math.floor(getPlayerAttack() * 0.45),
+                    life: 16,
+                    pierce: true
+                });
+            }
+        } else if (wpn.special === 'thunder') {
+            audio.sfxThunder();
+            const strikeX = player.x + (player.facing === 1 ? 36 : -36);
+            lightningBolts.push({ x: strikeX, life: 12 });
+            spawnParticles(strikeX, player.y + 10, '#fef08a', 14, 3);
+        } else if (wpn.special === 'fire') {
+            audio.sfxSlash();
+            const fx = player.x + (player.facing === 1 ? player.w + 18 : -24);
+            spawnParticles(fx, player.y + 12, '#f97316', 14, 2.8);
+        } else {
+            audio.sfxSlash();
+        }
 
         const hitbox = {
             x: player.facing === 1 ? player.x + player.w : player.x - wpn.rangeX,
-            y: player.y + (player.crouching ? 4 : 6),
+            y: player.y + (player.crouching ? 2 : 4),
             w: wpn.rangeX,
             h: wpn.rangeY
         };
+
+        // 检测击破隐藏裂纹墙壁！
+        if (currentRoom.secretWall && !currentRoom.secretWall.broken) {
+            if (rectOverlap(hitbox, currentRoom.secretWall)) {
+                currentRoom.secretWall.broken = true;
+                audio.sfxWallBreak();
+                screenShake = 10;
+                spawnParticles(currentRoom.secretWall.x + 12, currentRoom.secretWall.y + 48, '#94a3b8', 24, 3.5);
+                spawnFloatingText(currentRoom.secretWall.x, currentRoom.secretWall.y - 10, 'SECRET ROOM FOUND!', '#fde047', 1.1, 75);
+                spawnSecretReward(currentRoom.secretWall);
+            }
+        }
 
         // 检测击碎烛台
         for (const c of activeCandles) {
@@ -1414,7 +2046,7 @@
         const dmg = getPlayerAttack();
         for (const e of activeEnemies) {
             if (e.hp > 0 && rectOverlap(hitbox, e)) {
-                damageEnemy(e, dmg, player.facing * 2.2);
+                damageEnemy(e, dmg, player.facing * 2.0);
             }
         }
     }
@@ -1428,7 +2060,7 @@
         }
 
         player.mp -= soul.mpCost;
-        player.soulCastTimer = 18;
+        player.soulCastTimer = 16;
         audio.sfxFireball();
 
         const startX = player.x + (player.facing === 1 ? player.w + 2 : -8);
@@ -1436,40 +2068,36 @@
 
         if (soul.id === 'skeleton') {
             projectiles.push({
-                type: 'bone',
-                x: startX, y: startY, w: 10, h: 10,
-                vx: player.facing * 3.2,
-                vy: -3.6,
-                gravity: 0.18,
-                dmg: Math.floor(14 + player.int * 1.1),
-                rot: 0,
-                life: 90
+                type: 'bone', x: startX, y: startY, w: 10, h: 10,
+                vx: player.facing * 3.2, vy: -3.6, gravity: 0.18,
+                dmg: Math.floor(15 + player.int * 1.1), rot: 0, life: 90
             });
-        } else if (soul.id === 'axe_armor') {
-            projectiles.push({
-                type: 'axe',
-                x: startX, y: startY - 4, w: 18, h: 18,
-                vx: player.facing * 4.5,
-                vy: 0,
-                accelX: -player.facing * 0.11, // 回旋效果
-                gravity: 0,
-                dmg: Math.floor(22 + player.int * 1.4),
-                rot: 0,
-                life: 110,
-                pierce: true
-            });
-        } else if (soul.id === 'death_scythe') {
+        } else if (soul.id === 'hellfire') {
             for (let i = -1; i <= 1; i++) {
                 projectiles.push({
-                    type: 'scythe',
-                    x: startX, y: startY + i * 10, w: 16, h: 16,
-                    vx: player.facing * 4.0,
-                    vy: i * 0.8,
-                    gravity: 0,
-                    dmg: Math.floor(26 + player.int * 1.6),
-                    rot: 0,
-                    life: 100,
-                    pierce: true
+                    type: 'fireball', x: startX, y: startY + i * 6, w: 12, h: 12,
+                    vx: player.facing * 4.2, vy: i * 0.95, gravity: 0,
+                    dmg: Math.floor(22 + player.int * 1.3), rot: 0, life: 95
+                });
+            }
+        } else if (soul.id === 'axe_armor') {
+            projectiles.push({
+                type: 'axe', x: startX, y: startY - 4, w: 18, h: 18,
+                vx: player.facing * 4.5, vy: 0, accelX: -player.facing * 0.11, gravity: 0,
+                dmg: Math.floor(24 + player.int * 1.4), rot: 0, life: 110, pierce: true
+            });
+        } else if (soul.id === 'medusa_beam') {
+            projectiles.push({
+                type: 'beam', x: startX, y: startY + 2, w: 28, h: 6,
+                vx: player.facing * 7.2, vy: 0, gravity: 0,
+                dmg: Math.floor(26 + player.int * 1.4), rot: 0, life: 70, pierce: true
+            });
+        } else if (soul.id === 'death_scythe') {
+            for (let i = -1; i <= 1; i += 2) {
+                projectiles.push({
+                    type: 'homing_scythe', x: startX, y: startY + i * 12, w: 16, h: 16,
+                    vx: player.facing * 3.0, vy: i * 1.2, gravity: 0,
+                    dmg: Math.floor(28 + player.int * 1.5), rot: 0, life: 120, pierce: true
                 });
             }
         }
@@ -1479,28 +2107,37 @@
         const cx = player.x + player.w / 2;
         const cy = player.y + player.h / 2;
 
-        if (soulId === 'bat') {
-            // 每12帧释放超声波并伤害周围敌人
-            if (frameCount % 12 === 0) {
-                audio.playTone(950, 0.05, 'sine', 0.03, 1400);
-                const auraBox = { x: cx - 34, y: cy - 34, w: 68, h: 68 };
-                for (const e of activeEnemies) {
-                    if (e.hp > 0 && rectOverlap(auraBox, e)) {
-                        damageEnemy(e, Math.max(4, Math.floor(player.int * 0.6)), 0);
+        if (soulId === 'bat_familiar') {
+            // 蝙蝠使魔自动向最近敌人发射声波
+            if (frameCount % 22 === 0 && activeEnemies.length > 0) {
+                const target = activeEnemies[0];
+                const ang = Math.atan2((target.y + target.h / 2) - (cy - 18), (target.x + target.w / 2) - cx);
+                projectiles.push({
+                    type: 'sonic', x: cx, y: cy - 18, w: 10, h: 10,
+                    vx: Math.cos(ang) * 4.5, vy: Math.sin(ang) * 4.5,
+                    dmg: Math.max(8, Math.floor(player.int * 0.9)), life: 70
+                });
+                audio.playTone(980, 0.05, 'sine', 0.03, 1450);
+            }
+        } else if (soulId === 'bone_shield') {
+            // 三团骨盾鬼火抵消敌人弹幕并撞击敌人
+            for (let i = 0; i < 3; i++) {
+                const ang = frameCount * 0.13 + (i * Math.PI * 2 / 3);
+                const fx = cx + Math.cos(ang) * 26;
+                const fy = cy + Math.sin(ang) * 26;
+                const fBox = { x: fx - 6, y: fy - 6, w: 12, h: 12 };
+
+                // 抵消敌方飞行道具
+                for (let j = enemyProjectiles.length - 1; j >= 0; j--) {
+                    if (rectOverlap(fBox, enemyProjectiles[j])) {
+                        spawnParticles(fx, fy, '#38bdf8', 5, 1.5);
+                        enemyProjectiles.splice(j, 1);
                     }
                 }
-            }
-        } else if (soulId === 'ghost_aura') {
-            // 两团鬼火旋转碰触敌人
-            if (frameCount % 10 === 0) {
-                for (let i = 0; i < 2; i++) {
-                    const ang = frameCount * 0.12 + i * Math.PI;
-                    const fx = cx + Math.cos(ang) * 26;
-                    const fy = cy + Math.sin(ang) * 26;
-                    const fBox = { x: fx - 6, y: fy - 6, w: 12, h: 12 };
+                if (frameCount % 10 === 0) {
                     for (const e of activeEnemies) {
                         if (e.hp > 0 && rectOverlap(fBox, e)) {
-                            damageEnemy(e, Math.max(6, Math.floor(player.int * 0.8)), 0);
+                            damageEnemy(e, Math.max(7, Math.floor(player.int * 0.8)), 0);
                         }
                     }
                 }
@@ -1512,13 +2149,26 @@
         for (let i = projectiles.length - 1; i >= 0; i--) {
             const p = projectiles[i];
             p.life--;
-            p.rot += 0.35;
+            p.rot = (p.rot || 0) + 0.35;
+
+            // 自动追踪小死神镰刀逻辑
+            if (p.type === 'homing_scythe' && activeEnemies.length > 0) {
+                const target = activeEnemies[0];
+                const ang = Math.atan2((target.y + target.h / 2) - p.y, (target.x + target.w / 2) - p.x);
+                p.vx += Math.cos(ang) * 0.28;
+                p.vy += Math.sin(ang) * 0.28;
+                const spd = Math.hypot(p.vx, p.vy);
+                if (spd > 4.8) {
+                    p.vx = (p.vx / spd) * 4.8;
+                    p.vy = (p.vy / spd) * 4.8;
+                }
+            }
+
             if (p.accelX) p.vx += p.accelX;
             if (p.gravity) p.vy += p.gravity;
             p.x += p.vx;
             p.y += p.vy;
 
-            // 击中烛台
             for (const c of activeCandles) {
                 if (!c.broken && rectOverlap(p, c)) {
                     c.broken = true;
@@ -1527,7 +2177,6 @@
                 }
             }
 
-            // 击中怪物
             for (const e of activeEnemies) {
                 if (e.hp > 0 && rectOverlap(p, e)) {
                     damageEnemy(e, p.dmg, p.vx > 0 ? 1.5 : -1.5);
@@ -1538,12 +2187,10 @@
                 }
             }
 
-            if (p.life <= 0) {
-                projectiles.splice(i, 1);
-            }
+            if (p.life <= 0) projectiles.splice(i, 1);
         }
 
-        // 敌人弹幕更新
+        // 敌方飞行道具更新
         for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
             const ep = enemyProjectiles[i];
             ep.life--;
@@ -1554,25 +2201,30 @@
 
             if (rectOverlap(ep, player)) {
                 takeDamage(ep.dmg);
-                ep.life = 0;
+                if (!ep.pierce) ep.life = 0;
             }
-            if (ep.life <= 0) {
-                enemyProjectiles.splice(i, 1);
-            }
+            if (ep.life <= 0) enemyProjectiles.splice(i, 1);
+        }
+
+        for (let i = lightningBolts.length - 1; i >= 0; i--) {
+            lightningBolts[i].life--;
+            if (lightningBolts[i].life <= 0) lightningBolts.splice(i, 1);
         }
     }
 
     function damageEnemy(enemy, rawDmg, knockbackX) {
         if (enemy.hurtTimer > 0) return;
+        const wpn = getEquippedWeapon();
+        const hurtCd = wpn.special === 'vacuum' ? 4 : 9;
         const dmg = Math.max(1, rawDmg + Math.floor(Math.random() * 4 - 1));
         enemy.hp -= dmg;
-        enemy.hurtTimer = 10;
+        enemy.hurtTimer = hurtCd;
         if (!enemy.isBoss) {
             enemy.vx = knockbackX;
         }
 
         audio.sfxHit();
-        hitStop = 2;
+        if (wpn.special !== 'vacuum') hitStop = 2;
         spawnFloatingText(enemy.x + enemy.w / 2, enemy.y - 4, `${dmg}`, '#ffffff', 1, 35);
         spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, '#f87171', 6, 2);
 
@@ -1582,12 +2234,37 @@
     }
 
     function onEnemyDefeated(enemy) {
-        spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, '#fb923c', 18, 3.2);
+        spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, '#fb923c', 22, 3.5);
         gainExp(enemy.exp);
 
-        // 掉落魂魄概率 (受 LCK 幸运值加成)
-        const dropChance = enemy.soulRate + player.lck * 0.015;
-        if (enemy.soulId && Math.random() < dropChance) {
+        if (enemy.isBoss) {
+            // Boss 100% 掉落专属强力魂魄
+            currentRoom.bossDefeated = true;
+            screenShake = 22;
+            audio.stopBGM();
+            if (enemy.soulId) {
+                soulOrbs.push({
+                    x: enemy.x + enemy.w / 2,
+                    y: enemy.y + enemy.h / 2,
+                    soulId: enemy.soulId,
+                    color: SOULS_DB[enemy.soulId].color,
+                    timer: 0
+                });
+            }
+            if (enemy.isFinalBoss) {
+                setTimeout(() => {
+                    gameState = STATE.VICTORY;
+                    audio.sfxLevelUp();
+                }, 1800);
+            } else {
+                setTimeout(() => audio.startBGM(false), 1200);
+            }
+            return;
+        }
+
+        // 普通怪物魂魄爆率严格设为 12.5% (0.125)，装备贪婪之戒魂提升至 22% (0.22)
+        const baseSoulRate = player.equippedEnchant === 'greed_soul' ? 0.22 : 0.125;
+        if (enemy.soulId && Math.random() < baseSoulRate) {
             soulOrbs.push({
                 x: enemy.x + enemy.w / 2,
                 y: enemy.y + enemy.h / 2,
@@ -1595,18 +2272,21 @@
                 color: SOULS_DB[enemy.soulId].color,
                 timer: 0
             });
-        } else {
-            spawnPickup(enemy.x + 4, enemy.y + 8, Math.random() < 0.6 ? 'heart' : 'gold');
         }
-
-        // 如果击败了最终 Boss 死神
-        if (enemy.isBoss) {
-            screenShake = 20;
-            audio.stopBGM();
-            setTimeout(() => {
-                gameState = STATE.VICTORY;
-                audio.sfxLevelUp();
-            }, 1400);
+        // 武器稀有掉落判定（约 10% 概率掉落未拥有的怪物专属武器）
+        else if (enemy.weaponDrop && !player.ownedWeapons.includes(enemy.weaponDrop) && Math.random() < 0.10) {
+            pickups.push({
+                x: enemy.x + 4, y: enemy.y + 8, w: 14, h: 14,
+                type: 'weapon', weaponId: enemy.weaponDrop,
+                vy: -2.6, life: 600
+            });
+        }
+        // 普通补给品（红心、肉块、金币）
+        else {
+            const roll = Math.random();
+            if (roll < 0.45) spawnPickup(enemy.x + 4, enemy.y + 8, 'heart');
+            else if (roll < 0.75) spawnPickup(enemy.x + 4, enemy.y + 8, 'gold');
+            else if (roll < 0.88) spawnPickup(enemy.x + 4, enemy.y + 8, 'meat');
         }
     }
 
@@ -1627,29 +2307,18 @@
             if (e.type === 'skeleton') {
                 e.facing = distX >= 0 ? 1 : -1;
                 if (e.hurtTimer <= 0) {
-                    if (dist < 180 && dist > 65) {
-                        e.vx = e.facing * 0.85;
-                    } else {
-                        e.vx = 0;
-                    }
-                    // 定期投骨头
-                    if (dist < 200 && e.aiTimer % 110 === 0) {
+                    e.vx = (dist < 180 && dist > 65) ? e.facing * 0.85 : 0;
+                    if (dist < 200 && e.aiTimer % 115 === 0) {
                         enemyProjectiles.push({
-                            type: 'bone',
-                            x: e.x + 6, y: e.y + 6, w: 8, h: 8,
+                            type: 'bone', x: e.x + 6, y: e.y + 6, w: 8, h: 8,
                             vx: e.facing * 2.2, vy: -3.2, gravity: 0.15,
                             dmg: e.atk, life: 100
                         });
                     }
                 }
-                e.vy += 0.25;
-                e.x += e.vx;
-                e.y += e.vy;
-                // 地面碰撞
-                if (e.y + e.h >= 288) {
-                    e.y = 288 - e.h;
-                    e.vy = 0;
-                }
+                e.vy += 0.25; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
             } else if (e.type === 'bat') {
                 e.facing = distX >= 0 ? 1 : -1;
                 if (dist < 220) {
@@ -1658,70 +2327,173 @@
                 } else {
                     e.y = e.baseY + Math.sin(e.aiTimer * 0.06) * 8;
                 }
+
             } else if (e.type === 'axe_armor') {
                 e.facing = distX >= 0 ? 1 : -1;
                 if (e.hurtTimer <= 0) {
-                    if (dist < 220 && dist > 48) {
-                        e.vx = e.facing * 0.65;
-                    } else {
-                        e.vx = 0;
-                    }
+                    e.vx = (dist < 220 && dist > 48) ? e.facing * 0.65 : 0;
                     if (dist < 220 && e.aiTimer % 130 === 0) {
                         enemyProjectiles.push({
-                            type: 'axe',
-                            x: e.x + 6, y: e.y + 8, w: 14, h: 14,
-                            vx: e.facing * 2.8, vy: 0,
-                            dmg: e.atk, life: 120
+                            type: 'axe', x: e.x + 6, y: e.y + 8, w: 14, h: 14,
+                            vx: e.facing * 2.8, vy: 0, dmg: e.atk, life: 120
                         });
                     }
                 }
-                e.vy += 0.25;
-                e.x += e.vx;
-                e.y += e.vy;
-                if (e.y + e.h >= 288) {
-                    e.y = 288 - e.h;
-                    e.vy = 0;
+                e.vy += 0.25; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
+            } else if (e.type === 'medusa') {
+                // 正弦波水平飞行穿透
+                e.x -= 1.65;
+                e.y = e.baseY + Math.sin(e.aiTimer * 0.07) * 26;
+                if (e.x < -30) e.x = currentRoom.width + 20;
+
+            } else if (e.type === 'ghost') {
+                // 穿墙漂浮缓慢追踪主角
+                if (dist < 260) {
+                    e.facing = distX >= 0 ? 1 : -1;
+                    e.x += (distX / dist) * 0.75;
+                    e.y += (distY / dist) * 0.75;
                 }
+
+            } else if (e.type === 'merman') {
+                e.facing = distX >= 0 ? 1 : -1;
+                if (e.aiTimer % 120 === 0 && e.y + e.h >= 286) {
+                    e.vy = -5.2; // 从水中跃起
+                }
+                if (e.aiTimer % 120 === 35 && dist < 240) {
+                    enemyProjectiles.push({
+                        type: 'fireball', x: e.x + 6, y: e.y + 8, w: 8, h: 8,
+                        vx: e.facing * 2.6, vy: 0, dmg: e.atk, life: 110
+                    });
+                }
+                e.vy += 0.24; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
+            } else if (e.type === 'flame_demon') {
+                e.facing = distX >= 0 ? 1 : -1;
+                if (dist < 240 && e.aiTimer % 110 === 0) {
+                    for (let k = -1; k <= 1; k++) {
+                        enemyProjectiles.push({
+                            type: 'fireball', x: e.x + 8, y: e.y + 10, w: 10, h: 10,
+                            vx: e.facing * 2.5, vy: k * 0.8, dmg: e.atk, life: 110
+                        });
+                    }
+                }
+                e.vy += 0.25; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
+            } else if (e.type === 'final_guard') {
+                e.facing = distX >= 0 ? 1 : -1;
+                if (e.hurtTimer <= 0) {
+                    e.vx = (dist < 210 && dist > 36) ? e.facing * 0.75 : 0;
+                }
+                e.vy += 0.25; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
+            // --- BOSS 1: 巨型装甲守卫 ---
+            } else if (e.type === 'boss_great_armor') {
+                e.phase = e.hp < e.maxHp * 0.5 ? 2 : 1;
+                const spd = e.phase === 2 ? 1.5 : 1.0;
+                if (e.state === 'idle') {
+                    e.facing = distX >= 0 ? 1 : -1;
+                    e.vx = e.facing * 0.9 * spd;
+                    if (e.aiTimer % Math.floor(110 / spd) === 0) {
+                        e.state = 'charge';
+                        e.vx = e.facing * 3.8 * spd;
+                        audio.sfxDash();
+                    }
+                } else if (e.state === 'charge') {
+                    if (e.x <= 16 || e.x + e.w >= 464 || e.aiTimer % 45 === 0) {
+                        e.state = 'idle';
+                        screenShake = 8;
+                        // 撞击产生地面震地波
+                        enemyProjectiles.push({
+                            type: 'shockwave', x: e.x + (e.facing === 1 ? e.w : -14), y: 272, w: 14, h: 16,
+                            vx: e.facing * 3.2, vy: 0, dmg: e.atk, life: 110
+                        });
+                    }
+                }
+                e.vy += 0.28; e.x += e.vx; e.y += e.vy;
+                if (e.y + e.h >= 288) { e.y = 288 - e.h; e.vy = 0; }
+
+            // --- BOSS 2: 死神 ---
             } else if (e.type === 'boss_death') {
-                // 死神多阶段悬浮 Boss AI
                 e.facing = distX >= 0 ? 1 : -1;
                 e.phase = e.hp < e.maxHp * 0.5 ? 2 : 1;
-                const speedMult = e.phase === 2 ? 1.45 : 1.0;
+                const spd = e.phase === 2 ? 1.45 : 1.0;
 
-                // 8字形悬浮移动
-                const targetX = 240 + Math.cos(e.aiTimer * 0.025 * speedMult) * 155;
-                const targetY = 145 + Math.sin(e.aiTimer * 0.05 * speedMult) * 58;
-                e.x += (targetX - e.x) * 0.04;
-                e.y += (targetY - e.y) * 0.04;
+                const targetX = 240 + Math.cos(e.aiTimer * 0.025 * spd) * 160;
+                const targetY = 135 + Math.sin(e.aiTimer * 0.05 * spd) * 55;
+                e.x += (targetX - e.x) * 0.045;
+                e.y += (targetY - e.y) * 0.045;
 
-                // 阶段1：召唤追踪小型死神镰刀
-                if (e.aiTimer % Math.floor(85 / speedMult) === 0) {
+                // 阶段1：追踪小死神镰刀
+                if (e.aiTimer % Math.floor(80 / spd) === 0) {
                     const ang = Math.atan2(distY, distX);
                     enemyProjectiles.push({
-                        type: 'scythe',
-                        x: e.x + 12, y: e.y + 18, w: 14, h: 14,
-                        vx: Math.cos(ang) * 2.6 * speedMult,
-                        vy: Math.sin(ang) * 2.6 * speedMult,
+                        type: 'scythe', x: e.x + 12, y: e.y + 18, w: 14, h: 14,
+                        vx: Math.cos(ang) * 2.7 * spd, vy: Math.sin(ang) * 2.7 * spd,
                         dmg: e.atk, life: 150
                     });
                 }
-
-                // 阶段2（半血狂暴）：环形幽冥弹幕
-                if (e.phase === 2 && e.aiTimer % 140 === 0) {
-                    for (let k = 0; k < 6; k++) {
-                        const a = (Math.PI * 2 / 6) * k + e.aiTimer * 0.02;
+                // 阶段2：双镰形态环形弹幕阵
+                if (e.phase === 2 && e.aiTimer % 130 === 0) {
+                    for (let k = 0; k < 8; k++) {
+                        const a = (Math.PI * 2 / 8) * k + e.aiTimer * 0.02;
                         enemyProjectiles.push({
-                            type: 'orb',
-                            x: e.x + 16, y: e.y + 24, w: 10, h: 10,
-                            vx: Math.cos(a) * 2.2,
-                            vy: Math.sin(a) * 2.2,
-                            dmg: e.atk, life: 160
+                            type: 'orb', x: e.x + 16, y: e.y + 24, w: 10, h: 10,
+                            vx: Math.cos(a) * 2.3, vy: Math.sin(a) * 2.3,
+                            dmg: e.atk, life: 165
                         });
+                    }
+                }
+
+            // --- BOSS 3: 混沌伯爵·德古拉幻影 ---
+            } else if (e.type === 'boss_dracula') {
+                e.facing = distX >= 0 ? 1 : -1;
+                e.phase = e.hp < e.maxHp * 0.5 ? 2 : 1;
+
+                if (e.phase === 1) {
+                    // 一阶段：定期瞬移并释放三向地狱火球或暗影蝙蝠群
+                    if (e.aiTimer % 120 === 0) {
+                        spawnParticles(e.x + 16, e.y + 28, '#dc2626', 16, 2.5);
+                        e.x = player.x > 240 ? 64 : 380;
+                        e.y = 230;
+                        spawnParticles(e.x + 16, e.y + 28, '#dc2626', 16, 2.5);
+
+                        for (let k = -1; k <= 1; k++) {
+                            enemyProjectiles.push({
+                                type: 'fireball', x: e.x + 12, y: e.y + 16, w: 12, h: 12,
+                                vx: e.facing * 3.1, vy: k * 0.9, dmg: e.atk, life: 130
+                            });
+                        }
+                    }
+                } else {
+                    // 二阶段：变身恶魔形态悬浮，召唤陨石坠落与猩红激光柱
+                    const tx = 240 + Math.sin(e.aiTimer * 0.03) * 140;
+                    const ty = 110 + Math.cos(e.aiTimer * 0.04) * 30;
+                    e.x += (tx - e.x) * 0.05;
+                    e.y += (ty - e.y) * 0.05;
+
+                    if (e.aiTimer % 65 === 0) {
+                        // 陨石坠落
+                        enemyProjectiles.push({
+                            type: 'meteor', x: player.x + (Math.random() - 0.5) * 90, y: 10, w: 16, h: 16,
+                            vx: 0, vy: 3.6, dmg: e.atk, life: 100
+                        });
+                    }
+                    if (e.aiTimer % 140 === 0) {
+                        // 猩红激光柱
+                        enemyProjectiles.push({
+                            type: 'laser', x: e.x + 8, y: e.y + 40, w: 20, h: 240,
+                            vx: 0, vy: 0, dmg: e.atk + 8, life: 28, pierce: true
+                        });
+                        screenShake = 10;
                     }
                 }
             }
 
-            // 身体碰撞玩家
             if (rectOverlap(player, e)) {
                 takeDamage(e.atk);
             }
@@ -1730,19 +2502,24 @@
 
     function takeDamage(rawDmg) {
         if (player.invulnTimer > 0) return;
-        const dmg = Math.max(1, rawDmg - Math.floor(player.con * 0.6));
+        const def = getPlayerDefense();
+        const dmg = Math.max(1, rawDmg - Math.floor(def * 0.55));
         player.hp = Math.max(0, player.hp - dmg);
-        player.invulnTimer = 55;
-        player.vy = -3.0;
-        player.vx = -player.facing * 2.4;
+
+        // 装备巨魔之体黄魂时受击硬直与击退减半
+        const knockMult = player.equippedEnchant === 'great_armor_def' ? 0.5 : 1.0;
+        player.invulnTimer = player.equippedEnchant === 'great_armor_def' ? 65 : 50;
+        player.vy = -2.8 * knockMult;
+        player.vx = -player.facing * 2.2 * knockMult;
 
         audio.sfxHurt();
-        screenShake = 8;
+        screenShake = 7;
         spawnFloatingText(player.x + 7, player.y - 6, `-${dmg}`, '#ef4444', 1.1, 45);
         spawnParticles(player.x + 7, player.y + 15, '#ef4444', 10, 2.5);
 
         if (player.hp <= 0) {
             audio.stopBGM();
+            gameOverSelection = getSaveData() ? 0 : 1;
             gameState = STATE.GAMEOVER;
         }
     }
@@ -1750,14 +2527,11 @@
     function spawnPickup(x, y, type) {
         pickups.push({
             x, y, w: 10, h: 10,
-            type,
-            vy: -2.2,
-            life: 480
+            type, vy: -2.2, life: 540
         });
     }
 
     function updatePickupsAndSouls() {
-        // 掉落物（红心MP、金币、药水HP）
         for (let i = pickups.length - 1; i >= 0; i--) {
             const item = pickups[i];
             item.life--;
@@ -1770,14 +2544,26 @@
 
             if (rectOverlap(player, item)) {
                 if (item.type === 'heart') {
-                    player.mp = Math.min(player.maxMp, player.mp + 15);
-                    spawnFloatingText(item.x, item.y - 6, '+15 MP', '#60a5fa', 0.9, 30);
+                    player.mp = Math.min(player.maxMp, player.mp + 18);
+                    spawnFloatingText(item.x, item.y - 6, '+18 MP', '#60a5fa', 0.9, 30);
                 } else if (item.type === 'potion') {
-                    player.hp = Math.min(player.maxHp, player.hp + 40);
-                    spawnFloatingText(item.x, item.y - 6, '+40 HP', '#4ade80', 0.9, 30);
+                    player.mp = Math.min(player.maxMp, player.mp + 50);
+                    spawnFloatingText(item.x, item.y - 6, '+50 MP', '#38bdf8', 0.9, 35);
+                } else if (item.type === 'meat') {
+                    player.hp = Math.min(player.maxHp, player.hp + 60);
+                    spawnFloatingText(item.x, item.y - 6, '+60 HP', '#4ade80', 0.95, 35);
                 } else if (item.type === 'gold') {
-                    player.gold += 25;
-                    spawnFloatingText(item.x, item.y - 6, '+25 G', '#fde047', 0.9, 30);
+                    player.gold += 30;
+                    spawnFloatingText(item.x, item.y - 6, '+30 G', '#fde047', 0.9, 30);
+                } else if (item.type === 'weapon') {
+                    if (!player.ownedWeapons.includes(item.weaponId)) {
+                        player.ownedWeapons.push(item.weaponId);
+                        player.equippedWeaponId = item.weaponId;
+                    }
+                    const wName = WEAPONS_DB[item.weaponId].name;
+                    audio.sfxLevelUp();
+                    flashScreen = 12;
+                    spawnFloatingText(item.x, item.y - 14, `GET: ${wName}!`, '#67e8f9', 1.1, 80);
                 }
                 audio.playTone(780, 0.08, 'sine', 0.06, 1100);
                 pickups.splice(i, 1);
@@ -1786,7 +2572,6 @@
             if (item.life <= 0) pickups.splice(i, 1);
         }
 
-        // 发光魂魄光球自动飞向主角（《晓月圆舞曲》标志性吸魂演出）
         for (let i = soulOrbs.length - 1; i >= 0; i--) {
             const orb = soulOrbs[i];
             orb.timer++;
@@ -1838,23 +2623,16 @@
     }
 
     function checkRoomTransitions() {
-        // 左出口
         if (player.x <= 4 && currentRoom.exits.left) {
             const ex = currentRoom.exits.left;
             loadRoom(ex.toRoom, ex.spawnX, ex.spawnY);
-        }
-        // 右出口
-        else if (player.x + player.w >= currentRoom.width - 4 && currentRoom.exits.right) {
+        } else if (player.x + player.w >= currentRoom.width - 4 && currentRoom.exits.right) {
             const ex = currentRoom.exits.right;
             loadRoom(ex.toRoom, ex.spawnX, ex.spawnY);
-        }
-        // 顶部出口（礼拜堂 -> 祈祷存档室）
-        else if (player.y <= 12 && currentRoom.exits.top) {
+        } else if (player.y <= 10 && currentRoom.exits.top) {
             const ex = currentRoom.exits.top;
             loadRoom(ex.toRoom, ex.spawnX, ex.spawnY);
-        }
-        // 底部出口（祈祷存档室 -> 礼拜堂）
-        else if (player.y + player.h >= currentRoom.height - 6 && currentRoom.exits.bottom) {
+        } else if (player.y + player.h >= currentRoom.height - 6 && currentRoom.exits.bottom) {
             const ex = currentRoom.exits.bottom;
             loadRoom(ex.toRoom, ex.spawnX, ex.spawnY);
         }
@@ -1868,34 +2646,42 @@
     }
 
     function resetGame() {
+        playTimeFrames = 0;
         player.level = 1;
         player.exp = 0;
-        player.nextExp = 50;
-        player.maxHp = 120;
-        player.hp = 120;
-        player.maxMp = 80;
-        player.mp = 80;
-        player.str = 10;
-        player.con = 8;
-        player.int = 10;
-        player.lck = 8;
+        player.nextExp = 45;
+        player.maxHp = 150;
+        player.hp = 150;
+        player.maxMp = 100;
+        player.mp = 100;
+        player.str = 12;
+        player.con = 10;
+        player.int = 12;
+        player.lck = 10;
         player.gold = 0;
+        player.ownedWeapons = ['short_sword', 'rapier'];
+        player.equippedWeaponId = 'short_sword';
+        player.ownedSouls = ['skeleton', 'bat_familiar', 'double_jump'];
+        player.equippedBullet = 'skeleton';
+        player.equippedGuardian = 'bat_familiar';
+        player.equippedEnchant = 'double_jump';
         player.invulnTimer = 0;
-        ROOMS.forEach(r => r.explored = (r.id === 0));
+        ROOMS.forEach(r => {
+            r.explored = (r.id === 0);
+            if (r.isBossRoom) r.bossDefeated = false;
+            if (r.secretWall) r.secretWall.broken = false;
+        });
         loadRoom(0, 64, 240);
     }
 
     // ------------------------------------------------------------------------
-    // 10. GBA 复古像素艺术渲染引擎 (Render Loop)
+    // 10. GBA 像素艺术渲染引擎
     // ------------------------------------------------------------------------
     function draw() {
         ctx.save();
 
-        // 震屏偏移
         if (screenShake > 0) {
-            const sx = (Math.random() - 0.5) * screenShake;
-            const sy = (Math.random() - 0.5) * screenShake;
-            ctx.translate(Math.round(sx), Math.round(sy));
+            ctx.translate(Math.round((Math.random() - 0.5) * screenShake), Math.round((Math.random() - 0.5) * screenShake));
         }
 
         if (gameState === STATE.TITLE) {
@@ -1904,54 +2690,50 @@
             return;
         }
 
-        // 1. 绘制哥特城堡远景与视差背景
         drawCastleBackground();
 
-        // 世界坐标系平移
         ctx.save();
         ctx.translate(-Math.round(cameraX), 0);
 
-        // 2. 绘制平台与建筑砖石
         drawPlatforms();
 
-        // 3. 绘制存档室旋转红色八面体
         if (currentRoom.isSaveRoom) {
             drawSaveOctahedron(240, 240);
         }
 
-        // 4. 绘制摇曳的烛台
         drawCandles();
-
-        // 5. 绘制掉落物与吸魂光球
         drawPickupsAndSouls();
-
-        // 6. 绘制怪物与Boss
         drawEnemies();
-
-        // 7. 绘制主角（银发白衣少年，类似来须苍真）与残影、武器刀光
         drawPlayer();
-
-        // 8. 绘制飞行道具与弹幕
         drawProjectiles();
-
-        // 9. 绘制粒子与飘字
         drawParticlesAndTexts();
+
+        // 地下水道水面波纹特效
+        if (currentRoom.hasWater) {
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.25)';
+            ctx.fillRect(0, 268, currentRoom.width, 20);
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+            for (let wx = 0; wx < currentRoom.width; wx += 16) {
+                const wy = 268 + Math.sin(frameCount * 0.1 + wx * 0.1) * 1.5;
+                ctx.fillRect(wx, wy, 10, 2);
+            }
+        }
 
         ctx.restore();
 
-        // 10. 绘制经典《晓月圆舞曲》HUD（左上角状态+右下/右上小地图）
         drawHUD();
 
-        // 11. 吸魂横幅与全屏闪光特效
         if (soulBannerTimer > 0) {
             drawSoulAcquiredBanner();
+        }
+        if (saveBannerTimer > 0) {
+            drawGameSavedBanner();
         }
         if (flashScreen > 0) {
             ctx.fillStyle = `rgba(255, 255, 255, ${flashScreen / 22})`;
             ctx.fillRect(0, 0, NATIVE_W, NATIVE_H);
         }
 
-        // 12. 覆盖层界面（魂魄装备菜单、大地图、Game Over、通关）
         if (gameState === STATE.MENU) {
             drawSoulEquipMenu();
         } else if (gameState === STATE.MAP) {
@@ -1966,7 +2748,6 @@
     }
 
     function drawTitleScreen() {
-        // 深邃哥特紫黑夜空渐变
         const grad = ctx.createLinearGradient(0, 0, 0, NATIVE_H);
         grad.addColorStop(0, '#090514');
         grad.addColorStop(0.55, '#1e1136');
@@ -1974,7 +2755,6 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, NATIVE_W, NATIVE_H);
 
-        // 血色满月
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
         ctx.arc(355, 86, 42, 0, Math.PI * 2);
@@ -1984,7 +2764,6 @@
         ctx.arc(355, 86, 56, 0, Math.PI * 2);
         ctx.fill();
 
-        // 远景恶魔城尖塔剪影
         ctx.fillStyle = '#0f0a1e';
         ctx.fillRect(40, 140, 35, 180);
         ctx.beginPath(); ctx.moveTo(40, 140); ctx.lineTo(57, 95); ctx.lineTo(75, 140); ctx.fill();
@@ -1994,103 +2773,116 @@
         ctx.fillRect(310, 130, 45, 190);
         ctx.beginPath(); ctx.moveTo(310, 130); ctx.lineTo(332, 78); ctx.lineTo(355, 130); ctx.fill();
 
-        // 标题文字（带有经典恶魔城红金浮雕阴影）
         ctx.textAlign = 'center';
         ctx.font = 'bold 28px serif';
         ctx.fillStyle = '#450a0a';
-        ctx.fillText('CASTLEVANIA', NATIVE_W / 2 + 2, 112);
+        ctx.fillText('CASTLEVANIA', NATIVE_W / 2 + 2, 92);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText('CASTLEVANIA', NATIVE_W / 2, 110);
+        ctx.fillText('CASTLEVANIA', NATIVE_W / 2, 90);
 
         ctx.font = 'bold 16px monospace';
         ctx.fillStyle = '#c084fc';
-        ctx.fillText('~ NOCTURNE OF ECLIPSE ~', NATIVE_W / 2, 136);
+        ctx.fillText('~ NOCTURNE OF ECLIPSE ~', NATIVE_W / 2, 114);
 
         ctx.font = 'bold 18px sans-serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('恶 魔 城 ： 月 影 轮 舞', NATIVE_W / 2, 168);
+        ctx.fillText('恶 魔 城 ： 月 影 轮 舞', NATIVE_W / 2, 144);
 
-        // 闪烁 PRESS START
-        if (Math.floor(frameCount / 25) % 2 === 0) {
-            ctx.font = 'bold 14px monospace';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText('PRESS START  [ ENTER / SPACE ]', NATIVE_W / 2, 232);
+        const saveData = getSaveData();
+        if (saveData) {
+            // 存档信息卡片
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(105, 160, 270, 34);
+            ctx.strokeStyle = '#60a5fa';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(105, 160, 270, 34);
+            ctx.font = '10px sans-serif';
+            ctx.fillStyle = '#93c5fd';
+            ctx.fillText(`存档记录: ${saveData.roomName}  |  LV.${saveData.player.level}`, NATIVE_W / 2, 174);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillText(`地图探索度: ${saveData.coverage}%  |  游戏时间: ${formatPlayTime(saveData.playTimeFrames || 0)}`, NATIVE_W / 2, 188);
+
+            // CONTINUE 与 NEW GAME 选项
+            ctx.font = 'bold 13px monospace';
+            const sel0 = titleMenuSelection === 0;
+            ctx.fillStyle = sel0 ? '#fde047' : '#94a3b8';
+            ctx.fillText(sel0 ? '▶ CONTINUE (读取存档) ◀' : 'CONTINUE (读取存档)', NATIVE_W / 2, 218);
+
+            const sel1 = titleMenuSelection === 1;
+            ctx.fillStyle = sel1 ? '#fde047' : '#94a3b8';
+            ctx.fillText(sel1 ? '▶ NEW GAME (新游戏) ◀' : 'NEW GAME (新游戏)', NATIVE_W / 2, 240);
+        } else {
+            if (Math.floor(frameCount / 25) % 2 === 0) {
+                ctx.font = 'bold 14px monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText('▶ NEW GAME  [ ENTER / SPACE ] ◀', NATIVE_W / 2, 212);
+            }
         }
 
         ctx.font = '11px monospace';
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('TACTICAL SOUL SYSTEM  •  GBA PIXEL EDITION', NATIVE_W / 2, 286);
+        ctx.fillText('12 ROOMS • 3 BOSSES • 8 WEAPONS • 12 TACTICAL SOULS', NATIVE_W / 2, 286);
         ctx.textAlign = 'left';
     }
 
     function drawCastleBackground() {
         const theme = currentRoom.bgTheme;
-
-        // 天空/室内主色调
         const bgGrad = ctx.createLinearGradient(0, 0, 0, NATIVE_H);
-        if (theme === 'chapel') {
-            bgGrad.addColorStop(0, '#130c2e');
-            bgGrad.addColorStop(1, '#26174a');
-        } else if (theme === 'clocktower') {
-            bgGrad.addColorStop(0, '#1a120b');
-            bgGrad.addColorStop(1, '#2e1f14');
-        } else if (theme === 'boss') {
-            bgGrad.addColorStop(0, '#24070e');
-            bgGrad.addColorStop(1, '#120408');
-        } else if (theme === 'save') {
-            bgGrad.addColorStop(0, '#0c192c');
-            bgGrad.addColorStop(1, '#172554');
-        } else {
-            bgGrad.addColorStop(0, '#0b1021');
-            bgGrad.addColorStop(1, '#1c2440');
-        }
+
+        const palettes = {
+            entrance: ['#0b1021', '#1c2440'],
+            corridor: ['#240b18', '#3d1226'],
+            chapel: ['#130c2e', '#26174a'],
+            library: ['#1c140d', '#332418'],
+            reservoir: ['#061e26', '#0c3645'],
+            save: ['#0c192c', '#172554'],
+            clocktower: ['#1a120b', '#2e1f14'],
+            lab: ['#0b2117', '#133827'],
+            arena: ['#260e0e', '#401717'],
+            keep: ['#111827', '#1f2937'],
+            throne: ['#24070e', '#0f0306']
+        };
+        const pal = palettes[theme] || palettes.entrance;
+        bgGrad.addColorStop(0, pal[0]);
+        bgGrad.addColorStop(1, pal[1]);
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, NATIVE_W, NATIVE_H);
 
-        // 视差明月（走廊与Boss房可见）
-        if (theme === 'corridor' || theme === 'boss') {
+        if (theme === 'entrance' || theme === 'throne' || theme === 'keep') {
             const moonX = 360 - cameraX * 0.1;
-            ctx.fillStyle = theme === 'boss' ? '#ef4444' : '#fef9c3';
+            ctx.fillStyle = theme === 'throne' ? '#ef4444' : '#fef9c3';
             ctx.beginPath();
             ctx.arc(moonX, 74, 30, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // 重复哥特拱窗、彩绘玻璃与石柱装饰
         const parallaxX = -(cameraX * 0.45) % 160;
         for (let x = parallaxX - 160; x < NATIVE_W + 160; x += 160) {
-            // 石柱
             ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
             ctx.fillRect(x + 12, 32, 24, 256);
-            ctx.fillStyle = 'rgba(71, 85, 105, 0.25)';
-            ctx.fillRect(x + 16, 32, 4, 256);
 
-            // 哥特尖拱窗
-            ctx.fillStyle = theme === 'chapel' ? 'rgba(99, 102, 241, 0.28)' : 'rgba(30, 41, 59, 0.5)';
-            ctx.beginPath();
-            ctx.moveTo(x + 62, 190);
-            ctx.lineTo(x + 62, 95);
-            ctx.quadraticCurveTo(x + 90, 58, x + 118, 95);
-            ctx.lineTo(x + 118, 190);
-            ctx.closePath();
-            ctx.fill();
-
-            // 礼拜堂彩绘玻璃花纹
-            if (theme === 'chapel') {
-                ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+            if (theme === 'library') {
+                // 藏书阁书架背景
+                ctx.fillStyle = 'rgba(69, 26, 3, 0.45)';
+                ctx.fillRect(x + 48, 80, 96, 208);
+                ctx.fillStyle = 'rgba(180, 83, 9, 0.35)';
+                for (let sy = 96; sy < 280; sy += 28) {
+                    ctx.fillRect(x + 52, sy, 88, 4);
+                }
+            } else {
+                // 哥特拱窗
+                ctx.fillStyle = theme === 'chapel' ? 'rgba(99, 102, 241, 0.28)' : 'rgba(30, 41, 59, 0.45)';
                 ctx.beginPath();
-                ctx.moveTo(x + 90, 74);
-                ctx.lineTo(x + 90, 190);
-                ctx.moveTo(x + 62, 135);
-                ctx.lineTo(x + 118, 135);
-                ctx.stroke();
+                ctx.moveTo(x + 62, 190);
+                ctx.lineTo(x + 62, 95);
+                ctx.quadraticCurveTo(x + 90, 58, x + 118, 95);
+                ctx.lineTo(x + 118, 190);
+                ctx.closePath();
+                ctx.fill();
             }
 
-            // 钟楼巨大齿轮背景
             if (theme === 'clocktower') {
-                ctx.strokeStyle = 'rgba(217, 119, 6, 0.22)';
+                ctx.strokeStyle = 'rgba(217, 119, 6, 0.25)';
                 ctx.lineWidth = 4;
                 ctx.beginPath();
                 ctx.arc(x + 90, 130, 36, 0, Math.PI * 2);
@@ -2102,13 +2894,11 @@
     function drawPlatforms() {
         for (const p of currentRoom.platforms) {
             if (p.type === 'solid') {
-                // 石砖地面
                 ctx.fillStyle = '#1e293b';
                 ctx.fillRect(p.x, p.y, p.w, p.h);
                 ctx.fillStyle = '#334155';
                 ctx.fillRect(p.x, p.y, p.w, 4);
 
-                // 像素砖块纹理
                 ctx.strokeStyle = '#0f172a';
                 ctx.lineWidth = 1;
                 for (let bx = p.x; bx < p.x + p.w; bx += 16) {
@@ -2116,64 +2906,69 @@
                     ctx.strokeRect(bx + 8, p.y + 18, 16, 14);
                 }
             } else {
-                // 悬空木石浮台
-                ctx.fillStyle = '#475569';
+                // 单向木板平台（区别于实心砖石，视觉清晰）
+                ctx.fillStyle = '#78350f';
                 ctx.fillRect(p.x, p.y, p.w, p.h);
-                ctx.fillStyle = '#94a3b8';
+                ctx.fillStyle = '#d97706';
                 ctx.fillRect(p.x, p.y, p.w, 3);
-                ctx.fillStyle = '#1e293b';
-                ctx.fillRect(p.x + 2, p.y + p.h - 3, p.w - 4, 3);
+                ctx.fillStyle = '#451a03';
+                for (let px = p.x + 8; px < p.x + p.w; px += 16) {
+                    ctx.fillRect(px, p.y, 2, p.h);
+                }
             }
         }
 
-        // 绘制房间左右出口光门提示
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        // 绘制可击破的隐藏裂纹墙
+        if (currentRoom.secretWall && !currentRoom.secretWall.broken) {
+            const sw = currentRoom.secretWall;
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
+            ctx.strokeStyle = '#0f172a';
+            ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+            // 裂纹提示线条
+            ctx.strokeStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.moveTo(sw.x + 6, sw.y + 20);
+            ctx.lineTo(sw.x + 14, sw.y + 42);
+            ctx.lineTo(sw.x + 8, sw.y + 68);
+            ctx.stroke();
+        }
+
+        // 出口光门提示
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
         if (currentRoom.exits.left) ctx.fillRect(0, 224, 8, 64);
         if (currentRoom.exits.right) ctx.fillRect(currentRoom.width - 8, 224, 8, 64);
-        if (currentRoom.exits.top) ctx.fillRect(464, 0, 32, 12);
+        if (currentRoom.exits.top) ctx.fillRect(currentRoom.id === 3 ? 156 : (currentRoom.id === 6 ? 736 : 72), 0, 48, 10);
     }
 
     function drawSaveOctahedron(cx, cy) {
-        // 经典恶魔城旋转红色八面体存档点
         const angle = frameCount * 0.05;
         const w = Math.abs(Math.cos(angle)) * 14 + 4;
         const h = 22;
 
-        // 光晕
         ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
         ctx.beginPath();
         ctx.arc(cx, cy, 26 + Math.sin(frameCount * 0.1) * 3, 0, Math.PI * 2);
         ctx.fill();
 
-        // 上半菱形
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.moveTo(cx, cy - h);
-        ctx.lineTo(cx + w, cy);
-        ctx.lineTo(cx - w, cy);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(cx, cy - h); ctx.lineTo(cx + w, cy); ctx.lineTo(cx - w, cy);
+        ctx.closePath(); ctx.fill();
 
-        // 下半菱形
         ctx.fillStyle = '#991b1b';
         ctx.beginPath();
-        ctx.moveTo(cx, cy + h);
-        ctx.lineTo(cx + w, cy);
-        ctx.lineTo(cx - w, cy);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(cx, cy + h); ctx.lineTo(cx + w, cy); ctx.lineTo(cx - w, cy);
+        ctx.closePath(); ctx.fill();
 
-        // 高光边线
         ctx.strokeStyle = '#fca5a5';
-        ctx.lineWidth = 1;
         ctx.stroke();
 
-        // 靠近提示按上键存档
         if (Math.hypot((player.x + 7) - cx, (player.y + 15) - cy) < 34) {
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 10px monospace';
+            ctx.font = 'bold 10px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('PRESS [↑] TO SAVE', cx, cy - 30);
+            ctx.fillText('按 [↑] 或触碰保存进度', cx, cy - 30);
             ctx.textAlign = 'left';
         }
     }
@@ -2181,13 +2976,9 @@
     function drawCandles() {
         for (const c of activeCandles) {
             if (c.broken) continue;
-            // 金属烛台底座
             ctx.fillStyle = '#94a3b8';
             ctx.fillRect(c.x + 4, c.y + 10, 4, 10);
             ctx.fillRect(c.x + 2, c.y + 18, 8, 2);
-            ctx.fillRect(c.x + 2, c.y + 10, 8, 2);
-
-            // 动态摇曳火焰
             const flicker = Math.sin(frameCount * 0.3 + c.x) * 1.5;
             ctx.fillStyle = '#f97316';
             ctx.beginPath();
@@ -2203,30 +2994,40 @@
     function drawPickupsAndSouls() {
         for (const item of pickups) {
             if (item.type === 'heart') {
-                // 经典红心
                 ctx.fillStyle = '#f43f5e';
                 ctx.fillRect(item.x + 1, item.y + 2, 8, 5);
                 ctx.fillRect(item.x + 2, item.y + 1, 2, 7);
                 ctx.fillRect(item.x + 6, item.y + 1, 2, 7);
                 ctx.fillRect(item.x + 4, item.y + 7, 2, 2);
             } else if (item.type === 'potion') {
-                // 蓝色/绿色回复药瓶
-                ctx.fillStyle = '#22c55e';
+                ctx.fillStyle = '#38bdf8';
                 ctx.fillRect(item.x + 2, item.y + 3, 6, 7);
                 ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(item.x + 3, item.y + 1, 4, 2);
+            } else if (item.type === 'meat') {
+                // 经典恶魔城墙壁烤肉
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(item.x + 2, item.y + 2, 8, 6);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(item.x, item.y + 4, 12, 2);
             } else if (item.type === 'gold') {
-                // 金币袋
                 ctx.fillStyle = '#eab308';
                 ctx.beginPath();
                 ctx.arc(item.x + 5, item.y + 6, 4.5, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#fef08a';
-                ctx.fillRect(item.x + 4, item.y + 4, 2, 2);
+            } else if (item.type === 'weapon') {
+                // 发光神兵掉落宝剑图标
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+                ctx.beginPath();
+                ctx.arc(item.x + 7, item.y + 7, 11 + Math.sin(frameCount * 0.2) * 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#67e8f9';
+                ctx.fillRect(item.x + 6, item.y, 2, 12);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(item.x + 3, item.y + 9, 8, 2);
             }
         }
 
-        // 绘制发光魂魄光球
         for (const orb of soulOrbs) {
             const pulse = 6 + Math.sin(frameCount * 0.35) * 2.5;
             ctx.fillStyle = orb.color;
@@ -2234,12 +3035,10 @@
             ctx.beginPath();
             ctx.arc(orb.x, orb.y, pulse + 4, 0, Math.PI * 2);
             ctx.fill();
-
             ctx.globalAlpha = 1;
             ctx.beginPath();
             ctx.arc(orb.x, orb.y, pulse * 0.65, 0, Math.PI * 2);
             ctx.fill();
-
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.arc(orb.x, orb.y, 2.5, 0, Math.PI * 2);
@@ -2256,57 +3055,84 @@
             }
 
             if (e.type === 'skeleton') {
-                // 像素骷髅兵
                 ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(e.x + 4, e.y + 2, 8, 8); // 头骨
+                ctx.fillRect(e.x + 4, e.y + 2, 8, 8);
                 ctx.fillStyle = '#0f172a';
-                ctx.fillRect(e.x + (e.facing === 1 ? 8 : 5), e.y + 5, 2, 2); // 眼窝
+                ctx.fillRect(e.x + (e.facing === 1 ? 8 : 5), e.y + 5, 2, 2);
                 ctx.fillStyle = '#cbd5e1';
-                ctx.fillRect(e.x + 5, e.y + 11, 6, 10); // 肋骨躯干
-                const walk = Math.sin(frameCount * 0.2) * 2;
-                ctx.fillRect(e.x + 4, e.y + 21, 3, 11 + walk); // 腿
-                ctx.fillRect(e.x + 9, e.y + 21, 3, 11 - walk);
+                ctx.fillRect(e.x + 5, e.y + 11, 6, 10);
+                ctx.fillRect(e.x + 4, e.y + 21, 3, 11);
+                ctx.fillRect(e.x + 9, e.y + 21, 3, 11);
             } else if (e.type === 'bat') {
-                // 吸血蝙蝠
                 const wingY = Math.sin(frameCount * 0.45) * 5;
                 ctx.fillStyle = '#581c87';
-                ctx.fillRect(e.x + 6, e.y + 4, 6, 7); // 身体
+                ctx.fillRect(e.x + 6, e.y + 4, 6, 7);
                 ctx.fillStyle = '#ef4444';
-                ctx.fillRect(e.x + 7, e.y + 6, 1.5, 1.5); // 红眼
+                ctx.fillRect(e.x + 7, e.y + 6, 1.5, 1.5);
                 ctx.fillRect(e.x + 10, e.y + 6, 1.5, 1.5);
-                // 翅膀
                 ctx.fillStyle = '#3b0764';
                 ctx.beginPath();
-                ctx.moveTo(e.x + 6, e.y + 6);
-                ctx.lineTo(e.x - 2, e.y + 2 + wingY);
-                ctx.lineTo(e.x + 3, e.y + 11);
-                ctx.moveTo(e.x + 12, e.y + 6);
-                ctx.lineTo(e.x + 20, e.y + 2 + wingY);
-                ctx.lineTo(e.x + 15, e.y + 11);
+                ctx.moveTo(e.x + 6, e.y + 6); ctx.lineTo(e.x - 2, e.y + 2 + wingY); ctx.lineTo(e.x + 3, e.y + 11);
+                ctx.moveTo(e.x + 12, e.y + 6); ctx.lineTo(e.x + 20, e.y + 2 + wingY); ctx.lineTo(e.x + 15, e.y + 11);
                 ctx.fill();
-            } else if (e.type === 'axe_armor') {
-                // 重装斧骑士
-                ctx.fillStyle = '#475569';
-                ctx.fillRect(e.x + 3, e.y + 2, 16, 24); // 重甲
-                ctx.fillStyle = '#94a3b8';
-                ctx.fillRect(e.x + 5, e.y + 4, 12, 8); // 头盔
+            } else if (e.type === 'axe_armor' || e.type === 'final_guard') {
+                const isGuard = e.type === 'final_guard';
+                ctx.fillStyle = isGuard ? '#1e1b4b' : '#475569';
+                ctx.fillRect(e.x + 3, e.y + 2, e.w - 6, e.h - 10);
+                ctx.fillStyle = isGuard ? '#fde047' : '#94a3b8';
+                ctx.fillRect(e.x + 5, e.y + 4, e.w - 10, 8);
                 ctx.fillStyle = '#ef4444';
-                ctx.fillRect(e.x + (e.facing === 1 ? 12 : 6), e.y + 7, 4, 2); // 眼缝
-                ctx.fillStyle = '#334155';
-                ctx.fillRect(e.x + 4, e.y + 26, 5, 10);
-                ctx.fillRect(e.x + 13, e.y + 26, 5, 10);
-                // 手持巨斧
+                ctx.fillRect(e.x + (e.facing === 1 ? e.w - 10 : 6), e.y + 7, 4, 2);
                 ctx.fillStyle = '#cbd5e1';
-                const axeX = e.facing === 1 ? e.x + 18 : e.x - 6;
-                ctx.fillRect(axeX, e.y + 4, 4, 22);
-                ctx.fillStyle = '#e2e8f0';
+                const wpnX = e.facing === 1 ? e.x + e.w - 2 : e.x - 6;
+                ctx.fillRect(wpnX, e.y + 4, 5, e.h - 10);
+            } else if (e.type === 'medusa') {
+                ctx.fillStyle = '#15803d';
                 ctx.beginPath();
-                ctx.arc(axeX + 2, e.y + 6, 7, 0, Math.PI * 2);
+                ctx.arc(e.x + 9, e.y + 9, 8, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(e.x + 5, e.y + 7, 2, 2);
+                ctx.fillRect(e.x + 11, e.y + 7, 2, 2);
+            } else if (e.type === 'ghost') {
+                ctx.fillStyle = 'rgba(147, 197, 253, 0.72)';
+                ctx.beginPath();
+                ctx.arc(e.x + 8, e.y + 9, 8, Math.PI, 0);
+                ctx.lineTo(e.x + 16, e.y + 22);
+                ctx.lineTo(e.x, e.y + 22);
+                ctx.fill();
+                ctx.fillStyle = '#1e3a8a';
+                ctx.fillRect(e.x + 5, e.y + 8, 2, 3);
+                ctx.fillRect(e.x + 10, e.y + 8, 2, 3);
+            } else if (e.type === 'merman') {
+                ctx.fillStyle = '#0d9488';
+                ctx.fillRect(e.x + 3, e.y + 2, 12, 24);
+                ctx.fillStyle = '#5eead4';
+                ctx.fillRect(e.x + 5, e.y + 4, 8, 7);
+                ctx.fillStyle = '#0f766e';
+                ctx.fillRect(e.x + 4, e.y + 26, 4, 6);
+                ctx.fillRect(e.x + 10, e.y + 26, 4, 6);
+            } else if (e.type === 'flame_demon') {
+                ctx.fillStyle = '#b91c1c';
+                ctx.fillRect(e.x + 4, e.y + 4, 14, 26);
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.moveTo(e.x + 4, e.y + 10); ctx.lineTo(e.x - 6, e.y + 2); ctx.lineTo(e.x + 4, e.y + 20);
+                ctx.moveTo(e.x + 18, e.y + 10); ctx.lineTo(e.x + 28, e.y + 2); ctx.lineTo(e.x + 18, e.y + 20);
+                ctx.fill();
+            } else if (e.type === 'boss_great_armor') {
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(e.x + 4, e.y + 6, 34, 48);
+                ctx.fillStyle = e.phase === 2 ? '#ef4444' : '#cbd5e1';
+                ctx.fillRect(e.x + 10, e.y + 2, 22, 14);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(e.x + (e.facing === 1 ? 24 : 12), e.y + 8, 6, 3);
+                // 巨型大剑
+                ctx.fillStyle = '#e2e8f0';
+                const sx = e.facing === 1 ? e.x + 36 : e.x - 14;
+                ctx.fillRect(sx, e.y + 10, 14, 46);
             } else if (e.type === 'boss_death') {
-                // 暗影死神 Boss
-                // 破败暗紫斗篷
-                ctx.fillStyle = '#3b0764';
+                ctx.fillStyle = e.phase === 2 ? '#581c87' : '#3b0764';
                 ctx.beginPath();
                 ctx.moveTo(e.x + 18, e.y + 8);
                 ctx.lineTo(e.x + 36, e.y + 54);
@@ -2315,25 +3141,40 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 死神骷髅面具与红眼
                 ctx.fillStyle = '#f8fafc';
                 ctx.fillRect(e.x + 12, e.y + 6, 12, 12);
                 ctx.fillStyle = '#ef4444';
                 ctx.fillRect(e.x + 14, e.y + 10, 3, 2);
                 ctx.fillRect(e.x + 19, e.y + 10, 3, 2);
 
-                // 巨大死神镰刀
-                ctx.strokeStyle = '#94a3b8';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(e.x + (e.facing === 1 ? 28 : 8), e.y + 4);
-                ctx.lineTo(e.x + (e.facing === 1 ? 24 : 12), e.y + 52);
-                ctx.stroke();
-
                 ctx.fillStyle = '#e2e8f0';
                 ctx.beginPath();
                 ctx.arc(e.x + (e.facing === 1 ? 28 : 8), e.y + 10, 14, Math.PI, Math.PI * 1.85);
                 ctx.fill();
+            } else if (e.type === 'boss_dracula') {
+                if (e.phase === 1) {
+                    // 伯爵绅士礼服与红黑披风
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.fillRect(e.x + 2, e.y + 10, 28, 46);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(e.x + 8, e.y + 12, 16, 44);
+                    ctx.fillStyle = '#fed7aa';
+                    ctx.fillRect(e.x + 10, e.y + 2, 12, 10);
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillRect(e.x + 9, e.y, 14, 4);
+                } else {
+                    // 二阶段深渊恶魔形态
+                    ctx.fillStyle = '#450a0a';
+                    ctx.fillRect(e.x - 4, e.y + 4, 40, 50);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(e.x + 8, e.y + 10, 5, 4);
+                    ctx.fillRect(e.x + 19, e.y + 10, 5, 4);
+                    ctx.fillStyle = '#dc2626';
+                    ctx.beginPath();
+                    ctx.moveTo(e.x, e.y + 14); ctx.lineTo(e.x - 22, e.y - 6); ctx.lineTo(e.x, e.y + 34);
+                    ctx.moveTo(e.x + 32, e.y + 14); ctx.lineTo(e.x + 54, e.y - 6); ctx.lineTo(e.x + 32, e.y + 34);
+                    ctx.fill();
+                }
             }
 
             ctx.restore();
@@ -2341,13 +3182,11 @@
     }
 
     function drawPlayer() {
-        // 绘制后撤残影
         for (const img of player.afterimages) {
             ctx.fillStyle = img.color;
             ctx.fillRect(img.x + 2, img.y + 4, 10, img.crouching ? 16 : 26);
         }
 
-        // 受伤无敌闪烁
         if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 3) % 2 === 0) {
             return;
         }
@@ -2356,19 +3195,21 @@
         const py = Math.round(player.y);
         const h = player.h;
 
-        // 蓝魂守护特效渲染
+        // 蓝魂视觉表现
         if (player.guardianActive) {
             const cx = px + player.w / 2;
             const cy = py + h / 2;
-            if (player.equippedGuardian === 'bat') {
-                ctx.strokeStyle = 'rgba(96, 165, 250, 0.6)';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.arc(cx, cy, 24 + (frameCount % 12) * 1.2, 0, Math.PI * 2);
-                ctx.stroke();
-            } else {
-                for (let i = 0; i < 2; i++) {
-                    const ang = frameCount * 0.12 + i * Math.PI;
+            if (player.equippedGuardian === 'bat_familiar') {
+                // 头顶跟随小蝙蝠使魔
+                const bx = cx - player.facing * 14;
+                const by = py - 10 + Math.sin(frameCount * 0.25) * 3;
+                ctx.fillStyle = '#7e22ce';
+                ctx.fillRect(bx - 4, by - 3, 8, 6);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fillRect(bx - 2, by - 1, 4, 2);
+            } else if (player.equippedGuardian === 'bone_shield') {
+                for (let i = 0; i < 3; i++) {
+                    const ang = frameCount * 0.13 + (i * Math.PI * 2 / 3);
                     const fx = cx + Math.cos(ang) * 26;
                     const fy = cy + Math.sin(ang) * 26;
                     ctx.fillStyle = '#38bdf8';
@@ -2376,50 +3217,64 @@
                     ctx.arc(fx, fy, 5, 0, Math.PI * 2);
                     ctx.fill();
                 }
+            } else if (player.equippedGuardian === 'devil_wings') {
+                // 背后展开暗紫恶魔之翼
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.75)';
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 4);
+                ctx.lineTo(cx - 22, cy - 16 + Math.sin(frameCount * 0.3) * 4);
+                ctx.lineTo(cx - 12, cy + 8);
+                ctx.moveTo(cx, cy - 4);
+                ctx.lineTo(cx + 22, cy - 16 + Math.sin(frameCount * 0.3) * 4);
+                ctx.lineTo(cx + 12, cy + 8);
+                ctx.fill();
             }
         }
 
-        // 来须苍真风格（银发、白色长风衣、黑色内衬长裤）
-        // 1. 黑色长裤与靴子
+        // 滑铲动作姿态
+        if (player.slideTimer > 0) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(px, py + 14, 22, 10);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(px + (player.facing === 1 ? 14 : -4), py + 20, 12, 6);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(px + (player.facing === 1 ? 2 : 14), py + 10, 8, 6);
+            return;
+        }
+
+        // 银发白衣少年正常/下蹲姿态
         ctx.fillStyle = '#0f172a';
         const legOffset = player.onGround && Math.abs(player.vx) > 0.1 ? (player.animFrame % 2 === 0 ? -2 : 2) : 0;
         ctx.fillRect(px + 3, py + h - 11, 3, 11 + legOffset * 0.4);
         ctx.fillRect(px + 8, py + h - 11, 3, 11 - legOffset * 0.4);
 
-        // 2. 白色长风衣外套
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(px + 2, py + 9, 10, h - 16);
-        // 风衣下摆飘动
         const coatFlap = player.facing === 1 ? -2 : 2;
         ctx.fillRect(px + 2 + coatFlap, py + h - 12, 10, 5);
 
-        // 3. 黑色高领内衬
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(px + 5, py + 9, 4, 8);
 
-        // 4. 头部与标志性银白色短发
-        ctx.fillStyle = '#fed7aa'; // 肤色
+        ctx.fillStyle = '#fed7aa';
         ctx.fillRect(px + 4, py + 2, 6, 7);
-        ctx.fillStyle = '#e2e8f0'; // 银发
+        ctx.fillStyle = '#e2e8f0';
         ctx.fillRect(px + 3, py, 8, 4);
         ctx.fillRect(px + (player.facing === 1 ? 2 : 8), py + 2, 4, 5);
 
-        // 眼睛
         ctx.fillStyle = '#1e1b4b';
         ctx.fillRect(px + (player.facing === 1 ? 8 : 5), py + 4, 1.5, 2);
 
-        // 5. 武器挥砍刀光特效
+        // 武器挥砍刀光
         if (player.attackTimer > 0) {
-            const wpn = player.equippedWeapon;
+            const wpn = getEquippedWeapon();
             const progress = 1 - (player.attackTimer / wpn.speed);
             const sx = player.facing === 1 ? px + player.w : px - wpn.rangeX;
             const sy = py + (player.crouching ? 6 : 8);
 
-            // 剑身
             ctx.fillStyle = wpn.color;
             ctx.fillRect(sx, sy + 4, wpn.rangeX, 3);
 
-            // 弧形斩击残影
             ctx.strokeStyle = wpn.trail;
             ctx.lineWidth = 3;
             ctx.beginPath();
@@ -2433,36 +3288,87 @@
     }
 
     function drawProjectiles() {
+        // 雷神之锤落雷柱
+        for (const bolt of lightningBolts) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(bolt.x, 0);
+            ctx.lineTo(bolt.x - 6, 120);
+            ctx.lineTo(bolt.x + 6, 200);
+            ctx.lineTo(bolt.x, 288);
+            ctx.stroke();
+        }
+
         for (const p of projectiles) {
             ctx.save();
+            if (p.type === 'vacuum_wave') {
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(p.x + 9, p.y + 3, 9, -Math.PI * 0.4, Math.PI * 0.4);
+                ctx.stroke();
+                ctx.restore();
+                continue;
+            }
+            if (p.type === 'beam') {
+                ctx.fillStyle = '#a855f7';
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(p.x, p.y + 2, p.w, 2);
+                ctx.restore();
+                continue;
+            }
+
             ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
-            ctx.rotate(p.rot);
+            ctx.rotate(p.rot || 0);
             if (p.type === 'bone') {
                 ctx.fillStyle = '#f8fafc';
                 ctx.fillRect(-5, -2, 10, 4);
                 ctx.fillRect(-6, -3, 3, 6);
                 ctx.fillRect(3, -3, 3, 6);
+            } else if (p.type === 'fireball') {
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(0, 0, 3, 0, Math.PI * 2);
+                ctx.fill();
             } else if (p.type === 'axe') {
                 ctx.fillStyle = '#ef4444';
                 ctx.beginPath();
                 ctx.arc(0, 0, 9, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(-2, -9, 4, 18);
-            } else if (p.type === 'scythe') {
+            } else if (p.type === 'homing_scythe') {
                 ctx.fillStyle = '#c084fc';
                 ctx.beginPath();
                 ctx.arc(0, 0, 8, 0, Math.PI * 1.4);
                 ctx.fill();
+            } else if (p.type === 'sonic') {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.stroke();
             }
             ctx.restore();
         }
 
         for (const ep of enemyProjectiles) {
             ctx.save();
+            if (ep.type === 'laser') {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.75)';
+                ctx.fillRect(ep.x, ep.y, ep.w, ep.h);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(ep.x + 6, ep.y, ep.w - 12, ep.h);
+                ctx.restore();
+                continue;
+            }
             ctx.translate(ep.x + ep.w / 2, ep.y + ep.h / 2);
             ctx.rotate(ep.rot || 0);
-            ctx.fillStyle = ep.type === 'bone' ? '#e2e8f0' : '#f43f5e';
+            ctx.fillStyle = ep.type === 'bone' ? '#e2e8f0' : (ep.type === 'shockwave' ? '#f59e0b' : '#f43f5e');
             ctx.fillRect(-ep.w / 2, -ep.h / 2, ep.w, ep.h);
             ctx.restore();
         }
@@ -2486,22 +3392,20 @@
     }
 
     // ------------------------------------------------------------------------
-    // 11. 经典 GBA《晓月圆舞曲》HUD 与小地图
+    // 11. 经典 GBA《晓月圆舞曲》HUD 与 12房间实时小地图
     // ------------------------------------------------------------------------
     function drawHUD() {
-        // 左上角半透明深蓝面板框
-        ctx.fillStyle = 'rgba(10, 15, 30, 0.82)';
-        ctx.fillRect(8, 8, 168, 42);
+        ctx.fillStyle = 'rgba(10, 15, 30, 0.84)';
+        ctx.fillRect(8, 8, 174, 42);
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 1;
-        ctx.strokeRect(8, 8, 168, 42);
+        ctx.strokeRect(8, 8, 174, 42);
 
-        // 像素角色头像框（银发少年）
+        // 银发角色像素头像
         ctx.fillStyle = '#1e1b4b';
         ctx.fillRect(11, 11, 26, 26);
         ctx.strokeStyle = '#94a3b8';
         ctx.strokeRect(11, 11, 26, 26);
-        // 头像内银发与脸庞
         ctx.fillStyle = '#fed7aa';
         ctx.fillRect(18, 19, 12, 13);
         ctx.fillStyle = '#f8fafc';
@@ -2510,7 +3414,7 @@
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(25, 23, 2, 3);
 
-        // HP 生命条（经典红色渐变 + 数字）
+        // HP 生命条
         const hpRatio = Math.max(0, player.hp / player.maxHp);
         ctx.fillStyle = '#450a0a';
         ctx.fillRect(42, 13, 86, 8);
@@ -2526,7 +3430,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillText(`HP ${player.hp}/${player.maxHp}`, 131, 20);
 
-        // MP 魔力条（经典蓝色渐变 + 数字）
+        // MP 魔力条
         const mpRatio = Math.max(0, player.mp / player.maxMp);
         ctx.fillStyle = '#172554';
         ctx.fillRect(42, 24, 86, 7);
@@ -2541,23 +3445,18 @@
         ctx.fillStyle = '#bfdbfe';
         ctx.fillText(`MP ${Math.floor(player.mp)}`, 131, 31);
 
-        // 当前装备的红魂/蓝魂快捷显示
-        const bSoul = SOULS_DB[player.equippedBullet];
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(16, 43, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#e2e8f0';
+        // 底部等级与当前房间名
+        ctx.fillStyle = '#fde047';
         ctx.font = '9px sans-serif';
-        ctx.fillText(`LV.${player.level}  魂:${bSoul ? bSoul.name : '无'}`, 24, 46);
+        ctx.fillText(`LV.${player.level}  ${currentRoom.name}`, 12, 46);
 
-        // Boss 血条（处于Boss房且Boss存活时显示在底部）
+        // Boss 底部醒目血条
         const boss = activeEnemies.find(e => e.isBoss && e.hp > 0);
         if (boss) {
-            const bw = 280;
+            const bw = 290;
             const bx = (NATIVE_W - bw) / 2;
             const by = NATIVE_H - 22;
-            ctx.fillStyle = 'rgba(0,0,0,0.75)';
+            ctx.fillStyle = 'rgba(0,0,0,0.8)';
             ctx.fillRect(bx - 4, by - 13, bw + 8, 26);
             ctx.font = 'bold 9px sans-serif';
             ctx.fillStyle = '#fca5a5';
@@ -2571,31 +3470,28 @@
             ctx.strokeRect(bx, by, bw, 8);
         }
 
-        // 右上角经典恶魔城蓝底白框小地图 (Minimap)
         drawMinimap(NATIVE_W - 76, 8);
     }
 
     function drawMinimap(mx, my) {
-        const cellW = 16;
-        const cellH = 10;
+        const cellW = 13;
+        const cellH = 8;
         ctx.fillStyle = 'rgba(10, 15, 30, 0.85)';
-        ctx.fillRect(mx - 4, my - 4, 72, 46);
+        ctx.fillRect(mx - 4, my - 4, 72, 48);
         ctx.strokeStyle = '#64748b';
-        ctx.strokeRect(mx - 4, my - 4, 72, 46);
+        ctx.strokeRect(mx - 4, my - 4, 72, 48);
 
         for (const r of ROOMS) {
             if (!r.explored) continue;
             const rx = mx + r.gx * cellW;
             const ry = my + r.gy * cellH;
-            // 存档室显示为经典红色房间，普通房间为经典恶魔城深蓝色
             ctx.fillStyle = r.isSaveRoom ? '#dc2626' : (r.isBossRoom ? '#7e22ce' : '#1d4ed8');
             ctx.fillRect(rx, ry, cellW - 1, cellH - 1);
             ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 0.8;
             ctx.strokeRect(rx, ry, cellW - 1, cellH - 1);
         }
 
-        // 当前所在房间闪烁红/白点
         const curX = mx + currentRoom.gx * cellW + cellW / 2 - 2;
         const curY = my + currentRoom.gy * cellH + cellH / 2 - 2;
         if (Math.floor(frameCount / 12) % 2 === 0) {
@@ -2622,127 +3518,148 @@
         ctx.textAlign = 'left';
     }
 
+    function drawGameSavedBanner() {
+        const by = soulBannerTimer > 0 ? 114 : 74;
+        ctx.fillStyle = 'rgba(12, 22, 48, 0.94)';
+        ctx.fillRect(54, by, NATIVE_W - 108, 44);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(54, by, NATIVE_W - 108, 44);
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(57, by + 3, NATIVE_W - 114, 38);
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('◆ GAME SAVED! 进度已保存 ◆', NATIVE_W / 2, by + 18);
+        ctx.font = '10px sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(saveBannerInfo, NATIVE_W / 2, by + 34);
+        ctx.textAlign = 'left';
+    }
+
     // ------------------------------------------------------------------------
-    // 12. 经典《晓月圆舞曲》装备与三色魂魄管理界面 (Menu)
+    // 12. 装备与三色战术魂菜单 & 全城堡大地图
     // ------------------------------------------------------------------------
     function drawSoulEquipMenu() {
         ctx.fillStyle = 'rgba(9, 13, 28, 0.95)';
-        ctx.fillRect(16, 16, NATIVE_W - 32, NATIVE_H - 32);
-        ctx.strokeStyle = '#94a3b8';
+        ctx.fillRect(14, 14, NATIVE_W - 28, NATIVE_H - 28);
+        ctx.strokeStyle = '#a5b4fc';
         ctx.lineWidth = 2;
-        ctx.strokeRect(16, 16, NATIVE_W - 32, NATIVE_H - 32);
+        ctx.strokeRect(14, 14, NATIVE_W - 28, NATIVE_H - 28);
 
-        // 标题栏
-        ctx.fillStyle = '#1e1b4b';
-        ctx.fillRect(18, 18, NATIVE_W - 36, 24);
-        ctx.font = 'bold 12px sans-serif';
+        ctx.font = 'bold 13px sans-serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('TACTICAL SOUL & EQUIP  (战术魂魄与装备)', 28, 34);
+        ctx.fillText('TACTICAL SOUL & EQUIPMENT  (装备与魂魄)', 24, 34);
 
-        // 左侧属性面板
-        ctx.font = '11px monospace';
-        ctx.fillStyle = '#cbd5e1';
-        const statsX = 28;
-        ctx.fillText(`LEVEL : ${player.level}`, statsX, 60);
-        ctx.fillText(`EXP   : ${player.exp}/${player.nextExp}`, statsX, 74);
-        ctx.fillText(`GOLD  : ${player.gold} G`, statsX, 88);
-        ctx.fillStyle = '#f87171';
-        ctx.fillText(`ATK   : ${getPlayerAttack()}`, statsX, 108);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(`STR   : ${player.str}`, statsX, 122);
-        ctx.fillText(`CON   : ${player.con}`, statsX, 136);
-        ctx.fillText(`INT   : ${player.int}`, statsX, 150);
-        ctx.fillText(`LCK   : ${player.lck}`, statsX, 164);
+        // 左侧：角色状态面板
+        const statX = 24;
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.75)';
+        ctx.fillRect(statX, 46, 134, 198);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(statX, 46, 134, 198);
 
-        // 右侧四个装备/魂魄槽位
-        const slotX = 165;
+        ctx.font = '10px monospace';
+        const stats = [
+            [`LEVEL`, `${player.level}`, '#fde047'],
+            [`EXP`, `${player.exp}/${player.nextExp}`, '#cbd5e1'],
+            [`HP`, `${player.hp}/${player.maxHp}`, '#f87171'],
+            [`MP`, `${Math.floor(player.mp)}/${player.maxMp}`, '#60a5fa'],
+            [`ATK`, `${getPlayerAttack()}`, '#fbbf24'],
+            [`DEF`, `${getPlayerDefense()}`, '#34d399'],
+            [`STR`, `${player.str}`, '#e2e8f0'],
+            [`CON`, `${player.con}`, '#e2e8f0'],
+            [`INT`, `${player.int}`, '#e2e8f0'],
+            [`GOLD`, `${player.gold} G`, '#fde047'],
+            [`SOULS`, `${player.ownedSouls.length}/13`, '#c084fc']
+        ];
+        stats.forEach((st, idx) => {
+            const sy = 62 + idx * 16;
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(st[0], statX + 8, sy);
+            ctx.fillStyle = st[2];
+            ctx.fillText(st[1], statX + 56, sy);
+        });
+
+        // 右侧：4个装备与魂魄槽位
+        const slotX = 166;
+        const wpn = getEquippedWeapon();
+        const bSoul = SOULS_DB[player.equippedBullet] || { name: '无', desc: '' };
+        const gSoul = SOULS_DB[player.equippedGuardian] || { name: '无', desc: '' };
+        const eSoul = SOULS_DB[player.equippedEnchant] || { name: '无', desc: '' };
+
         const rows = [
-            {
-                label: 'WEAPON (主武器)',
-                color: '#e2e8f0',
-                val: `${player.equippedWeapon.name} (ATK+${player.equippedWeapon.atk})`,
-                desc: player.equippedWeapon.desc
-            },
-            {
-                label: 'BULLET (红魂·技能)',
-                color: '#ef4444',
-                val: SOULS_DB[player.equippedBullet]?.name || '无',
-                desc: SOULS_DB[player.equippedBullet]?.desc || ''
-            },
-            {
-                label: 'GUARDIAN (蓝魂·守护)',
-                color: '#3b82f6',
-                val: SOULS_DB[player.equippedGuardian]?.name || '无',
-                desc: SOULS_DB[player.equippedGuardian]?.desc || ''
-            },
-            {
-                label: 'ENCHANT (黄魂·常驻)',
-                color: '#eab308',
-                val: SOULS_DB[player.equippedEnchant]?.name || '无',
-                desc: SOULS_DB[player.equippedEnchant]?.desc || ''
-            }
+            { label: `WEAPON (${player.ownedWeapons.length}/8)`, val: wpn.name, desc: wpn.desc, color: '#38bdf8' },
+            { label: 'BULLET 红魂 [U / ↑+J]', val: bSoul.name, desc: bSoul.desc, color: '#ef4444' },
+            { label: 'GUARDIAN 蓝魂 [长按 I]', val: gSoul.name, desc: gSoul.desc, color: '#3b82f6' },
+            { label: 'ENCHANT 黄魂 [常驻被动]', val: eSoul.name, desc: eSoul.desc, color: '#eab308' }
         ];
 
         rows.forEach((r, idx) => {
-            const ry = 54 + idx * 42;
+            const ry = 46 + idx * 48;
             const selected = menuRow === idx;
 
-            ctx.fillStyle = selected ? 'rgba(79, 70, 229, 0.45)' : 'rgba(30, 41, 59, 0.6)';
-            ctx.fillRect(slotX, ry, 282, 34);
+            ctx.fillStyle = selected ? 'rgba(79, 70, 229, 0.48)' : 'rgba(30, 41, 59, 0.65)';
+            ctx.fillRect(slotX, ry, 288, 40);
             ctx.strokeStyle = selected ? '#fde047' : '#475569';
             ctx.lineWidth = selected ? 1.5 : 1;
-            ctx.strokeRect(slotX, ry, 282, 34);
+            ctx.strokeRect(slotX, ry, 288, 40);
 
-            // 类型圆点标识
             ctx.fillStyle = r.color;
             ctx.beginPath();
-            ctx.arc(slotX + 12, ry + 17, 5, 0, Math.PI * 2);
+            ctx.arc(slotX + 12, ry + 20, 5, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.font = 'bold 10px sans-serif';
             ctx.fillStyle = r.color;
-            ctx.fillText(r.label, slotX + 24, ry + 13);
+            ctx.fillText(r.label, slotX + 24, ry + 15);
 
             ctx.font = 'bold 11px sans-serif';
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(selected ? `◀ ${r.val} ▶` : r.val, slotX + 24, ry + 27);
+            ctx.fillText(selected ? `◀ ${r.val} ▶` : r.val, slotX + 24, ry + 31);
         });
 
-        // 底部说明栏
+        // 底部说明与存档提示框
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(24, NATIVE_H - 64, NATIVE_W - 48, 36);
+        ctx.fillRect(24, NATIVE_H - 66, NATIVE_W - 48, 42);
         ctx.strokeStyle = '#334155';
-        ctx.strokeRect(24, NATIVE_H - 64, NATIVE_W - 48, 36);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(24, NATIVE_H - 66, NATIVE_W - 48, 42);
 
-        ctx.font = '11px sans-serif';
+        ctx.font = '10px sans-serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText(rows[menuRow].desc, 32, NATIVE_H - 46);
-        ctx.font = '10px monospace';
+        ctx.fillText(rows[menuRow].desc, 30, NATIVE_H - 49);
+
+        const saveInfo = getSaveData();
+        const saveText = saveInfo ? `存档: ${saveInfo.roomName}(LV.${saveInfo.player.level}) [Del清空重开]` : '暂无本地存档';
+        ctx.font = '9px sans-serif';
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('[↑↓] 选择槽位   [←→] 切换已拥有武器/魂魄   [Enter/Esc] 返回游戏', 32, NATIVE_H - 32);
+        ctx.fillText(`[↑↓]槽位 [←→]切换 [Enter]返回  |  ${saveText}`, 30, NATIVE_H - 32);
     }
 
     function drawFullMap() {
-        ctx.fillStyle = 'rgba(9, 13, 28, 0.94)';
-        ctx.fillRect(24, 24, NATIVE_W - 48, NATIVE_H - 48);
+        ctx.fillStyle = 'rgba(9, 13, 28, 0.95)';
+        ctx.fillRect(20, 20, NATIVE_W - 40, NATIVE_H - 40);
         ctx.strokeStyle = '#93c5fd';
         ctx.lineWidth = 2;
-        ctx.strokeRect(24, 24, NATIVE_W - 48, NATIVE_H - 48);
+        ctx.strokeRect(20, 20, NATIVE_W - 40, NATIVE_H - 40);
 
         ctx.font = 'bold 14px sans-serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('CASTLE MAP  (恶魔城探索地图)', 42, 48);
+        ctx.fillText('CASTLE MAP  (恶魔城全区域地图)', 36, 44);
 
         const exploredCount = ROOMS.filter(r => r.explored).length;
         const rate = Math.round((exploredCount / ROOMS.length) * 100);
         ctx.font = 'bold 12px monospace';
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`MAP COVERAGE: ${rate}%`, 310, 48);
+        ctx.fillText(`MAP COVERAGE: ${rate}% (${exploredCount}/${ROOMS.length})`, 265, 44);
 
-        const baseX = 95;
-        const baseY = 85;
-        const cw = 68;
-        const ch = 42;
+        const baseX = 48;
+        const baseY = 64;
+        const cw = 76;
+        const ch = 36;
 
         for (const r of ROOMS) {
             if (!r.explored) continue;
@@ -2752,72 +3669,90 @@
             ctx.fillStyle = r.isSaveRoom ? '#dc2626' : (r.isBossRoom ? '#7e22ce' : '#1d4ed8');
             ctx.fillRect(rx, ry, cw - 2, ch - 2);
             ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.5;
             ctx.strokeRect(rx, ry, cw - 2, ch - 2);
 
             ctx.font = '9px sans-serif';
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(r.name.slice(0, 6), rx + 5, ry + 16);
+            ctx.fillText(r.name, rx + 4, ry + 14);
 
             if (r.id === currentRoom.id) {
                 ctx.fillStyle = '#fde047';
-                ctx.fillText('● HERE', rx + 5, ry + 32);
+                ctx.fillText('● 当前位置', rx + 4, ry + 28);
             }
         }
 
-        ctx.font = '11px sans-serif';
+        ctx.font = '10px sans-serif';
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('图例：■ 蓝色: 城堡区域   ■ 红色: 祈祷存档室   ■ 紫色: 死神祭坛   [M / Esc] 关闭', 42, NATIVE_H - 38);
+        ctx.fillText('图例：■ 蓝色: 普通区域   ■ 红色: 祈祷存档室   ■ 紫色: Boss大厅   [M / Esc] 关闭', 36, NATIVE_H - 32);
     }
 
     function drawGameOverScreen() {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.86)';
         ctx.fillRect(0, 0, NATIVE_W, NATIVE_H);
 
         ctx.textAlign = 'center';
         ctx.font = 'bold 30px serif';
         ctx.fillStyle = '#dc2626';
-        ctx.fillText('GAME OVER', NATIVE_W / 2, 136);
+        ctx.fillText('GAME OVER', NATIVE_W / 2, 114);
 
         ctx.font = '13px sans-serif';
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillText('月影吞噬了你的灵魂……', NATIVE_W / 2, 168);
+        ctx.fillText('月影吞噬了你的灵魂……', NATIVE_W / 2, 144);
 
-        if (Math.floor(frameCount / 25) % 2 === 0) {
+        const saveData = getSaveData();
+        if (saveData) {
+            ctx.font = '10px sans-serif';
+            ctx.fillStyle = '#93c5fd';
+            ctx.fillText(`最近存档点: ${saveData.roomName}  (LV.${saveData.player.level} • 探索度 ${saveData.coverage}%)`, NATIVE_W / 2, 168);
+
             ctx.font = 'bold 12px monospace';
-            ctx.fillStyle = '#fde047';
-            ctx.fillText('PRESS [ENTER / SPACE] TO TRY AGAIN', NATIVE_W / 2, 215);
+            const sel0 = gameOverSelection === 0;
+            ctx.fillStyle = sel0 ? '#fde047' : '#94a3b8';
+            ctx.fillText(sel0 ? '▶ LOAD SAVE (从最近存档点复活) ◀' : 'LOAD SAVE (从最近存档点复活)', NATIVE_W / 2, 200);
+
+            const sel1 = gameOverSelection === 1;
+            ctx.fillStyle = sel1 ? '#fde047' : '#94a3b8';
+            ctx.fillText(sel1 ? '▶ NEW GAME (重新开始新游戏) ◀' : 'NEW GAME (重新开始新游戏)', NATIVE_W / 2, 224);
+        } else {
+            if (Math.floor(frameCount / 25) % 2 === 0) {
+                ctx.font = 'bold 12px monospace';
+                ctx.fillStyle = '#fde047';
+                ctx.fillText('PRESS [ENTER / SPACE] TO TRY AGAIN', NATIVE_W / 2, 208);
+            }
         }
         ctx.textAlign = 'left';
     }
 
     function drawVictoryScreen() {
-        ctx.fillStyle = 'rgba(12, 10, 29, 0.9)';
+        ctx.fillStyle = 'rgba(12, 10, 29, 0.92)';
         ctx.fillRect(0, 0, NATIVE_W, NATIVE_H);
 
         ctx.textAlign = 'center';
         ctx.font = 'bold 26px serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('CONGRATULATIONS!', NATIVE_W / 2, 105);
+        ctx.fillText('CONGRATULATIONS!', NATIVE_W / 2, 95);
 
-        ctx.font = 'bold 15px sans-serif';
+        ctx.font = 'bold 14px sans-serif';
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText('你成功击败了暗影死神，封印了恶魔城月影！', NATIVE_W / 2, 142);
+        ctx.fillText('你击败了混沌伯爵，彻底净化了恶魔城月影！', NATIVE_W / 2, 130);
 
-        ctx.font = '12px monospace';
+        const exploredCount = ROOMS.filter(r => r.explored).length;
+        const rate = Math.round((exploredCount / ROOMS.length) * 100);
+        ctx.font = '11px monospace';
         ctx.fillStyle = '#93c5fd';
-        ctx.fillText(`FINAL LEVEL: ${player.level}   SOULS COLLECTED: ${player.ownedSouls.length}/${Object.keys(SOULS_DB).length}`, NATIVE_W / 2, 178);
+        ctx.fillText(`LEVEL: ${player.level}  •  MAP: ${rate}%  •  WEAPONS: ${player.ownedWeapons.length}/8  •  SOULS: ${player.ownedSouls.length}/13`, NATIVE_W / 2, 168);
 
         if (Math.floor(frameCount / 25) % 2 === 0) {
             ctx.font = 'bold 12px monospace';
             ctx.fillStyle = '#4ade80';
-            ctx.fillText('PRESS [ENTER / SPACE] TO PLAY AGAIN', NATIVE_W / 2, 228);
+            ctx.fillText('PRESS [ENTER / SPACE] TO PLAY AGAIN', NATIVE_W / 2, 224);
         }
         ctx.textAlign = 'left';
     }
 
     // ------------------------------------------------------------------------
-    // 13. 固定步长游戏主循环 (60 FPS 锁帧保障跨设备一致手感)
+    // 13. 固定步长游戏主循环 (60 FPS)
     // ------------------------------------------------------------------------
     const STEP = 1000 / 60;
     let accumulator = 0;
@@ -2838,6 +3773,11 @@
     }
 
     window.onload = function() {
+        if (getSaveData()) {
+            titleMenuSelection = 0;
+        } else {
+            titleMenuSelection = 1;
+        }
         loadRoom(0, 64, 240);
         requestAnimationFrame(gameLoop);
     };
