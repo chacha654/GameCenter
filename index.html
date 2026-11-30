@@ -160,7 +160,7 @@
 
         .hero p {
             color: #94a3b8;
-            font-size: 13px;
+            font-size: 15px;
             margin: 0;
         }
 
@@ -225,8 +225,8 @@
         }
 
         .game-info p {
-            color: #94a3b8;
-            font-size: 11px;
+            color: #b3c0d3;
+            font-size: 15px;
             margin: 0;
         }
 
@@ -238,11 +238,12 @@
 
         /* 开始游戏按钮 */
         .play-btn {
+            width: 50px;
             display: inline-block;
             flex-shrink: 0;
             text-align: center;
             text-decoration: none;
-            color: white;
+            color: rgb(248, 231, 231);
             padding: 8px 12px;
             border-radius: 7px;
             font-size: 12px;
@@ -330,7 +331,7 @@
             }
 
             .game-info p {
-                font-size: 10px;
+                font-size: 13px;
             }
 
             .play-btn {
@@ -384,37 +385,31 @@
             // 益智棋牌
             gomoku: {
                 title: "五子棋",
-                description: "策略棋类",
                 icon: "⚫",
                 color: "green"
             },
             go: {
                 title: "围棋",
-                description: "经典策略棋类",
                 icon: "⚪",
                 color: "green"
             },
             "chinese-chess": {
                 title: "中国象棋",
-                description: "传统棋牌",
                 icon: "♟️",
                 color: "orange"
             },
             freecell: {
                 title: "空当接龙",
-                description: "经典纸牌游戏",
                 icon: "🃏",
                 color: "purple"
             },
             nonogram: {
                 title: "数织",
-                description: "逻辑益智",
                 icon: "🔢",
                 color: "blue"
             },
             sokoban: {
                 title: "推箱子",
-                description: "益智解谜",
                 icon: "📦",
                 color: "orange"
             },
@@ -422,13 +417,11 @@
             // 休闲消除
             "starrylink-web": {
                 title: "星空连连看-桌面",
-                description: "休闲消除",
                 icon: "🪐",
                 color: "purple"
             },
             "starrylink-phone": {
                 title: "星空连连看-手机",
-                description: "休闲消除",
                 icon: "🪐",
                 color: "purple"
             },
@@ -436,31 +429,26 @@
             // 动作射击
             contra: {
                 title: "魂斗罗",
-                description: "横版射击",
                 icon: "🔫",
                 color: "red"
             },
             galaxian: {
                 title: "小蜜蜂",
-                description: "经典街机射击",
                 icon: "👾",
                 color: "cyan"
             },
             galaga: {
                 title: "大蜜蜂",
-                description: "经典街机射击",
                 icon: "🚀",
                 color: "blue"
             },
             castlevania: {
                 title: "恶魔城：月影轮舞",
-                description: "横版动作冒险",
                 icon: "🏰",
                 color: "orange"
             },
             field_combat_neo: {
                 title: "杀戮战场：出击",
-                description: "即时战略",
                 icon: "🪖",
                 color: "green"
             },
@@ -468,7 +456,6 @@
             // 街机游戏
             pinball: {
                 title: "弹球",
-                description: "经典街机弹球",
                 icon: "🎱",
                 color: "orange"
             },
@@ -476,19 +463,16 @@
             // 策略经营
             tower: {
                 title: "魔塔",
-                description: "策略闯关",
                 icon: "🏯",
                 color: "red"
             },
             "travian-phone": {
                 title: "Travian-手机",
-                description: "策略经营",
                 icon: "🏰",
                 color: "green"
             },
             "travian-web": {
                 title: "Travian-桌面",
-                description: "策略经营",
                 icon: "🏰",
                 color: "green"
             }
@@ -514,7 +498,6 @@
                 games.forEach(game => {
                     const info = gameInfo[game.name] || {
                         title: game.name,
-                        description: "新游戏",
                         icon: "🎮",
                         color: "blue"
                     };
@@ -532,12 +515,13 @@
                     title.textContent = info.title + info.icon;
 
                     const description = document.createElement("p");
-                    description.textContent = game.name + " · " + info.description;
+                    description.textContent = game.name;
+                    description.className = `game-text ${info.color}`;
 
                     const link = document.createElement("a");
                     link.className = `play-btn ${info.color}`;
                     link.href = game.url;
-                    link.textContent = "开始游戏";
+                    link.textContent = "▶";
 
                     textArea.append(title, description);
                     content.append(textArea, link);
