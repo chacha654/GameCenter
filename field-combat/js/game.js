@@ -581,7 +581,7 @@ function update(dt) {
                 // 新增：飞行距离和爆炸范围
                 maxDistance: Math.hypot(ufo.aimX - sx, ufo.aimY - sy),
                 distanceTraveled: 0,
-                blastRadius: 30,
+                blastRadius: 10,
 
                 life: 2.5
             });
@@ -779,7 +779,7 @@ function update(dt) {
                 life: 1.05,
                 maxDistance: Math.max(30, minDist - cfg.radius),
                 distanceTraveled: 0,
-                blastRadius: isHeavy ? 30 : 15,
+                blastRadius: isHeavy ? 10 : 5,
             });
         }
     }
@@ -816,7 +816,7 @@ function update(dt) {
                     life: 1.35,
                     maxDistance: Math.max(40, distToUfo - ufo.radius),
                     distanceTraveled: 0,
-                    blastRadius: 30,
+                    blastRadius: 10,
                 });
             });
         }
@@ -861,12 +861,12 @@ function update(dt) {
             p.y,
             p.color,
             18,
-            p.blastRadius >= 60
+            p.blastRadius >= 8
         );
 
         spawnRingEffect(p.x, p.y, p.color);
 
-        const blastRadius = p.blastRadius || 45;
+        const blastRadius = p.blastRadius || 10;
 
         // ------------------------------------------------
         // 友军炮弹：伤害敌军和敌军指挥核心
