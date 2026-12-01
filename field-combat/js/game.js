@@ -1,5 +1,8 @@
 import { RetroAudioEngine } from './audio.js';
-import { WORLD_WIDTH, MAX_CAPTURE_SLOTS, UNIT_TYPES, STAGES } from './config.js';
+import { WORLD_WIDTH, UNIT_TYPES, STAGES } from './config.js';
+
+const MAX_CAPTURE_TYPES = 6;
+const MAX_CAPTURE_PER_TYPE = 9;
 
 const audio = new RetroAudioEngine();
 
@@ -31,7 +34,7 @@ const ufo = {
     vx: 0,
     vy: 0,
     visualZ: 46, // 视觉飞行高度（不影响地面碰撞与吸附判定）
-    speed: 325,
+    speed: 160,
     radius: 24,
     hp: 100,
     maxHp: 100,
@@ -54,6 +57,11 @@ let particles = [];
 let props = []; // 地形装饰物（树木、岩石、弹坑）
 let floatingTexts = [];
 let suckingAnimations = []; // 吸入飞碟过程中的缩小飞升动画实体
+// 全军分批空投状态
+let autoDeployActive = false;
+let autoDeployTimer = 0;
+let autoDeployDropIndex = 0;
+const AUTO_DEPLOY_INTERVAL = 0.25;
 
 // 输入状态
 const keys = {};
@@ -67,29 +75,69 @@ const captureSlotsContainer = document.getElementById('captureSlotsContainer');
 
 function renderCaptureSlots() {
     captureSlotsContainer.innerHTML = '';
-    for (let i = 0; i < MAX_CAPTURE_SLOTS; i++) {
-        const unit = ufo.capturedUnits[i];
+
+    for (let i = 0; i < MAX_CAPTURE_TYPES; i++) {
+        const stack = ufo.capturedUnits[i];
         const slot = document.createElement('button');
-        slot.className = `relative w-11 h-12 sm:w-12 sm:h-14 rounded-xl border flex flex-col items-center justify-center transition transform active:scale-90 ${unit ? 'slot-active cursor-pointer' : 'border-slate-700/70 bg-slate-900/60 cursor-default'
+
+        slot.className = `relative w-11 h-12 sm:w-12 sm:h-14 rounded-xl border flex flex-col items-center justify-center transition transform active:scale-90 ${stack ? 'slot-active cursor-pointer' : 'border-slate-700/70 bg-slate-900/60 cursor-default'
             }`;
+
         const keyBadge = `<span class="absolute top-0.5 left-1.5 text-[9px] font-bold text-slate-400">${i + 1}</span>`;
-        if (unit) {
-            const cfg = UNIT_TYPES[unit.type];
-            const hpPct = Math.max(10, Math.round((unit.hp / unit.maxHp) * 100));
+
+        if (stack) {
+            const cfg = UNIT_TYPES[stack.type];
+            const count = stack.units.length;
+
             slot.innerHTML = `
-                    ${keyBadge}
-                    <span class="text-lg sm:text-xl leading-none mt-1">${cfg.icon}</span>
-                    <span class="text-[9px] font-bold text-cyan-300 mt-0.5 truncate max-w-[90%]">${cfg.name.slice(0, 2)}</span>
-                    <div class="w-8 h-1 bg-slate-950 rounded-full overflow-hidden mt-0.5">
-                        <div class="h-full bg-emerald-400" style="width:${hpPct}%"></div>
-                    </div>
-                `;
+                ${keyBadge}
+                <span class="text-lg sm:text-xl leading-none mt-1">${cfg.icon}</span>
+                <span class="text-[9px] font-bold text-cyan-300 mt-0.5 truncate max-w-[90%]">${cfg.name.slice(0, 2)}</span>
+                <span class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-cyan-500 text-white text-[10px] font-bold flex items-center justify-center">${count}</span>
+            `;
+
+            slot.title = `${cfg.name}：${count}/${MAX_CAPTURE_PER_TYPE}（点击空投1个）`;
             slot.onclick = () => deployUnitAtSlot(i);
         } else {
             slot.innerHTML = `${keyBadge}<span class="text-slate-600 text-xs">--</span>`;
         }
+
         captureSlotsContainer.appendChild(slot);
     }
+}
+
+// 检查指定兵种是否还有捕获容量
+function canCaptureUnitType(type) {
+    const stack = ufo.capturedUnits.find(item => item.type === type);
+
+    // 已有该兵种：检查是否达到9个
+    if (stack) {
+        return stack.units.length < MAX_CAPTURE_PER_TYPE;
+    }
+
+    // 新兵种：检查是否超过6种
+    return ufo.capturedUnits.length < MAX_CAPTURE_TYPES;
+}
+
+// 添加一个捕获单位
+function addCapturedUnit(type, hp, maxHp) {
+    let stack = ufo.capturedUnits.find(item => item.type === type);
+
+    if (!stack) {
+        if (ufo.capturedUnits.length >= MAX_CAPTURE_TYPES) return false;
+
+        stack = {
+            type,
+            units: []
+        };
+
+        ufo.capturedUnits.push(stack);
+    }
+
+    if (stack.units.length >= MAX_CAPTURE_PER_TYPE) return false;
+
+    stack.units.push({ hp, maxHp });
+    return true;
 }
 
 function updateOrderButtonsUI() {
@@ -153,9 +201,19 @@ function loadStage(stageIdx) {
     // 保留上一关未部署的捕获单位（首关赠送 2 名步兵 + 1 辆吉普开局体验 RTS）
     if (stageIdx === 0 && ufo.capturedUnits.length === 0) {
         ufo.capturedUnits = [
-            { type: 'INFANTRY', hp: 30, maxHp: 30 },
-            { type: 'INFANTRY', hp: 30, maxHp: 30 },
-            { type: 'JEEP', hp: 65, maxHp: 65 }
+            {
+                type: 'INFANTRY',
+                units: [
+                    { hp: 30, maxHp: 30 },
+                    { hp: 30, maxHp: 30 }
+                ]
+            },
+            {
+                type: 'JEEP',
+                units: [
+                    { hp: 65, maxHp: 65 }
+                ]
+            }
         ];
     }
     renderCaptureSlots();
@@ -216,7 +274,7 @@ function spawnUnit(type, faction, x, y, customHp = null) {
         angle: faction === 'ALLY' ? -Math.PI / 2 : Math.PI / 2,
         hp: customHp !== null ? customHp : cfg.maxHp,
         maxHp: cfg.maxHp,
-        fireCooldown: Math.random() * 0.6,
+        fireCooldown: Math.random() * 1.2,
         captureProgress: 0, // 0 ~ 1 牵引吸入进度
         beingCaptured: false,
         hitFlash: 0,
@@ -225,49 +283,125 @@ function spawnUnit(type, faction, x, y, customHp = null) {
     });
 }
 
-// 空投部署指定槽位的洗脑单位
+// 空投指定兵种中的一个单位
 function deployUnitAtSlot(slotIndex = 0) {
     if (gameState.status !== 'PLAYING' || gameState.paused) return;
+
     if (slotIndex < 0 || slotIndex >= ufo.capturedUnits.length) return;
 
-    const captured = ufo.capturedUnits.splice(slotIndex, 1)[0];
-    const cfg = UNIT_TYPES[captured.type];
+    const stack = ufo.capturedUnits[slotIndex];
+    if (!stack || stack.units.length === 0) return;
 
-    // 洗脑空投后恢复至少 80% 生命值，让友军更具战斗力
-    const healedHp = Math.min(cfg.maxHp, Math.max(captured.hp + cfg.maxHp * 0.4, cfg.maxHp * 0.8));
-    const dropX = Math.max(50, Math.min(WORLD_WIDTH - 50, ufo.x + (Math.random() - 0.5) * 44));
+    // 从该兵种堆栈中取出一个单位
+    const captured = stack.units.shift();
+    const cfg = UNIT_TYPES[stack.type];
+
+    // 该兵种已经空了，就移除整个栏位
+    if (stack.units.length === 0) {
+        ufo.capturedUnits.splice(slotIndex, 1);
+    }
+
+    const healedHp = Math.min(
+        cfg.maxHp,
+        Math.max(captured.hp + cfg.maxHp * 0.4, cfg.maxHp * 0.8)
+    );
+
+    const dropX = Math.max(
+        50,
+        Math.min(WORLD_WIDTH - 50, ufo.x + (Math.random() - 0.5) * 44)
+    );
+
     const dropY = ufo.y + 18;
 
-    spawnUnit(captured.type, 'ALLY', dropX, dropY, healedHp);
+    spawnUnit(stack.type, 'ALLY', dropX, dropY, healedHp);
+
     gameState.totalDeployed++;
     gameState.score += 50;
 
     audio.playDeploy();
     spawnRingEffect(dropX, dropY, '#38bdf8');
     addFloatingText(dropX, dropY - 22, `空投 ${cfg.name}!`, '#38bdf8');
+
     renderCaptureSlots();
 }
 
 // 一键空投全部已捕获单位
-function deployAllCaptured() {
-    if (ufo.capturedUnits.length === 0) return;
-    let delay = 0;
-    while (ufo.capturedUnits.length > 0) {
-        const unitData = ufo.capturedUnits.shift();
-        const cfg = UNIT_TYPES[unitData.type];
-        const healedHp = Math.min(cfg.maxHp, Math.max(unitData.hp + cfg.maxHp * 0.4, cfg.maxHp * 0.8));
-        const angle = (delay * 1.1) % (Math.PI * 2);
-        const dropX = Math.max(50, Math.min(WORLD_WIDTH - 50, ufo.x + Math.cos(angle) * 38));
+
+// 执行一批空投：每种兵种最多部署一个单位
+function deployCapturedBatch() {
+    let deployedThisBatch = 0;
+
+    for (const stack of ufo.capturedUnits) {
+        if (stack.units.length === 0) continue;
+
+        // 每种兵种只取出一个
+        const unitData = stack.units.shift();
+        const cfg = UNIT_TYPES[stack.type];
+
+        const healedHp = Math.min(
+            cfg.maxHp,
+            Math.max(unitData.hp + cfg.maxHp * 0.4, cfg.maxHp * 0.8)
+        );
+
+        // 不同单位采用环形散布位置
+        const angle = (autoDeployDropIndex * 1.1) % (Math.PI * 2);
+        const dropX = Math.max(
+            50,
+            Math.min(WORLD_WIDTH - 50, ufo.x + Math.cos(angle) * 38)
+        );
         const dropY = ufo.y + 16 + Math.sin(angle) * 24;
-        spawnUnit(unitData.type, 'ALLY', dropX, dropY, healedHp);
+
+        spawnUnit(stack.type, 'ALLY', dropX, dropY, healedHp);
         spawnRingEffect(dropX, dropY, '#38bdf8');
+
         gameState.totalDeployed++;
-        delay++;
+
+        autoDeployDropIndex++;
+        deployedThisBatch++;
     }
-    audio.playDeploy();
-    addFloatingText(ufo.x, ufo.y - ufo.visualZ - 20, '⚡ 全军洗脑空投！', '#38bdf8');
+
+    // 移除已经空了的兵种栏位
+    ufo.capturedUnits = ufo.capturedUnits.filter(
+        stack => stack.units.length > 0
+    );
+
+    if (deployedThisBatch > 0) {
+        audio.playDeploy();
+    }
+
     renderCaptureSlots();
+
+    // 全部部署完毕
+    if (ufo.capturedUnits.length === 0) {
+        autoDeployActive = false;
+        autoDeployTimer = 0;
+    }
 }
+
+// 一键启动全军分批空投
+function deployAllCaptured() {
+    if (autoDeployActive) return;
+    if (ufo.capturedUnits.length === 0) return;
+
+    autoDeployDropIndex = 0;
+
+    addFloatingText(
+        ufo.x,
+        ufo.y - ufo.visualZ - 20,
+        '⚡ 全军洗脑空投！',
+        '#38bdf8'
+    );
+
+    // 立即执行第一批
+    deployCapturedBatch();
+
+    // 如果还有剩余单位，启动后续批次计时
+    if (ufo.capturedUnits.length > 0) {
+        autoDeployActive = true;
+        autoDeployTimer = AUTO_DEPLOY_INTERVAL;
+    }
+}
+
 
 // ----------------------------------------------------------------------------
 // 6. 粒子特效与浮动文字系统
@@ -345,6 +479,16 @@ function screenToWorld(sx, sy) {
 function update(dt) {
     if (gameState.status !== 'PLAYING' || gameState.paused) return;
 
+        // --- 全军分批空投计时 ---
+    if (autoDeployActive) {
+        autoDeployTimer -= dt;
+
+        if (autoDeployTimer <= 0) {
+            deployCapturedBatch();
+            autoDeployTimer = AUTO_DEPLOY_INTERVAL;
+        }
+    }
+
     const stage = STAGES[gameState.stageIndex];
     const mapLen = stage.mapLength;
 
@@ -386,51 +530,24 @@ function update(dt) {
         const dx = wm.x - ufo.x;
         const dy = wm.y - ufo.y;
         const dist = Math.hypot(dx, dy);
-        const maxRange = 360;
+        const maxRange = 300;
         if (dist > maxRange) {
             baseAimX = ufo.x + (dx / dist) * maxRange;
             baseAimY = ufo.y + (dy / dist) * maxRange;
-        } else if (dist < 30) {
-            baseAimX = ufo.x;
-            baseAimY = ufo.y - 175;
         } else {
             baseAimX = wm.x;
             baseAimY = wm.y;
         }
     }
 
-    // 在准星附近 68px 范围内自动吸附锁定最近的地面敌军或敌军核心，确保百发百中
-    let bestTarget = null;
-    let bestDist = 68;
-    for (const u of units) {
-        if (u.faction !== 'ENEMY') continue;
-        const d = Math.hypot(u.x - baseAimX, u.y - baseAimY);
-        if (d < bestDist) {
-            bestDist = d;
-            bestTarget = u;
-        }
-    }
-    if (enemyCore && enemyCore.hp > 0) {
-        const dCore = Math.hypot(enemyCore.x - baseAimX, enemyCore.y - baseAimY);
-        if (dCore < bestDist + 25) {
-            bestTarget = enemyCore;
-        }
-    }
-
-    ufo.lockedTarget = bestTarget;
-    if (bestTarget) {
-        ufo.aimX = bestTarget.x;
-        ufo.aimY = bestTarget.y;
-    } else {
-        ufo.aimX = baseAimX;
-        ufo.aimY = baseAimY;
-    }
+    ufo.aimX = baseAimX;
+    ufo.aimY = baseAimY;
 
     // --- 8.2 飞碟主炮发射（双联装弹道向地面准星精准汇聚） ---
     ufo.fireCooldown = Math.max(0, ufo.fireCooldown - dt);
     const wantFire = keys['KeyJ'] || keys['KeyZ'] || mouse.leftDown || touchState.firing;
     if (wantFire && ufo.fireCooldown <= 0) {
-        ufo.fireCooldown = 0.18;
+        ufo.fireCooldown = 0.80;
         audio.playLaser();
 
         // 视觉发射起点位于空中的飞碟，落地碰撞点严格落在地面坐标系 (x, y)
@@ -464,7 +581,7 @@ function update(dt) {
                 // 新增：飞行距离和爆炸范围
                 maxDistance: Math.hypot(ufo.aimX - sx, ufo.aimY - sy),
                 distanceTraveled: 0,
-                blastRadius: 65,
+                blastRadius: 30,
 
                 life: 2.5
             });
@@ -473,7 +590,10 @@ function update(dt) {
 
     // --- 8.3 牵引光束（Tractor Beam）吸收逻辑 ---
     const wantBeam = keys['KeyK'] || keys['KeyX'] || mouse.rightDown || touchState.beaming;
-    if (wantBeam && ufo.energy > 3 && ufo.capturedUnits.length < MAX_CAPTURE_SLOTS) {
+    const hasCaptureSpace = ufo.capturedUnits.length < MAX_CAPTURE_TYPES ||
+        ufo.capturedUnits.some(stack => stack.units.length < MAX_CAPTURE_PER_TYPE);
+
+    if (wantBeam && ufo.energy > 3 && hasCaptureSpace) {
         ufo.beamActive = true;
         ufo.energy = Math.max(0, ufo.energy - 16 * dt);
         audio.startBeam();
@@ -497,7 +617,8 @@ function update(dt) {
         u.beingCaptured = false;
 
         // 检查是否进入地面磁力吸附圈（包含单位自身半径，坦克边缘触碰即锁定）
-        if (ufo.beamActive && u.faction === 'ENEMY' && cfg.captureTime < 100) {
+        if (ufo.beamActive && u.faction === 'ENEMY' &&
+            cfg.captureTime < 100 && canCaptureUnitType(u.type)) {
             const distToBeam = Math.hypot(u.x - beamCenterX, u.y - beamCenterY);
             if (distToBeam <= beamRadius + cfg.radius * 0.8) {
                 u.beingCaptured = true;
@@ -527,12 +648,8 @@ function update(dt) {
                 }
 
                 // 吸入完成！触发快速缩小飞入飞碟舱门的动画并存入捕获舱
-                if (u.captureProgress >= 1 && ufo.capturedUnits.length < MAX_CAPTURE_SLOTS) {
-                    ufo.capturedUnits.push({
-                        type: u.type,
-                        hp: u.hp,
-                        maxHp: u.maxHp
-                    });
+                if (u.captureProgress >= 1 && canCaptureUnitType(u.type)) {
+                    addCapturedUnit(u.type, u.hp, u.maxHp);
                     suckingAnimations.push({
                         type: u.type,
                         startX: u.x,
@@ -662,7 +779,7 @@ function update(dt) {
                 life: 1.05,
                 maxDistance: Math.max(30, minDist - cfg.radius),
                 distanceTraveled: 0,
-                blastRadius: isHeavy ? 65 : 45,
+                blastRadius: isHeavy ? 30 : 15,
             });
         }
     }
@@ -699,7 +816,7 @@ function update(dt) {
                     life: 1.35,
                     maxDistance: Math.max(40, distToUfo - ufo.radius),
                     distanceTraveled: 0,
-                    blastRadius: 55,
+                    blastRadius: 30,
                 });
             });
         }
@@ -1536,7 +1653,7 @@ window.addEventListener('keydown', e => {
             deployUnitAtSlot(0);
         } else if (e.code.startsWith('Digit')) {
             const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
-            if (idx >= 0 && idx < MAX_CAPTURE_SLOTS) {
+            if (idx >= 0 && idx < MAX_CAPTURE_TYPES) {
                 deployUnitAtSlot(idx);
             }
         } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
