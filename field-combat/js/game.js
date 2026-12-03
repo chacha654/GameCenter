@@ -256,6 +256,11 @@ function loadStage(stageIdx) {
         hitFlash: 0
     };
 
+    spawnUnit('TURRET', 'ENEMY', WORLD_WIDTH / 2 + 200, 200, null, 0);
+    spawnUnit('TURRET', 'ENEMY', WORLD_WIDTH / 2 + 300, 200, null, 0);
+    spawnUnit('TURRET', 'ENEMY', WORLD_WIDTH / 2 - 200, 200, null, 0);
+    spawnUnit('TURRET', 'ENEMY', WORLD_WIDTH / 2 - 300, 200, null, 0);
+
     // 生成地形装饰物（树木/沙丘/弹坑/金属板）
     for (let i = 0; i < 95; i++) {
         const px = 60 + Math.random() * (WORLD_WIDTH - 120);

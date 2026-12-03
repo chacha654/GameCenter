@@ -89,7 +89,7 @@
                 { y: 1900, attackDelay: 12, counts: { INFANTRY: 3, TANK: 2, AA_TRUCK: 1 } },
                 { y: 1450, attackDelay: 18, counts: { INFANTRY: 4, TANK: 2, AA_TRUCK: 2 } },
                 { y: 1000, attackDelay: 25, counts: { TANK: 3, AA_TRUCK: 2, TURRET: 2 } },
-                { y: 350,  attackDelay: 35, counts: { INFANTRY: 6, TANK: 3, AA_TRUCK: 2, TURRET: 4 } }
+                { y: 350,  attackDelay: 35, counts: { INFANTRY: 6, TANK: 3, AA_TRUCK: 2} }
             ]
         },
         {
@@ -108,7 +108,7 @@
                 { y: 2150, attackDelay: 20, counts: { TANK: 3, AA_TRUCK: 2, TURRET: 2 } },
                 { y: 1700, attackDelay: 28, counts: { INFANTRY: 6, TANK: 3, AA_TRUCK: 2 } },
                 { y: 1150, attackDelay: 36, counts: { TANK: 4, AA_TRUCK: 3, TURRET: 3 } },
-                { y: 350,  attackDelay: 45, counts: { INFANTRY: 8, TANK: 5, AA_TRUCK: 3, TURRET: 4 } }
+                { y: 350,  attackDelay: 45, counts: { INFANTRY: 8, TANK: 5, AA_TRUCK: 3 } }
             ]
         },
         {
@@ -128,7 +128,7 @@
                 { y: 2200, attackDelay: 30, counts: { TANK: 5, AA_TRUCK: 3, TURRET: 3 } },
                 { y: 1650, attackDelay: 38, counts: { INFANTRY: 8, TANK: 5, AA_TRUCK: 4 } },
                 { y: 1050, attackDelay: 46, counts: { TANK: 6, AA_TRUCK: 4, TURRET: 3 } },
-                { y: 350,  attackDelay: 55, counts: { INFANTRY: 10, TANK: 6, AA_TRUCK: 5, TURRET: 4 } }
+                { y: 350,  attackDelay: 55, counts: { INFANTRY: 10, TANK: 6, AA_TRUCK: 5 } }
             ]
         }
     ];
