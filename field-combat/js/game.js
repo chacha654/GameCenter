@@ -1,6 +1,7 @@
 import { RetroAudioEngine } from './audio.js';
 import { WORLD_WIDTH, UNIT_TYPES, STAGES } from './config.js';
 import { createRenderSystem } from './render.js';
+import { createInputSystem } from './input.js';
 
 const MAX_CAPTURE_TYPES = 6;
 const MAX_CAPTURE_PER_TYPE = 9;
@@ -65,11 +66,6 @@ let autoDeployTimer = 0;
 let autoDeployDropIndex = 0;
 const AUTO_DEPLOY_INTERVAL = 0.25;
 
-// 输入状态
-const keys = {};
-const mouse = { x: 0, y: 0, leftDown: false, rightDown: false, active: false };
-const touchState = { active: false, lastX: 0, lastY: 0, firing: false, beaming: false };
-
 // 渲染模块通过快照读取当前游戏状态，避免模块之间直接共享内部变量。
 const renderer = createRenderSystem({
     getGameData: () => ({
@@ -77,6 +73,24 @@ const renderer = createRenderSystem({
         gameState, ufo, enemyCore, units, projectiles, particles, props,
         floatingTexts, suckingAnimations, getRenderScale
     })
+});
+
+const input = createInputSystem({
+    canvas,
+    WORLD_WIDTH,
+    STAGES,
+    MAX_CAPTURE_TYPES,
+    gameState,
+    ufo,
+    getRenderScale,
+    screenToWorld,
+    actions: {
+        deployUnitAtSlot,
+        deployAllCaptured,
+        cycleTacticalOrder,
+        togglePause,
+        onPadNotify: (msg) => addFloatingText(ufo.x, ufo.y - ufo.visualZ - 32, msg, '#38bdf8')
+    }
 });
 
 // ----------------------------------------------------------------------------
@@ -492,6 +506,7 @@ function screenToWorld(sx, sy) {
 // ----------------------------------------------------------------------------
 function update(dt) {
     if (gameState.status !== 'PLAYING' || gameState.paused) return;
+    input.pollGamepad(dt);
     gameState.stageElapsed += dt;
 
         // --- 全军分批空投计时 ---
@@ -512,24 +527,12 @@ function update(dt) {
     }
 
     // --- 8.1 玩家飞碟移动控制 ---
-    let moveX = 0;
-    let moveY = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
-
-    if (moveX !== 0 || moveY !== 0) {
-        const len = Math.hypot(moveX, moveY);
-        moveX /= len;
-        moveY /= len;
-    }
-
-    ufo.vx = moveX * ufo.speed;
-    ufo.vy = moveY * ufo.speed;
+    const move = input.getMoveVector();
+    ufo.vx = move.x * ufo.speed;
+    ufo.vy = move.y * ufo.speed;
     ufo.x = Math.max(45, Math.min(WORLD_WIDTH - 45, ufo.x + ufo.vx * dt));
     ufo.y = Math.max(90, Math.min(mapLen - 90, ufo.y + ufo.vy * dt));
-    ufo.tiltAngle += (moveX * 0.18 - ufo.tiltAngle) * Math.min(1, dt * 10);
+    ufo.tiltAngle += (move.x * 0.18 - ufo.tiltAngle) * Math.min(1, dt * 10);
     ufo.rotorPhase += dt * 10;
 
     // 摄像机平滑纵向跟随飞碟
@@ -537,31 +540,14 @@ function update(dt) {
     const targetCamY = Math.max(0, Math.min(mapLen - viewHeight, ufo.y - viewHeight * 0.62));
     gameState.cameraY += (targetCamY - gameState.cameraY) * Math.min(1, dt * 8);
 
-    // --- 8.15 计算地面主炮落点准星与智能辅助锁定 ---
-    let baseAimX = ufo.x;
-    let baseAimY = ufo.y - 175;
-    if (mouse.active) {
-        const wm = screenToWorld(mouse.x, mouse.y);
-        const dx = wm.x - ufo.x;
-        const dy = wm.y - ufo.y;
-        const dist = Math.hypot(dx, dy);
-        const maxRange = 300;
-        if (dist > maxRange) {
-            baseAimX = ufo.x + (dx / dist) * maxRange;
-            baseAimY = ufo.y + (dy / dist) * maxRange;
-        } else {
-            baseAimX = wm.x;
-            baseAimY = wm.y;
-        }
-    }
-
-    ufo.aimX = baseAimX;
-    ufo.aimY = baseAimY;
+    // --- 8.15 计算地面主炮落点准星 ---
+    const aim = input.getAimPosition(300);
+    ufo.aimX = aim.x;
+    ufo.aimY = aim.y;
 
     // --- 8.2 飞碟主炮发射（双联装弹道向地面准星精准汇聚） ---
     ufo.fireCooldown = Math.max(0, ufo.fireCooldown - dt);
-    const wantFire = keys['KeyJ'] || keys['KeyZ'] || mouse.leftDown || touchState.firing;
-    if (wantFire && ufo.fireCooldown <= 0) {
+    if (input.isFiring() && ufo.fireCooldown <= 0) {
         ufo.fireCooldown = 0.80;
         audio.playLaser();
 
@@ -604,11 +590,10 @@ function update(dt) {
     }
 
     // --- 8.3 牵引光束（Tractor Beam）吸收逻辑 ---
-    const wantBeam = keys['KeyK'] || keys['KeyX'] || mouse.rightDown || touchState.beaming;
     const hasCaptureSpace = ufo.capturedUnits.length < MAX_CAPTURE_TYPES ||
         ufo.capturedUnits.some(stack => stack.units.length < MAX_CAPTURE_PER_TYPE);
 
-    if (wantBeam && ufo.energy > 3 && hasCaptureSpace) {
+    if (input.isBeaming() && ufo.energy > 3 && hasCaptureSpace) {
         ufo.beamActive = true;
         ufo.energy = Math.max(0, ufo.energy - 16 * dt);
         audio.startBeam();
@@ -1142,89 +1127,6 @@ function togglePause() {
 // ----------------------------------------------------------------------------
 // 12. 事件监听绑定
 // ----------------------------------------------------------------------------
-window.addEventListener('keydown', e => {
-    keys[e.code] = true;
-
-    if (gameState.status === 'PLAYING' && !gameState.paused) {
-        if (e.code === 'Space' || e.code === 'KeyL' || e.code === 'KeyC') {
-            e.preventDefault();
-            deployUnitAtSlot(0);
-        } else if (e.code.startsWith('Digit')) {
-            const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
-            if (idx >= 0 && idx < MAX_CAPTURE_TYPES) {
-                deployUnitAtSlot(idx);
-            }
-        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-            deployAllCaptured();
-        } else if (e.code === 'KeyQ') {
-            cycleTacticalOrder(-1);
-        } else if (e.code === 'KeyE') {
-            cycleTacticalOrder(1);
-        } else if (e.code === 'Escape' || e.code === 'KeyP') {
-            togglePause();
-        }
-    } else if (gameState.paused && (e.code === 'Escape' || e.code === 'KeyP')) {
-        togglePause();
-    }
-});
-
-window.addEventListener('keyup', e => {
-    keys[e.code] = false;
-});
-
-canvas.addEventListener('mousemove', e => {
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-    mouse.active = true;
-});
-
-canvas.addEventListener('mousedown', e => {
-    if (gameState.status !== 'PLAYING' || gameState.paused) return;
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-    mouse.active = true;
-    if (e.button === 0) mouse.leftDown = true;
-    if (e.button === 2) mouse.rightDown = true;
-});
-
-window.addEventListener('mouseup', e => {
-    if (e.button === 0) mouse.leftDown = false;
-    if (e.button === 2) mouse.rightDown = false;
-});
-
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-
-// 移动端触控拖动飞碟
-canvas.addEventListener('touchstart', e => {
-    if (gameState.status !== 'PLAYING' || gameState.paused) return;
-    const t = e.touches[0];
-    touchState.active = true;
-    touchState.lastX = t.clientX;
-    touchState.lastY = t.clientY;
-}, { passive: true });
-
-canvas.addEventListener('touchmove', e => {
-    if (!touchState.active || gameState.status !== 'PLAYING' || gameState.paused) return;
-    const t = e.touches[0];
-    const scale = getRenderScale();
-    const dx = (t.clientX - touchState.lastX) / scale;
-    const dy = (t.clientY - touchState.lastY) / scale;
-    ufo.x = Math.max(45, Math.min(WORLD_WIDTH - 45, ufo.x + dx));
-    ufo.y = Math.max(90, Math.min(STAGES[gameState.stageIndex].mapLength - 90, ufo.y + dy));
-    touchState.lastX = t.clientX;
-    touchState.lastY = t.clientY;
-}, { passive: true });
-
-canvas.addEventListener('touchend', () => {
-    touchState.active = false;
-});
-
-const touchFireBtn = document.getElementById('touchFireBtn');
-const touchBeamBtn = document.getElementById('touchBeamBtn');
-touchFireBtn.addEventListener('touchstart', e => { e.preventDefault(); touchState.firing = true; });
-touchFireBtn.addEventListener('touchend', e => { e.preventDefault(); touchState.firing = false; });
-touchBeamBtn.addEventListener('touchstart', e => { e.preventDefault(); touchState.beaming = true; });
-touchBeamBtn.addEventListener('touchend', e => { e.preventDefault(); touchState.beaming = false; });
 
 // HUD 按钮事件
 document.querySelectorAll('.order-btn').forEach(btn => {
@@ -1294,6 +1196,7 @@ function gameLoop(timestamp) {
 window.onload = function () {
     resizeCanvas();
     updateOrderButtonsUI();
+    input.bind();
     loadStage(0);
     requestAnimationFrame(gameLoop);
 };
