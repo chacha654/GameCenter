@@ -165,7 +165,7 @@
         }
 
         // 致敬 FC Field Combat 的经典电子进行曲循环
-        startBGM() {
+        startBGM(getGameState) {
             this.stopBGM();
             if (!this.enabled || !this.ctx) return;
             const melody = [
@@ -175,7 +175,8 @@
                 392, 440, 392, 330, 293.66, 330, 261.63, 0
             ];
             this.bgmInterval = setInterval(() => {
-                if (!this.enabled || !this.ctx || gameState.paused || gameState.status !== 'PLAYING') return;
+                const state = getGameState();
+                if (!this.enabled || !this.ctx || !state || state.paused || state.status !== 'PLAYING') return;
                 const freq = melody[this.bgmStep % melody.length];
                 this.bgmStep++;
                 if (freq > 0) {
