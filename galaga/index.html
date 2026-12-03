@@ -111,6 +111,7 @@
             height: 100%;
             image-rendering: pixelated;
             image-rendering: crisp-edges;
+            touch-action: none; /* 防止在画布上左右拖动时触发浏览器手势 */
         }
 
         /* CRT 扫描线特效层 */
@@ -147,6 +148,10 @@
             gap: 12px;
             z-index: 20;
             padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        }
+
+        #touch-controls.hidden-pad {
+            display: none;
         }
 
         .dpad-group {
@@ -207,6 +212,7 @@
     <div id="top-controls">
         <span style="color: var(--neon-blue); letter-spacing: 1px;">GALAGA</span>
         <div style="display: flex; gap: 6px;">
+            <button id="btn-touch-mode" class="ctrl-btn active" title="切换直触滑动/虚拟按键模式">TOUCH:ON</button>
             <button id="btn-crt" class="ctrl-btn active" title="切换CRT扫描线">CRT:ON</button>
             <button id="btn-sound" class="ctrl-btn active" title="开启/静音音效">SFX:ON</button>
             <button id="btn-pause" class="ctrl-btn" title="暂停游戏 (P)">PAUSE</button>
@@ -706,6 +712,15 @@ const keys = {
     fire: false
 };
 
+// 触屏直控状态
+const touchState = {
+    enabled: true,      // 是否开启直触模式
+    active: false,      // 手指/鼠标是否正在按住屏幕
+    pointerId: null,    // 追踪当前按住的手指ID，防止多指干扰
+    lastCanvasX: 0,     // 上一帧触摸点在逻辑画布(480宽)中的 X 坐标
+    fireCooldown: 0     // 连射冷却帧数
+};
+
 // 全局游戏数据
 let state = GAME_STATE.TITLE;
 let score = 0;
@@ -1143,6 +1158,16 @@ function updatePlayerMovement() {
         const halfW = player.isDual ? 34 : 18;
         if (keys.left) player.x = Math.max(halfW + 8, player.x - player.speed);
         if (keys.right) player.x = Math.min(W - halfW - 8, player.x + player.speed);
+
+        // 触屏模式：按住屏幕时自动持续连射
+        if (touchState.enabled && touchState.active) {
+            if (touchState.fireCooldown > 0) {
+                touchState.fireCooldown--;
+            } else {
+                firePlayerWeapon();
+                touchState.fireCooldown = 10; // 每10帧尝试连发一次（约每秒6发，受同屏最大子弹数限制）
+            }
+        }
     }
 }
 
@@ -1935,11 +1960,61 @@ bindArcadeButton(
     null
 );
 
-// 画布点击也可直接开始游戏
-canvas.addEventListener('click', () => {
+// 将屏幕客户端 X 坐标转换为画布逻辑 X 坐标 (0 ~ 480)
+function clientToCanvasX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    return ((clientX - rect.left) / rect.width) * W;
+}
+
+// 画布直触模式：按住屏幕左右滑动移动 + 自动连射
+canvas.addEventListener('pointerdown', (e) => {
+    // 标题或结束界面轻点直接开始游戏
     if (state === GAME_STATE.TITLE || state === GAME_STATE.GAME_OVER) {
         startNewGame();
+        return;
     }
+    if (!touchState.enabled || paused) return;
+
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    touchState.active = true;
+    touchState.pointerId = e.pointerId;
+    touchState.lastCanvasX = clientToCanvasX(e.clientX);
+    touchState.fireCooldown = 0; // 按下瞬间立刻发射第一发
+});
+
+canvas.addEventListener('pointermove', (e) => {
+    if (!touchState.enabled || !touchState.active || e.pointerId !== touchState.pointerId) return;
+    if (paused || !player.alive || player.capturedLocked) return;
+
+    e.preventDefault();
+    const currentX = clientToCanvasX(e.clientX);
+    const deltaX = currentX - touchState.lastCanvasX;
+    touchState.lastCanvasX = currentX;
+
+    const halfW = player.isDual ? 34 : 18;
+    // 1.15 倍灵敏度系数，单手拇指小幅滑动就能轻松覆盖全屏左右边界
+    player.x = Math.max(halfW + 8, Math.min(W - halfW - 8, player.x + deltaX * 1.15));
+});
+
+function releaseCanvasTouch(e) {
+    if (e.pointerId === touchState.pointerId) {
+        touchState.active = false;
+        touchState.pointerId = null;
+    }
+}
+canvas.addEventListener('pointerup', releaseCanvasTouch);
+canvas.addEventListener('pointercancel', releaseCanvasTouch);
+
+// 切换直触模式 / 传统虚拟按键模式
+const btnTouchMode = document.getElementById('btn-touch-mode');
+const touchControlsEl = document.getElementById('touch-controls');
+btnTouchMode.addEventListener('click', () => {
+    touchState.enabled = !touchState.enabled;
+    touchState.active = false;
+    btnTouchMode.textContent = touchState.enabled ? 'TOUCH:ON' : 'PAD:ON';
+    btnTouchMode.classList.toggle('active', touchState.enabled);
+    touchControlsEl.classList.toggle('hidden-pad', touchState.enabled);
 });
 
 // 顶部控制栏按钮
