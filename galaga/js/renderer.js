@@ -667,7 +667,7 @@ export class GameRenderer {
 
         ctx.textAlign = 'center';
         ctx.font = '42px "Press Start 2P", monospace';
-        this.drawOutlinedText('GALAGA', W / 2, 130, '#2563EB', '#FFFFFF', 6);
+        this.drawOutlinedText('大蜜蜂', W / 2, 130, '#2563EB', '#FFFFFF', 6);
 
         drawStarShape(ctx, W / 2 - 125, 115, 11, 5, '#FFB703');
         drawStarShape(ctx, W / 2 + 128, 115, 11, 5, '#E84A5F');

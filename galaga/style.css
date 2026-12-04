@@ -1,9 +1,9 @@
 :root {
     --arcade-bg: #E8D7B9;
-    --cabinet-bg-top: #F7ECD6;
-    --cabinet-bg-bottom: #E2CFA8;
-    --cabinet-border: #C4A978;
-    --panel-bg: #FBF4E4;
+    --cabinet-bg-top: #6cadd6;
+    --cabinet-bg-bottom: #6cadd6;
+    --cabinet-border: #4695c6;
+    --panel-bg: #6cadd6;
     --neon-red: #E84A5F;
     --neon-blue: #1E88E5;
     --neon-yellow: #D9822B;
@@ -63,21 +63,21 @@ body {
 }
 
 .ctrl-btn {
-    background: linear-gradient(180deg, #F3E5C8 0%, #DFC99E 100%);
+    background: linear-gradient(180deg, #DDF2FF 0%, #B6E1FC 100%);
     color: var(--text-dark);
-    border: 2px solid #B59863;
+    border: 2px solid #4695c6;
     border-radius: 8px;
     padding: 6px 10px;
     font-family: 'Press Start 2P', monospace;
     font-size: 9px;
     cursor: pointer;
-    box-shadow: 0 3px 0 #9E8250;
+    box-shadow: 0 3px 0 #4695c6;
     transition: transform 0.08s, box-shadow 0.08s, border-color 0.2s;
 }
 
 .ctrl-btn:active {
     transform: translateY(2px);
-    box-shadow: 0 1px 0 #9E8250;
+    box-shadow: 0 1px 0 #4695c6;
 }
 
 .ctrl-btn.active {
@@ -94,10 +94,10 @@ body {
     max-height: 680px;
     aspect-ratio: 3 / 4;
     background: #9AD8FC;
-    border: 6px solid #D9C398;
+    border: 6px solid #1d79b2;
     border-radius: 16px;
     box-shadow:
-        0 0 0 3px #A88D5B,
+        0 0 0 3px #155177,
         inset 0 0 14px rgba(42, 74, 107, 0.28);
     overflow: hidden;
     display: flex;
@@ -150,9 +150,9 @@ canvas {
 }
 
 .btn-dir {
-    background: linear-gradient(180deg, #74B9FF 0%, #3B82F6 100%);
-    border: 2px solid #2563EB;
-    box-shadow: 0 5px 0 #1D4ED8;
+    background: linear-gradient(180deg, #7db8dd 0%, #4695c6 100%);
+    border: 2px solid #2278ad;
+    box-shadow: 0 5px 0 #246a96;
 }
 
 .btn-dir:active, .btn-dir.pressed {
