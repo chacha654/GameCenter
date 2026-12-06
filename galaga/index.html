@@ -38,9 +38,33 @@
     </div>
 </div>
 
+<!-- ==================== 全军覆没后 · 激励视频续命弹窗 ==================== -->
+<div id="galaga-revive-modal" class="galaga-modal-mask hidden">
+    <div class="galaga-result-panel revive-panel">
+        <!-- 阶段 A：续命询问界面 -->
+        <div class="galaga-panel-header">          
+            <h2>SHIP LOST!</h2> 
+        </div>
+        <div id="revive-prompt-view">
+            <div class="ad-visual-sub">☁️增援战机正在穿越星云赶来支援...🚀</div>
+            <div class="ad-visual-sub">  </div>
+            <div class="revive-reward-card">
+                <span class="reward-icon">♥ +1 UP</span>
+                <p class="reward-desc">立即补充 1 条战机生命并清除当前敌弹</p>
+                <p class="reward-desc">继续当前关卡作战！</p>
+            </div>
+            <div class="galaga-panel-actions revive-actions">
+                <button id="btn-watch-reward-ad" class="g-btn g-btn-ad">▶ 观看激励视频 (+1 命)</button>
+                <button id="btn-skip-revive" class="g-btn g-btn-skip">放弃并结算</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ==================== 战机阵亡结算 & 朋友圈分享弹窗 ==================== -->
 <div id="galaga-result-modal" class="galaga-modal-mask hidden">
     <div class="galaga-result-panel">
+        <button id="btn-galaga-close" class="galaga-close-btn" type="button" aria-label="返回开始界面">×</button>
         <div class="galaga-panel-header">
             <span id="res-record-badge" class="record-tag">NEW RECORD!</span>
             <h2>MISSION OVER</h2>
@@ -67,14 +91,8 @@
             </div>
         </div>
 
-        <!-- 朋友圈战报截图预览区（手机端长按图片可直接发朋友圈） -->
-        <div class="galaga-poster-box">
-            <img id="galaga-poster-img" alt="战报海报" />
-            <div class="poster-hint">📱 手机长按上方战报图即可<strong>保存 / 分享朋友圈</strong></div>
-        </div>
-
         <div class="galaga-panel-actions">
-            <button id="btn-galaga-save" class="g-btn g-btn-share">保存战报图</button>
+            <button id="btn-galaga-save" class="g-btn g-btn-share">保存战报</button>
             <button id="btn-galaga-restart" class="g-btn g-btn-again">再来一局</button>
         </div>
     </div>
@@ -129,6 +147,13 @@
     font-family: 'Press Start 2P', monospace;
     font-size: 18px;
     color: #FF6B8B;
+    text-shadow: 0 2px 0 #1E293B, 0 0 12px rgba(255, 107, 139, 0.5);
+}
+.galaga-panel-header h3 {
+    margin: 2px 0 4px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 18px;
+    color: #ffc70f;
     text-shadow: 0 2px 0 #1E293B, 0 0 12px rgba(255, 107, 139, 0.5);
 }
 .galaga-panel-header .sub-title {
