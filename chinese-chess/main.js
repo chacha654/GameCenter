@@ -5,7 +5,7 @@ const diffEl = document.getElementById('difficulty');
 const undoBtn = document.getElementById('btn-undo');
 const restartBtn = document.getElementById('btn-restart');
 
-// 棋盘几何尺寸
+// 棋盘几何尺寸（内部逻辑坐标系）
 const CELL_SIZE = 56;
 const MARGIN_X = 46;
 const MARGIN_Y = 48;
@@ -20,6 +20,7 @@ let lastMove = null; // { fromR, fromC, toR, toC }
 let history = []; // 保存每一步的棋盘快照与上一步走法，用于悔棋
 let gameOver = false;
 let aiThinking = false;
+let aiTimerId = null;
 
 // 轻量音效合成（无需外部音频文件）
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -56,6 +57,24 @@ function playSound(type) {
     osc.start(now);
     osc.stop(now + 0.22);
   }
+}
+
+function clearAITimer() {
+  if (aiTimerId !== null) {
+    clearTimeout(aiTimerId);
+    aiTimerId = null;
+  }
+  aiThinking = false;
+}
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
 }
 
 function toPixel(r, c) {
@@ -297,11 +316,12 @@ function executeTurnMove(move) {
     updateUI();
 
     // 留出短暂渲染帧，避免页面卡顿并模拟自然对弈节奏
-    setTimeout(() => {
+    aiTimerId = setTimeout(() => {
+      aiTimerId = null;
       const level = parseInt(diffEl.value, 10);
       const aiMove = getBestAIMove(board, level);
       aiThinking = false;
-      if (aiMove) {
+      if (aiMove && !gameOver) {
         executeTurnMove(aiMove);
       }
     }, 180);
@@ -311,18 +331,16 @@ function executeTurnMove(move) {
 // 棋盘点击交互
 canvas.addEventListener('click', (e) => {
   if (gameOver || aiThinking || turn !== 'red') return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
 
-  const rect = canvas.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  const clickY = e.clientY - rect.top;
-
+  const { x: clickX, y: clickY } = getCanvasCoords(e);
   const c = Math.round((clickX - MARGIN_X) / CELL_SIZE);
   const r = Math.round((clickY - MARGIN_Y) / CELL_SIZE);
   if (!inBounds(r, c)) return;
 
-  // 检查点击位置是否在交叉点有效半径内
+  // 检查点击位置是否在交叉点有效半径内（适当放宽以提升触控跟手感）
   const { x, y } = toPixel(r, c);
-  if (Math.hypot(clickX - x, clickY - y) > PIECE_RADIUS + 4) return;
+  if (Math.hypot(clickX - x, clickY - y) > PIECE_RADIUS + 8) return;
 
   const clickedPiece = board[r][c];
 
@@ -336,11 +354,15 @@ canvas.addEventListener('click', (e) => {
     return;
   }
 
-  // 2. 如果已选中棋子，且点击了合法目标点，执行走子
+  // 2. 如果已选中棋子，且点击了合法目标点则走子，否则取消选中
   if (selected) {
     const targetMove = validTargets.find(m => m.toR === r && m.toC === c);
     if (targetMove) {
       executeTurnMove(targetMove);
+    } else {
+      selected = null;
+      validTargets = [];
+      updateUI();
     }
   }
 });
@@ -348,6 +370,7 @@ canvas.addEventListener('click', (e) => {
 // 悔棋（退回玩家上一步走子前）
 undoBtn.addEventListener('click', () => {
   if (history.length === 0 || aiThinking) return;
+  clearAITimer();
   const prev = history.pop();
   board = prev.board;
   lastMove = prev.lastMove;
@@ -361,7 +384,7 @@ undoBtn.addEventListener('click', () => {
 
 // 重新开局
 restartBtn.addEventListener('click', () => {
-  if (aiThinking) return;
+  clearAITimer();
   board = createInitialBoard();
   turn = 'red';
   selected = null;
